@@ -11,11 +11,54 @@
     <meta name="apple-mobile-web-app-title" content="MG Golf" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="PhmLJzrD7veEwPNFjP91igJw1Xqdk9PxlB4CxIw1j0c" />
-    <title>Miles Grant Golf</title>
+    <title>Miles Grant Golf: free GPS and 3D course map for Miles Grant Country Club</title>
+    <meta name="description" content="Free golf GPS for Miles Grant Country Club in Stuart, Florida: yards to the pin on every hole, a 3D map of the course, shot distances and a scorecard, right in your phone's browser. Unofficial, made by a member." />
+    <link rel="canonical" href="https://www.milesgrant.golf/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Miles Grant Golf" />
+    <meta property="og:title" content="Miles Grant Golf: free GPS and 3D course map for Miles Grant Country Club" />
+    <meta property="og:description" content="Yards to the pin on every hole, a 3D map of the course, shot distances and a scorecard. Free, nothing to download. Unofficial, made by a member." />
+    <meta property="og:url" content="https://www.milesgrant.golf/" />
+    <meta property="og:image" content="https://www.milesgrant.golf/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>body{margin:0;background:#0a1c12}</style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Miles Grant Golf",
+      "alternateName": "MG Golf",
+      "url": "https://www.milesgrant.golf/",
+      "description": "Free, unofficial golf GPS for Miles Grant Country Club in Stuart, Florida: yards to the pin on every hole, a 3D map of the course, shot distances and a scorecard.",
+      "applicationCategory": "SportsApplication",
+      "operatingSystem": "Any (runs in a web browser on iPhone, Android and computers)",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "image": "https://www.milesgrant.golf/og.jpg",
+      "about": { "@type": "GolfCourse", "name": "Miles Grant Country Club", "address": { "@type": "PostalAddress", "addressLocality": "Stuart", "addressRegion": "FL", "addressCountry": "US" } }
+    }
+    </script>
   <!-- pwa -->
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What shows for the moment before the app starts, and what a search engine reads: the app replaces everything
+         inside #root as soon as it loads. Keep it true to what the app does. -->
+    <div id="root">
+      <div style="min-height:100vh;background:#0a1c12;color:#f0ead6;font:18px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:28px 18px 40px">
+        <div style="max-width:640px;margin:0 auto;text-align:center">
+          <p style="font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#d4af37;font-weight:700;margin:0">The unofficial golf companion</p>
+          <h1 style="font:700 38px/1.1 Georgia,'Times New Roman',serif;margin:8px 0 6px">Miles Grant Golf</h1>
+          <p style="color:#d4af37;font-weight:700;margin:0 0 18px">Loading the app…</p>
+          <p>A free golf GPS made only for <strong>Miles Grant Country Club</strong> in Stuart, Florida. It shows the yards to the pin on every hole, flies you over each hole on a 3D map of the course, measures how far each shot went, and keeps your score. It runs in your phone's browser: nothing to download, nothing to pay.</p>
+          <p><a href="/course/" style="color:#e6c45c">Miles Grant scorecard and course guide</a></p>
+          <p style="font-size:16px;line-height:2">
+            <a href="/holes/1/" style="color:#e6c45c">Hole 1</a> · <a href="/holes/2/" style="color:#e6c45c">Hole 2</a> · <a href="/holes/3/" style="color:#e6c45c">Hole 3</a> · <a href="/holes/4/" style="color:#e6c45c">Hole 4</a> · <a href="/holes/5/" style="color:#e6c45c">Hole 5</a> · <a href="/holes/6/" style="color:#e6c45c">Hole 6</a> · <a href="/holes/7/" style="color:#e6c45c">Hole 7</a> · <a href="/holes/8/" style="color:#e6c45c">Hole 8</a> · <a href="/holes/9/" style="color:#e6c45c">Hole 9</a> · <a href="/holes/10/" style="color:#e6c45c">Hole 10</a> · <a href="/holes/11/" style="color:#e6c45c">Hole 11</a> · <a href="/holes/12/" style="color:#e6c45c">Hole 12</a> · <a href="/holes/13/" style="color:#e6c45c">Hole 13</a> · <a href="/holes/14/" style="color:#e6c45c">Hole 14</a> · <a href="/holes/15/" style="color:#e6c45c">Hole 15</a> · <a href="/holes/16/" style="color:#e6c45c">Hole 16</a> · <a href="/holes/17/" style="color:#e6c45c">Hole 17</a> · <a href="/holes/18/" style="color:#e6c45c">Hole 18</a>
+          </p>
+          <p style="font-size:14px;color:#9fb8a6">Unofficial: not made by or affiliated with Miles Grant Country Club. Made by a member, free for members and guests.</p>
+          <noscript><p style="color:#fbbf24">This app needs JavaScript turned on in your browser.</p></noscript>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

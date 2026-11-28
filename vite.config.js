@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { splitCourse } from './tools/course3d/split.mjs'
 import { appVersion } from './tools/version.mjs'
+import { buildSeo } from './tools/seo/pages.mjs'
 
 // 3D course data: public/course3d/course.json (the whole property) is cut into one file per hole
 // (/course3d/hole/<n>.json) plus /course3d/index.json, so phones load only the hole being played.
@@ -32,11 +33,21 @@ function course3dPerHole() {
 }
 
 // https://vite.dev/config/
+// Pages search engines can read (tools/seo/pages.mjs): /course/, /holes/1..18/, sitemap.xml, robots.txt
+function seoPages() {
+  return {
+    name: 'seo-pages',
+    generateBundle() {
+      for (const f of buildSeo()) this.emitFile({ type: 'asset', fileName: f.fileName, source: f.source })
+    },
+  }
+}
+
 // The version shown in the app (tools/version.mjs): 3.<changes since the 3D course began>
 const version = appVersion()
 
 export default defineConfig({
-  plugins: [react(), course3dPerHole()],
+  plugins: [react(), course3dPerHole(), seoPages()],
   define: {
     __APP_VERSION__: JSON.stringify(version.text),
     __APP_CHANGES__: JSON.stringify(version.changes),

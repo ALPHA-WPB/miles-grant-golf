@@ -1,6 +1,7 @@
 {
   "name": "Miles Grant Golf",
   "short_name": "MG Golf",
+  "description": "Free, unofficial golf GPS for Miles Grant Country Club in Stuart, Florida: yards to the pin, 3D course map, shot distances and scorecard.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f2818",

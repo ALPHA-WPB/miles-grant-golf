@@ -1332,7 +1332,9 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
       if (nearD > 250) near = null;   // suggestion only — player confirms with Start
       else top3 = ranked.slice(0, 3).filter(r => r.d <= 300).map(r => r.i);
     }
-    const sel = near ?? 0;
+    // a link from a hole's web page (/?hole=7) offers that hole first, unless GPS already knows which hole you are on
+    const linked = (() => { try { const n = +new URLSearchParams(window.location.search).get("hole"); return n >= 1 && n <= HOLES.length ? n - 1 : null; } catch { return null; } })();
+    const sel = near ?? linked ?? 0;
     const selHole = HOLES[sel];
     const pinYds = gps ? Math.round(haversineYards(gps.lat, gps.lng, selHole.green.lat, selHole.green.lng)) : null;
     const begin = i => { pickHole(i); setScreen("hole"); };
