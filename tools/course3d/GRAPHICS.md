@@ -232,6 +232,8 @@ height, raked floor), then step 6 (terrain). Counter on today's main: hole 1 3.7
 Step 5 progress 2026-11-28, run 57, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
 height, raked floor), then step 6 (terrain). Counter on today's main (new trees c9f0c13, new ground c28c5a4): hole 1 2.52 M HIGH,
 1.57 M LOW; all holes 1.27-2.52 M HIGH, 0.80-1.57 M LOW. NEXT RUN: same, needs the preview.
+Step 5 progress 2026-11-28, run 58, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
+height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
 **Phone crash, 2026-11-26 (owner's screen recording, iPhone, hole 1, GFX HIGH):** Safari killed the page twice within seconds of
 the hole opening ("A problem repeatedly occurred"), and round-resume reopened the same 3D hole, so the app was stuck. Fix shipped
 the same day: (1) crash guard in App.jsx (`mg_3d_live` mark; a start-up that finds it steps down HIGH -> LOW -> satellite map);
@@ -1013,4 +1015,11 @@ Each run logs triangles before/after and what still looks fake.
   and a Chrome binary are not installed on this Mac, and it needs a local server started from the shell, which the declined prompt
   rules out. LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION
   (unchanged, 29th blocked run since 2026-11-25): allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave
+  it running, or add a line to the task saying the headless viewer may be installed and used as the viewer.
+
+- 2026-11-28 (hi-res run 58, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; nothing was listening on 4173). No code or data change, for the reasons in run 40.
+  `vite build` passes on today's main (e1ff326, version 3.145); triangle counts as run 57 (hole 1 2.52 M HIGH, 1.57 M LOW, code
+  unchanged since). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION
+  (unchanged, 30th blocked run since 2026-11-25): allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave
   it running, or add a line to the task saying the headless viewer may be installed and used as the viewer.
