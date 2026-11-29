@@ -1,0 +1,114 @@
+import Foundation
+import Observation
+import WatchConnectivity
+import MGGKit
+
+/// Watch side: GPS yardages to the green, score entry, tap-to-mark shots and swing counting. Gets the
+/// sign-in token, tee, hole and round from the iPhone; works on its own if the phone is out of reach.
+@MainActor
+@Observable
+final class WatchModel: NSObject {
+    let location = LocationTracker()
+    let swings = SwingDetector()
+    var course = Course.bundled()
+    var tee: TeeKind = .mens
+    var currentHole = 1 { didSet { if oldValue != currentHole { marks = []; swings.reset() } } }
+    var scores: [Int: Int] = [:]
+    var roundPlayerId: String?
+    var token: String?
+    var lightningAlert: LightningRule.Alert?
+
+    /// Shots marked on this hole (tap where the ball landed / where you hit from).
+    var marks: [Coordinate] = []
+
+    private let wc = WatchLink()
+
+    var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
+
+    var yardages: GreenYardages {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return course.yardages(from: spot, to: hole)
+    }
+
+    /// Distance of the last shot: from the previous mark to where you're standing now.
+    var lastShotYards: Int? {
+        guard let from = marks.last, let here = location.coordinate else { return nil }
+        return Int(Geo.yards(from, here).rounded())
+    }
+
+    func start() async {
+        location.start()
+        wc.onState = { [weak self] s in self?.apply(s) }
+        wc.activate()
+        if let pins = try? await api().pins() { course.apply(pins: pins) }
+        await lightningLoop()
+    }
+
+    func apply(_ s: SyncState) {
+        token = s.token
+        tee = s.tee
+        roundPlayerId = s.roundPlayerId
+        scores = s.scores
+        currentHole = s.currentHole
+    }
+
+    func step(_ d: Int) { currentHole = (currentHole - 1 + d + 18) % 18 + 1 }
+
+    func markShot() {
+        guard let here = location.coordinate else { return }
+        marks.append(here)
+    }
+
+    func setScore(_ strokes: Int) {
+        let s = max(1, min(30, strokes))
+        scores[currentHole] = s
+        let score = WatchScore(hole: currentHole, strokes: s)
+        wc.send(score)
+        // If the phone isn't reachable, save straight to the Worker (the phone re-sends when it hears it).
+        if let rp = roundPlayerId, token != nil, !wc.isReachable {
+            let hole = currentHole
+            Task { _ = try? await api().saveScore(roundPlayerId: rp, hole: hole, strokes: s) }
+        }
+    }
+
+    private func api() -> APIClient {
+        let store = TokenStore()
+        if let token { store.save(token) }
+        return APIClient(tokens: store)
+    }
+
+    private func lightningLoop() async {
+        while !Task.isCancelled {
+            if let r = try? await api().lightning(), r.ok { lightningAlert = LightningRule.alert(from: r.strikes ?? []) }
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+}
+
+/// WatchConnectivity on the Watch side.
+final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
+    var onState: (@MainActor (SyncState) -> Void)?
+    var isReachable: Bool { WCSession.default.isReachable }
+
+    func activate() {
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func send(_ score: WatchScore) {
+        let s = WCSession.default
+        if s.isReachable { s.sendMessage(score.dictionary(), replyHandler: nil) { _ in s.transferUserInfo(score.dictionary()) } }
+        else { s.transferUserInfo(score.dictionary()) }
+    }
+
+    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        deliver(session.receivedApplicationContext)
+    }
+
+    func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { deliver(context) }
+
+    private func deliver(_ dict: [String: Any]) {
+        guard let s = SyncState(dictionary: dict) else { return }
+        Task { @MainActor in self.onState?(s) }
+    }
+}

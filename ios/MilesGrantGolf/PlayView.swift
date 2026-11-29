@@ -1,0 +1,153 @@
+import SwiftUI
+import MapKit
+import MGGKit
+
+struct PlayView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showStart = false
+
+    var body: some View {
+        @Bindable var model = model
+        let hole = model.hole
+        ZStack(alignment: .top) {
+            HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate)
+                // Keep the tee and green clear of the header and yardage cards drawn on top.
+                .safeAreaPadding(.top, 90)
+                .safeAreaPadding(.bottom, 230)
+                .ignoresSafeArea(edges: .top)
+
+            VStack(spacing: 8) {
+                if let alert = model.lightningAlert { LightningBanner(alert: alert) }
+                header(hole)
+                Spacer()
+                yardageCard
+                if model.round != nil || !model.scores.isEmpty { scoreStepper(hole) }
+                else {
+                    Button { showStart = true } label: {
+                        Label("Start a round", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
+        .confirmationDialog("Start a round", isPresented: $showStart) {
+            Button("All 18") { Task { await model.startRound(type: .all18) } }
+            Button("Front 9") { Task { await model.startRound(type: .front9) } }
+            Button("Back 9") { Task { await model.startRound(type: .back9) } }
+            Button("Just play (no card)") { Task { await model.startRound(type: .open) } }
+        } message: {
+            Text(model.user == nil ? "You're not signed in, so scores stay on this phone." : "Scores save to your account.")
+        }
+    }
+
+    private func header(_ hole: Hole) -> some View {
+        HStack {
+            Button { step(-1) } label: { Image(systemName: "chevron.left.circle.fill").font(.title) }
+            Spacer()
+            VStack(spacing: 0) {
+                Text("Hole \(hole.number)").font(.title2.bold())
+                Text("Par \(hole.par) · \(hole.tee(model.tee).yards) yds · Hcp \(hole.handicap)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { step(1) } label: { Image(systemName: "chevron.right.circle.fill").font(.title) }
+        }
+        .padding(10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var yardageCard: some View {
+        let y = model.yardages
+        return VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                yardage("Front", y.front, .callout)
+                Spacer()
+                yardage(model.hole.pinSetAt == nil ? "Middle" : "Pin", y.middle, .system(size: 56, weight: .bold, design: .rounded))
+                Spacer()
+                yardage("Back", y.back, .callout)
+            }
+            Text(model.location.isOnCourse ? "From your location" : "From the \(model.tee.label.lowercased()) tee (you're not on the course)")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding()
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func yardage(_ label: String, _ value: Int, _ font: Font) -> some View {
+        VStack(spacing: 0) {
+            Text("\(value)").font(font).monospacedDigit()
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func scoreStepper(_ hole: Hole) -> some View {
+        let strokes = model.scores[hole.number]
+        return HStack {
+            Button { set(hole, (strokes ?? hole.par) - 1) } label: { Image(systemName: "minus.circle.fill").font(.largeTitle) }
+                .disabled((strokes ?? hole.par) <= 1)
+            Spacer()
+            VStack(spacing: 0) {
+                Text(strokes.map(String.init) ?? "–").font(.system(size: 40, weight: .bold, design: .rounded))
+                Text(strokes == nil ? "Tap + or – to score" : "Strokes").font(.caption2).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { set(hole, (strokes ?? hole.par - 1) + 1) } label: { Image(systemName: "plus.circle.fill").font(.largeTitle) }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func set(_ hole: Hole, _ strokes: Int) {
+        Task { await model.setScore(hole: hole.number, strokes: max(1, min(30, strokes))) }
+    }
+
+    private func step(_ d: Int) {
+        model.currentHole = (model.currentHole - 1 + d + 18) % 18 + 1
+    }
+}
+
+/// Satellite view of the hole, turned so the tee is at the bottom and the green at the top
+/// (same idea as the website's rotated map).
+struct HoleMapView: View {
+    let hole: Hole
+    let tee: TeeKind
+    let me: Coordinate?
+    @State private var camera: MapCameraPosition = .automatic
+
+    var body: some View {
+        let t = hole.tee(tee).coordinate
+        Map(position: $camera) {
+            Annotation("Tee", coordinate: t.cl) {
+                Circle().fill(.white).frame(width: 14, height: 14).overlay(Circle().stroke(.black, lineWidth: 2))
+            }
+            Annotation(hole.pinSetAt == nil ? "Green" : "Pin", coordinate: hole.green.cl) {
+                Image(systemName: "flag.fill").foregroundStyle(.red).font(.title2)
+            }
+            MapPolyline(coordinates: [(me.flatMap { Course.isOnCourse($0) ? $0 : nil } ?? t).cl, hole.green.cl])
+                .stroke(.white.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            UserAnnotation()
+        }
+        .mapStyle(.imagery(elevation: .flat))
+        .mapControls { MapUserLocationButton() }
+        .onAppear { frame() }
+        .onChange(of: hole.number) { frame() }
+        .onChange(of: tee) { frame() }
+    }
+
+    private func frame() {
+        let t = hole.tee(tee).coordinate
+        let mid = Coordinate(lat: (t.lat + hole.green.lat) / 2, lng: (t.lng + hole.green.lng) / 2)
+        let meters = Geo.yards(t, hole.green) / 1.09361
+        withAnimation {
+            camera = .camera(MapCamera(centerCoordinate: mid.cl, distance: max(400, meters * 4.2), heading: Geo.bearing(t, hole.green), pitch: 0))
+        }
+    }
+}
+
+extension Coordinate {
+    var cl: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
+}

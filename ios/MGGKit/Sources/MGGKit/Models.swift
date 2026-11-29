@@ -1,0 +1,92 @@
+import Foundation
+
+// Shapes returned by the Cloudflare Worker (`worker/*.js`). Field names match the D1 columns.
+
+public struct User: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var email: String
+    public var full_name: String?
+    public var avatar_url: String?
+    public var displayName: String { full_name ?? email.components(separatedBy: "@").first ?? "Golfer" }
+}
+
+public struct MeResponse: Codable, Sendable { public var user: User? }
+
+public enum RoundType: String, Codable, CaseIterable, Sendable {
+    case open, all18, front9, back9, nine, partial
+}
+
+public struct Round: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var creator_id: String?
+    public var status: String
+    public var round_type: String
+    public var join_code: String?
+    public var start_time: String?
+    public var end_time: String?
+}
+
+public struct RoundPlayer: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var round_id: String
+    public var user_id: String
+    public var tee_selection: String?
+}
+
+public struct CreateRoundResponse: Codable, Sendable {
+    public var round: Round
+    public var roundPlayer: RoundPlayer
+}
+
+public struct Score: Codable, Hashable, Sendable {
+    public var id: String
+    public var round_player_id: String
+    public var hole_number: Int
+    public var strokes: Int?
+}
+
+public struct LeaderboardEntry: Codable, Hashable, Sendable, Identifiable {
+    public var user_id: String
+    public var full_name: String
+    public var rounds_played: Int
+    public var total_strokes: Int
+    public var avg_score: Double
+    public var id: String { user_id }
+}
+
+public struct Leaderboard: Codable, Sendable {
+    public var eighteen: [LeaderboardEntry]
+    public var nine: [LeaderboardEntry]
+}
+
+public struct Pin: Codable, Hashable, Sendable {
+    public var hole: Int
+    public var lat: Double
+    public var lng: Double
+    public var accuracy_m: Double?
+    public var set_at: String?
+    public var coordinate: Coordinate { Coordinate(lat: lat, lng: lng) }
+}
+
+public struct PinsResponse: Codable, Sendable { public var pins: [Pin] }
+
+public struct Strike: Codable, Hashable, Sendable {
+    /// Strike time, milliseconds since 1970.
+    public var t: Double
+    /// Miles from the course.
+    public var mi: Double
+    /// Compass bearing from the course, degrees.
+    public var brg: Double
+    public var date: Date { Date(timeIntervalSince1970: t / 1000) }
+}
+
+public struct LightningResponse: Codable, Sendable {
+    public var ok: Bool
+    public var checkedAt: Double?
+    public var dataThrough: Double?
+    public var windowMinutes: Double?
+    public var strikes: [Strike]?
+    public var error: String?
+}
+
+public struct APIErrorBody: Codable, Sendable { public var error: String? }

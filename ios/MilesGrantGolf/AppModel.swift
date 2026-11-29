@@ -1,0 +1,150 @@
+import Foundation
+import Observation
+import MGGKit
+
+/// Everything the iPhone screens share: course (with today's pins), the signed-in golfer, the round
+/// in progress, scores, lightning and GPS.
+@MainActor
+@Observable
+final class AppModel {
+    let api = APIClient()
+    let location = LocationTracker()
+    let sync = PhoneSync()
+
+    var course = Course.bundled()
+    var user: User?
+    var currentHole = 1 { didSet { pushToWatch() } }
+    var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
+        didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
+    }
+
+    var round: CreateRoundResponse?
+    var scores: [Int: Int] = [:]
+    var lightningAlert: LightningRule.Alert?
+    var lightningCheckedAt: Date?
+    var message: String?
+
+    var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
+
+    /// Front/middle/back from where you're standing when on the course, otherwise from your tee.
+    var yardages: GreenYardages {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return course.yardages(from: spot, to: hole)
+    }
+
+    var totalStrokes: Int { scores.values.reduce(0, +) }
+    var parForScoredHoles: Int { scores.keys.compactMap { course.hole($0)?.par }.reduce(0, +) }
+
+    func start() async {
+        location.start()
+        sync.onWatchScore = { [weak self] s in Task { await self?.setScore(hole: s.hole, strokes: s.strokes) } }
+        sync.activate()
+        restoreRound()
+        async let pins: Void = refreshPins()
+        async let me: Void = refreshUser()
+        _ = await (pins, me)
+        pushToWatch()
+        await lightningLoop()
+    }
+
+    // MARK: Account
+
+    func refreshUser() async {
+        guard api.isSignedIn else { user = nil; return }
+        user = try? await api.me()
+    }
+
+    func signedIn(callback: URL) async {
+        if api.completeSignIn(callback: callback) {
+            await refreshUser()
+            pushToWatch()
+        } else {
+            message = "Sign-in didn't finish. Please try again."
+        }
+    }
+
+    func signOut() async {
+        await api.signOut()
+        user = nil
+        pushToWatch()
+    }
+
+    // MARK: Pins
+
+    func refreshPins() async {
+        if let pins = try? await api.pins() { course.apply(pins: pins) }
+    }
+
+    // MARK: Round & scoring
+
+    func startRound(type: RoundType) async {
+        scores = [:]
+        currentHole = type == .back9 ? 10 : 1
+        if user != nil {
+            do { round = try await api.createRound(tee: tee, type: type) } catch { message = error.localizedDescription }
+        } else {
+            round = nil
+        }
+        saveRound()
+        pushToWatch()
+    }
+
+    func setScore(hole: Int, strokes: Int) async {
+        scores[hole] = strokes
+        saveRound()
+        pushToWatch()
+        guard let rp = round?.roundPlayer.id else { return }
+        do { _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes) }
+        catch { message = "Saved on this phone; will retry: \(error.localizedDescription)" }
+    }
+
+    func finishRound() async {
+        if let r = round?.round {
+            let played = Set(scores.keys)
+            let type: RoundType = played.count >= 18 ? .all18
+                : played.isSubset(of: Set(1...9)) && played.count == 9 ? .front9
+                : played.isSubset(of: Set(10...18)) && played.count == 9 ? .back9 : .partial
+            // Upload anything that failed earlier before closing the round.
+            if let rp = round?.roundPlayer.id {
+                for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
+            }
+            do { try await api.finalizeRound(id: r.id, type: type) } catch { message = error.localizedDescription }
+        }
+        round = nil
+        scores = [:]
+        saveRound()
+        pushToWatch()
+    }
+
+    private struct Saved: Codable { var round: CreateRoundResponse?; var scores: [Int: Int]; var hole: Int }
+
+    private func saveRound() {
+        let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole))
+        UserDefaults.standard.set(data, forKey: "round")
+    }
+
+    private func restoreRound() {
+        guard let data = UserDefaults.standard.data(forKey: "round"),
+              let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        round = s.round; scores = s.scores; currentHole = s.hole
+    }
+
+    // MARK: Lightning
+
+    func lightningLoop() async {
+        while !Task.isCancelled {
+            if let r = try? await api.lightning(), r.ok {
+                lightningAlert = LightningRule.alert(from: r.strikes ?? [])
+                lightningCheckedAt = .now
+            }
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
+    // MARK: Watch
+
+    func pushToWatch() {
+        sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
+                            roundId: round?.round.id, currentHole: currentHole, scores: scores))
+    }
+}

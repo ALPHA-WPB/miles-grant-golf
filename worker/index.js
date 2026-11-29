@@ -29,9 +29,9 @@ async function handleApi(request, env, ctx, url) {
   const { pathname: p } = url;
   const m = request.method;
 
-  if (p === '/api/auth/google' && m === 'GET') return googleStart(env);
+  if (p === '/api/auth/google' && m === 'GET') return googleStart(env, url);
   if (p === '/api/auth/google/callback' && m === 'GET') return googleCallback(request, env, ctx, signupAlert(env));
-  if (p === '/api/auth/apple' && m === 'GET') return appleStart(env);
+  if (p === '/api/auth/apple' && m === 'GET') return appleStart(env, url);
   if (p === '/api/auth/apple/callback' && m === 'POST') return appleCallback(request, env, ctx, signupAlert(env));
   if (p === '/api/auth/signout' && m === 'POST') return signOut(request, env);
   if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env);
