@@ -33,6 +33,7 @@ struct YardageView: View {
                 Spacer()
                 Button { model.step(1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.plain)
             }
+            .padding(.trailing, 10) // keep clear of the vertical page dots
             Text("\(y.middle)")
                 .font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
                 .minimumScaleFactor(0.5)

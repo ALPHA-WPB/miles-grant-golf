@@ -1,33 +1,98 @@
 {
-  "updated": "2026-11-29T00:39:23Z",
+  "updated": "2026-11-29T17:46:00Z",
   "branch": "ios-app",
   "phase": "Run both apps in the Simulator",
-  "summary": "The Xcode project has an iPhone app and an Apple Watch app sharing one code library (course data, GPS yardages, pins, lightning, Worker API). The iPhone app runs in the Simulator with a satellite hole map and live yardages. Builds are paused because the Mac mini ran out of disk space.",
+  "summary": "The iPhone and Apple Watch apps both build and run in the Simulator. The iPhone shows a satellite hole map with live yardages, and the Watch shows big front/middle/back yardages for each hole. Next is signing with the Apple Developer team so they can go on a real iPhone and Watch.",
   "milestones": [
-    { "title": "Xcode project with iPhone + Watch apps", "state": "done" },
-    { "title": "Shared library: course data, yardages, pins, lightning, API client", "state": "done", "note": "5 tests pass" },
-    { "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in", "state": "done" },
-    { "title": "Watch app: yardages, scoring, tap-to-mark shots, swing counting", "state": "doing", "note": "builds; Simulator run blocked by low disk" },
-    { "title": "Worker change so the apps can sign in", "state": "blocked", "note": "written on this branch; needs Richard's OK to deploy" },
-    { "title": "Signing with the Apple Developer team, run on a real iPhone and Watch", "state": "todo" },
-    { "title": "Lightning push alerts", "state": "todo" },
-    { "title": "TestFlight build", "state": "todo" }
+    {
+      "title": "Xcode project with iPhone + Watch apps",
+      "state": "done"
+    },
+    {
+      "title": "Shared library: course data, yardages, pins, lightning, API client",
+      "state": "done",
+      "note": "5 tests pass"
+    },
+    {
+      "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
+      "state": "done"
+    },
+    {
+      "title": "Watch app: yardages, scoring, tap-to-mark shots, swing counting",
+      "state": "done",
+      "note": "runs in the Apple Watch Series 11 simulator"
+    },
+    {
+      "title": "Worker change so the apps can sign in",
+      "state": "blocked",
+      "note": "written on this branch; needs Richard's OK to deploy"
+    },
+    {
+      "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
+      "state": "todo"
+    },
+    {
+      "title": "Lightning push alerts",
+      "state": "todo"
+    },
+    {
+      "title": "TestFlight build",
+      "state": "todo"
+    }
   ],
   "blockers": [
-    { "title": "Mac mini is nearly out of disk space", "needs": "Richard", "since": "2026-11-29T00:39:23Z" },
-    { "title": "Approve deploying the Worker sign-in change", "needs": "Richard", "since": "2026-11-29T00:39:23Z" }
+    {
+      "title": "Approve deploying the Worker sign-in change",
+      "needs": "Richard",
+      "since": "2026-11-29T00:39:23Z"
+    },
+    {
+      "title": "Sign Xcode into the Apple Developer account for device builds",
+      "needs": "Richard",
+      "since": "2026-11-29T17:46:00Z"
+    }
   ],
   "build": {
-    "ios":   { "result": "pass", "at": "2026-11-29T00:39:23Z", "detail": "iPhone 17 Pro simulator, iOS 26.5" },
-    "watch": { "result": "pass", "at": "2026-11-29T00:39:23Z", "detail": "Apple Watch Series 11 simulator build; install failed for lack of disk" }
+    "ios": {
+      "result": "pass",
+      "at": "2026-11-29T15:20:00Z",
+      "detail": "iPhone 17 Pro simulator, iOS 26.5"
+    },
+    "watch": {
+      "result": "pass",
+      "at": "2026-11-29T15:20:00Z",
+      "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5; app launches"
+    }
   },
-  "tests": { "passed": 5, "failed": 0, "at": "2026-11-29T00:39:23Z" },
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "at": "2026-11-29T15:20:00Z"
+  },
   "xcode": "26.6",
-  "minimumOS": { "iOS": "18.0", "watchOS": "11.0" },
+  "minimumOS": {
+    "iOS": "18.0",
+    "watchOS": "11.0"
+  },
   "testflight": "Not uploaded yet",
-  "next": ["Free disk space and run the Watch app", "Deploy the Worker sign-in change", "Set the signing team and run on a real iPhone"],
+  "next": [
+    "Set the signing team and run on a real iPhone and Watch",
+    "Deploy the Worker sign-in change",
+    "Lightning push alerts"
+  ],
   "log": [
-    { "at": "2026-11-29T00:39:23Z", "text": "iPhone app runs in the Simulator: satellite hole view, live front/middle/back yardages" },
-    { "at": "2026-11-29T00:39:23Z", "text": "Created the Xcode project, shared library, iPhone and Watch apps" }
-  ]
+    {
+      "at": "2026-11-29T15:20:00Z",
+      "text": "Watch app runs in the Simulator: Hole 1, 486 yards, front 469, back 503"
+    },
+    {
+      "at": "2026-11-29T00:39:23Z",
+      "text": "iPhone app runs in the Simulator: satellite hole view, live front/middle/back yardages"
+    },
+    {
+      "at": "2026-11-29T00:39:23Z",
+      "text": "Created the Xcode project, shared library, iPhone and Watch apps"
+    }
+  ],
+  "percent": 45
 }
