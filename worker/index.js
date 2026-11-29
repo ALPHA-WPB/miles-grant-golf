@@ -3,6 +3,7 @@ import { getSessionUser, signOut, googleStart, googleCallback, appleStart, apple
 import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin } from './pins.js';
+import { iosProgress } from './iosProgress.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 
@@ -37,6 +38,7 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env);
   if (p === '/api/lightning' && m === 'GET') return lightning(ctx);
   if (p === '/api/pins' && m === 'GET') return getPins(env);
+  if (p === '/api/ios-progress' && m === 'GET') return iosProgress(request, env, ctx);
 
   const user = await getSessionUser(request, env);
   if (p === '/api/me' && m === 'GET') return json({ user });
