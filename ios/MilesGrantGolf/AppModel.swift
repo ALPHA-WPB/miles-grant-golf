@@ -27,6 +27,8 @@ final class AppModel {
     var unsyncedHoles: Set<Int> = []
     var lightningAlert: LightningRule.Alert?
     var lightningCheckedAt: Date?
+    /// Current wind at the course (drawn as moving lines on the hole map).
+    var wind: Wind?
     var message: String?
 
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
@@ -49,7 +51,17 @@ final class AppModel {
         async let me: Void = refreshUser()
         _ = await (pins, me)
         pushToWatch()
+        async let wind: Void = windLoop()
         await lightningLoop()
+        _ = await wind
+    }
+
+    /// Wind every 10 minutes (Open-Meteo updates about every 15).
+    func windLoop() async {
+        while !Task.isCancelled {
+            if let w = try? await Wind.fetch() { wind = w }
+            try? await Task.sleep(for: .seconds(600))
+        }
     }
 
     // MARK: Account

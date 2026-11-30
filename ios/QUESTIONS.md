@@ -22,6 +22,8 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 17. **TestFlight testers.** Default: just you first, then members you add by email in App Store Connect. Answer:
 18. **Your devices.** Which iPhone and Apple Watch models do you use? (No default; helps test on the right screen sizes.) Answer: iPhone 13 Pro Max and Apple Watch Ultra 3 (Richard, 2026-11-30). Both supported by iOS 18 / watchOS 11 targets; simulators of both are set up and the apps run on them.
 
+19. **Wind on the map.** Richard asked (2026-11-30) for moving wind lines drawn on the map in the wind's direction, faster for stronger wind. Done on the iPhone hole map; will also go on the 3D view. Default: also show a small arrow + mph on the Watch yardage screen (no moving lines there, to save battery). Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).

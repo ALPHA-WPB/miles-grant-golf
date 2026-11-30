@@ -5,12 +5,14 @@ import MGGKit
 struct PlayView: View {
     @Environment(AppModel.self) private var model
     @State private var showStart = false
+    @State private var mapHeading = 0.0
 
     var body: some View {
         @Bindable var model = model
         let hole = model.hole
         ZStack(alignment: .top) {
-            HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate)
+            HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
+                .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
                 // Keep the tee and green clear of the header and yardage cards drawn on top.
                 .safeAreaPadding(.top, 90)
                 .safeAreaPadding(.bottom, 230)
@@ -19,6 +21,12 @@ struct PlayView: View {
             VStack(spacing: 8) {
                 if let alert = model.lightningAlert { LightningBanner(alert: alert) }
                 header(hole)
+                if let w = model.wind {
+                    HStack {
+                        WindBadge(wind: w, mapHeading: mapHeading, holeBearing: Geo.bearing(hole.tee(model.tee).coordinate, hole.green))
+                        Spacer()
+                    }
+                }
                 Spacer()
                 yardageCard
                 if model.round != nil || !model.scores.isEmpty { scoreStepper(hole) }
@@ -126,6 +134,8 @@ struct HoleMapView: View {
     let hole: Hole
     let tee: TeeKind
     let me: Coordinate?
+    /// The compass heading at the top of the map, kept current as the map turns (for the wind lines).
+    @Binding var heading: Double
     @State private var camera: MapCameraPosition = .automatic
 
     var body: some View {
@@ -143,6 +153,7 @@ struct HoleMapView: View {
         }
         .mapStyle(.imagery(elevation: .flat))
         .mapControls { MapUserLocationButton() }
+        .onMapCameraChange(frequency: .continuous) { heading = $0.camera.heading }
         .onAppear { frame() }
         .onChange(of: hole.number) { frame() }
         .onChange(of: tee) { frame() }
@@ -152,6 +163,7 @@ struct HoleMapView: View {
         let t = hole.tee(tee).coordinate
         let mid = Coordinate(lat: (t.lat + hole.green.lat) / 2, lng: (t.lng + hole.green.lng) / 2)
         let meters = Geo.yards(t, hole.green) / 1.09361
+        heading = Geo.bearing(t, hole.green)
         withAnimation {
             camera = .camera(MapCamera(centerCoordinate: mid.cl, distance: max(400, meters * 4.2), heading: Geo.bearing(t, hole.green), pitch: 0))
         }
