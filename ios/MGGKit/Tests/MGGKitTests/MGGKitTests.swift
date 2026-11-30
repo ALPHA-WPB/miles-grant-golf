@@ -79,3 +79,25 @@ import Foundation
     #expect(w.update(a(4)) == .started(a(4)))
     #expect(LightningWatcher.Event.started(a(4)).title == "Lightning 4 mi W")
 }
+
+@Test func networkProblemWording() {
+    #expect(NetworkProblem(URLError(.notConnectedToInternet)) == .offline)
+    #expect(NetworkProblem(URLError(.timedOut)) == .offline)
+    #expect(NetworkProblem(APIError(status: 401, message: "Unauthorized")) == .signedOut)
+    #expect(NetworkProblem(APIError(status: 503, message: "x")) == .server)
+    #expect(NetworkProblem(APIError(status: 404, message: "Round not found")) == .other("Round not found"))
+    #expect(NetworkProblem.offline.title == "You're offline")
+}
+
+@Test func roundDisplayTitleAndDate() {
+    let r = Round(id: "1", creator_id: nil, status: "completed", round_type: "back9", join_code: nil,
+                  start_time: "2026-11-28T14:00:00.000Z", end_time: "2026-11-28T16:05:30.123Z")
+    #expect(r.displayTitle == "Back 9")
+    #expect(abs(r.playedAt!.timeIntervalSince1970 - 1_795_881_930.123) < 0.001)
+    var noFraction = r
+    noFraction.end_time = nil
+    noFraction.start_time = "2026-11-28T14:00:00Z"
+    #expect(noFraction.playedAt == Date(timeIntervalSince1970: 1_795_874_400))
+    noFraction.round_type = "weird"
+    #expect(noFraction.displayTitle == "Round")
+}

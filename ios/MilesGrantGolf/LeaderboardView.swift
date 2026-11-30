@@ -5,7 +5,7 @@ struct LeaderboardView: View {
     @Environment(AppModel.self) private var model
     @State private var board: Leaderboard?
     @State private var nine = false
-    @State private var failed = false
+    @State private var problem: NetworkProblem?
 
     var body: some View {
         NavigationStack {
@@ -17,8 +17,20 @@ struct LeaderboardView: View {
                 .pickerStyle(.segmented)
                 let rows = (nine ? board?.nine : board?.eighteen) ?? []
                 if rows.isEmpty {
-                    Text(failed ? "Couldn't load the leaderboard." : board == nil ? "Loading…" : "No completed rounds yet.")
-                        .foregroundStyle(.secondary)
+                    if let problem, board == nil {
+                        ContentUnavailableView {
+                            Label(problem.title, systemImage: problem == .offline ? "wifi.slash" : "exclamationmark.triangle")
+                        } description: {
+                            Text(problem.message)
+                        } actions: {
+                            Button("Try again") { Task { await load() } }
+                        }
+                    } else if board == nil {
+                        HStack { ProgressView(); Text("Loading…").foregroundStyle(.secondary) }
+                    } else {
+                        ContentUnavailableView("No completed rounds yet", systemImage: "trophy",
+                                               description: Text("Finish a round while signed in to show up here."))
+                    }
                 }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { i, e in
                     HStack {
@@ -39,6 +51,6 @@ struct LeaderboardView: View {
     }
 
     private func load() async {
-        do { board = try await model.api.leaderboard(); failed = false } catch { failed = true }
+        do { board = try await model.api.leaderboard(); problem = nil } catch { problem = NetworkProblem(error) }
     }
 }

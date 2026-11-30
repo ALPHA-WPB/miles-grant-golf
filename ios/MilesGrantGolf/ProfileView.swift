@@ -6,6 +6,7 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var history: [Round] = []
+    @State private var historyProblem: NetworkProblem?
 
     var body: some View {
         @Bindable var model = model
@@ -18,13 +19,23 @@ struct ProfileView: View {
                         Button("Sign out", role: .destructive) { Task { await model.signOut() } }
                     }
                     Section("Recent rounds") {
-                        if history.isEmpty { Text("No finished rounds yet.").foregroundStyle(.secondary) }
+                        if history.isEmpty {
+                            if let p = historyProblem {
+                                Label { Text(p.message) } icon: { Image(systemName: p == .offline ? "wifi.slash" : "exclamationmark.triangle") }
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text("No finished rounds yet.").foregroundStyle(.secondary)
+                            }
+                        }
                         ForEach(history) { r in
                             HStack {
-                                Text(r.round_type == "all18" ? "18 holes" : r.round_type.capitalized)
+                                Text(r.displayTitle)
                                 Spacer()
-                                Text(String((r.end_time ?? r.start_time ?? "").prefix(10))).foregroundStyle(.secondary)
+                                if let d = r.playedAt {
+                                    Text(d, format: .dateTime.month(.abbreviated).day().year()).foregroundStyle(.secondary)
+                                }
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 } else {
@@ -49,7 +60,9 @@ struct ProfileView: View {
             }
             .navigationTitle("Me")
             .task(id: model.user?.id) {
-                history = (try? await model.api.roundHistory()) ?? []
+                guard model.user != nil else { history = []; historyProblem = nil; return }
+                do { history = try await model.api.roundHistory(); historyProblem = nil }
+                catch { historyProblem = NetworkProblem(error) }
             }
         }
     }
@@ -65,7 +78,7 @@ struct ProfileView: View {
             } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
                 // user closed the sheet
             } catch {
-                model.message = error.localizedDescription
+                model.message = NetworkProblem(error).message
             }
         }
     }

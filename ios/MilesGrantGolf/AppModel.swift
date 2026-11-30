@@ -99,7 +99,12 @@ final class AppModel {
         unsyncedHoles = []
         currentHole = type == .back9 ? 10 : 1
         if user != nil {
-            do { round = try await api.createRound(tee: tee, type: type) } catch { message = error.localizedDescription }
+            do { round = try await api.createRound(tee: tee, type: type) } catch {
+                // Score on the phone anyway; the round just won't be saved to the account.
+                message = NetworkProblem(error) == .offline
+                    ? "You're offline, so this round is kept on this phone only. Yardages and scoring work as normal."
+                    : NetworkProblem(error).message
+            }
         } else {
             round = nil
         }
@@ -148,7 +153,7 @@ final class AppModel {
                 for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
                 unsyncedHoles = []
             }
-            do { try await api.finalizeRound(id: r.id, type: type) } catch { message = error.localizedDescription }
+            do { try await api.finalizeRound(id: r.id, type: type) } catch { message = NetworkProblem(error).message }
         }
         round = nil
         scores = [:]
