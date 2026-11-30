@@ -43,6 +43,20 @@ import Foundation
     #expect(LightningRule.alert(from: strikes, now: now.addingTimeInterval(31 * 60)) == nil)
 }
 
+@Test func roundTypeClassification() {
+    #expect(RoundType.classify(playedHoles: 1...18) == .all18)
+    #expect(RoundType.classify(playedHoles: [1,2,3,4,5,6,7,8,9]) == .front9)
+    #expect(RoundType.classify(playedHoles: 10...18) == .back9)
+    #expect(RoundType.classify(playedHoles: [1,2,3]) == .partial)
+    // A nine that straddles front and back is partial, not front9/back9.
+    #expect(RoundType.classify(playedHoles: [1,2,3,4,5,10,11,12,13]) == .partial)
+    // Eight of the front nine isn't a clean front nine.
+    #expect(RoundType.classify(playedHoles: 1...8) == .partial)
+    #expect(RoundType.classify(playedHoles: []) == .partial)
+    // Order and duplicates don't matter.
+    #expect(RoundType.classify(playedHoles: [9,8,7,6,5,4,3,2,1,1]) == .front9)
+}
+
 @Test func signInCallbackStoresToken() {
     let api = APIClient(tokens: TokenStore(accessGroup: nil))
     #expect(!api.completeSignIn(callback: URL(string: "milesgrant://auth")!))

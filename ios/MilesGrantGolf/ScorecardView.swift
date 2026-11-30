@@ -25,6 +25,15 @@ struct ScorecardView: View {
                         }
                     }
                 }
+                if !model.unsyncedHoles.isEmpty {
+                    Section {
+                        Label("\(model.unsyncedHoles.count) \(model.unsyncedHoles.count == 1 ? "hole" : "holes") waiting to sync",
+                              systemImage: "arrow.triangle.2.circlepath.icloud")
+                            .foregroundStyle(.secondary).font(.callout)
+                    } footer: {
+                        Text("Saved on this phone. They'll upload on their own once you're back in coverage.")
+                    }
+                }
                 if model.round != nil || !model.scores.isEmpty {
                     Section {
                         Button("Finish round", role: .destructive) { confirmFinish = true }
@@ -46,6 +55,10 @@ struct ScorecardView: View {
             Text("Par \(hole.par)").foregroundStyle(.secondary)
             Text("\(hole.tee(model.tee).yards) yds").foregroundStyle(.secondary).font(.caption)
             Spacer()
+            if model.unsyncedHoles.contains(hole.number) {
+                Image(systemName: "icloud.slash").foregroundStyle(.secondary).font(.caption2)
+                    .accessibilityLabel("Not yet synced")
+            }
             if let s = model.scores[hole.number] {
                 Text("\(s)").font(.title3.bold()).foregroundStyle(s < hole.par ? .red : s == hole.par ? .primary : .secondary)
             } else {

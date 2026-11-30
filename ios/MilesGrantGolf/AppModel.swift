@@ -22,6 +22,9 @@ final class AppModel {
 
     var round: CreateRoundResponse?
     var scores: [Int: Int] = [:]
+    /// Holes whose score is saved on this phone but not yet accepted by the server (spotty coverage on
+    /// the course). Retried automatically; shown to the golfer so they know nothing is lost.
+    var unsyncedHoles: Set<Int> = []
     var lightningAlert: LightningRule.Alert?
     var lightningCheckedAt: Date?
     var message: String?
@@ -81,6 +84,7 @@ final class AppModel {
 
     func startRound(type: RoundType) async {
         scores = [:]
+        unsyncedHoles = []
         currentHole = type == .back9 ? 10 : 1
         if user != nil {
             do { round = try await api.createRound(tee: tee, type: type) } catch { message = error.localizedDescription }
@@ -95,35 +99,62 @@ final class AppModel {
 
     func setScore(hole: Int, strokes: Int) async {
         scores[hole] = strokes
+        unsyncedHoles.insert(hole)
         saveRound()
         pushToWatch()
-        guard let rp = round?.roundPlayer.id else { return }
-        do { _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes) }
-        catch { message = "Saved on this phone; will retry: \(error.localizedDescription)" }
+        guard let rp = round?.roundPlayer.id else { unsyncedHoles.remove(hole); return }
+        do {
+            _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+            unsyncedHoles.remove(hole)
+            saveRound()
+        } catch {
+            message = "Saved on this phone; will retry when back online."
+        }
+    }
+
+    /// Re-sends any scores that didn't reach the server earlier. Safe to call often; it's a no-op when
+    /// everything is in sync or there's no account round to save into.
+    func syncPendingScores() async {
+        guard !unsyncedHoles.isEmpty, let rp = round?.roundPlayer.id else { return }
+        for hole in unsyncedHoles.sorted() {
+            guard let strokes = scores[hole] else { unsyncedHoles.remove(hole); continue }
+            do {
+                _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+                unsyncedHoles.remove(hole)
+            } catch {
+                break // still offline; try again on the next pass
+            }
+        }
+        saveRound()
     }
 
     func finishRound() async {
         if let r = round?.round {
-            let played = Set(scores.keys)
-            let type: RoundType = played.count >= 18 ? .all18
-                : played.isSubset(of: Set(1...9)) && played.count == 9 ? .front9
-                : played.isSubset(of: Set(10...18)) && played.count == 9 ? .back9 : .partial
+            let type = RoundType.classify(playedHoles: scores.keys)
             // Upload anything that failed earlier before closing the round.
             if let rp = round?.roundPlayer.id {
                 for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
+                unsyncedHoles = []
             }
             do { try await api.finalizeRound(id: r.id, type: type) } catch { message = error.localizedDescription }
         }
         round = nil
         scores = [:]
+        unsyncedHoles = []
         saveRound()
         pushToWatch()
     }
 
-    private struct Saved: Codable { var round: CreateRoundResponse?; var scores: [Int: Int]; var hole: Int }
+    private struct Saved: Codable {
+        var round: CreateRoundResponse?
+        var scores: [Int: Int]
+        var hole: Int
+        var unsynced: [Int]?
+    }
 
     private func saveRound() {
-        let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole))
+        let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
+                                                   unsynced: Array(unsyncedHoles)))
         UserDefaults.standard.set(data, forKey: "round")
     }
 
@@ -131,6 +162,7 @@ final class AppModel {
         guard let data = UserDefaults.standard.data(forKey: "round"),
               let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         round = s.round; scores = s.scores; currentHole = s.hole
+        unsyncedHoles = Set(s.unsynced ?? [])
     }
 
     // MARK: Lightning
@@ -139,6 +171,8 @@ final class AppModel {
         // No permission prompt here: it is asked when a round starts (see startRound).
         lightningNotifier.attach()
         while !Task.isCancelled {
+            // The course has patchy coverage; every tick is a chance to flush scores that didn't send.
+            await syncPendingScores()
             if let r = try? await api.lightning(), r.ok {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])
                 lightningCheckedAt = .now

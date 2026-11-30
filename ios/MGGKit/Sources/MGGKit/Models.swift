@@ -14,6 +14,16 @@ public struct MeResponse: Codable, Sendable { public var user: User? }
 
 public enum RoundType: String, Codable, CaseIterable, Sendable {
     case open, all18, front9, back9, nine, partial
+
+    /// Works out what a finished round was from which holes have scores:
+    /// all 18, a clean front or back nine, otherwise a partial round.
+    public static func classify(playedHoles holes: some Sequence<Int>) -> RoundType {
+        let played = Set(holes)
+        if played.count >= 18 { return .all18 }
+        if played.count == 9, played.isSubset(of: Set(1...9)) { return .front9 }
+        if played.count == 9, played.isSubset(of: Set(10...18)) { return .back9 }
+        return .partial
+    }
 }
 
 public struct Round: Codable, Hashable, Sendable, Identifiable {
