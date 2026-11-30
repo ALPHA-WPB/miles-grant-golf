@@ -1,8 +1,8 @@
 {
-  "updated": "2026-11-30T03:44:09Z",
+  "updated": "2026-11-30T08:56:04Z",
   "branch": "ios-app",
-  "phase": "Device and TestFlight prep",
-  "summary": "Both apps build and run in the Simulator, and now also compile for a real iPhone and Watch. A one-command TestFlight script is ready; it only needs Xcode signed into the Apple Developer account.",
+  "phase": "TestFlight prep",
+  "summary": "A signed, App Store ready build of the iPhone app (with the Watch app inside) now exists on the Mac mini. It has not been uploaded; that waits for Richard's go-ahead.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -30,7 +30,7 @@
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
       "state": "in_progress",
-      "note": "device build compiles (unsigned); waiting on Xcode Apple ID sign-in"
+      "note": "signed with the developer team for distribution; running on a real iPhone still needs one plugged in"
     },
     {
       "title": "Lightning push alerts",
@@ -39,8 +39,8 @@
     },
     {
       "title": "TestFlight build",
-      "state": "todo",
-      "note": "ios/tools/testflight.sh ready; needs signing"
+      "state": "in_progress",
+      "note": "signed build 0.1 (202611300853) exported; upload waits for Richard's OK"
     }
   ],
   "blockers": [
@@ -50,9 +50,9 @@
       "since": "2026-11-29T00:39:23Z"
     },
     {
-      "title": "Sign Xcode into the Apple Developer account for device builds",
+      "title": "OK to upload the first build to App Store Connect / TestFlight",
       "needs": "Richard",
-      "since": "2026-11-29T17:46:00Z"
+      "since": "2026-11-30T08:56:04Z"
     }
   ],
   "build": {
@@ -70,6 +70,11 @@
       "result": "pass",
       "at": "2026-11-30T01:03:16Z",
       "detail": "generic iOS device, arm64, unsigned (Watch app embedded)"
+    },
+    "archive": {
+      "result": "pass",
+      "at": "2026-11-30T08:56:04Z",
+      "detail": "Release archive, Apple Distribution signed, Watch app embedded, signature verified"
     }
   },
   "tests": {
@@ -82,13 +87,18 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Not uploaded yet",
+  "testflight": "Signed build ready, not uploaded yet",
   "next": [
-    "Sign Xcode into the Apple Developer account, then run tools/testflight.sh",
+    "Upload the build to TestFlight once Richard says go (MGG_UPLOAD=1 tools/testflight.sh)",
     "Deploy the Worker sign-in change",
-    "Check the lightning-alert permission prompt by hand in the Simulator (needs someone to tap Start a round)"
+    "Plug in an iPhone to run the app on a real device",
+    "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-11-30T08:56:04Z",
+      "text": "First signed App Store build made (iPhone app with Watch app inside); TestFlight script now signs at export so no test device is needed"
+    },
     {
       "at": "2026-11-30T03:44:09Z",
       "text": "Lightning-alert permission is now asked when a round starts, not on first launch (iPhone and Watch)"
@@ -118,5 +128,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 60
+  "percent": 70
 }

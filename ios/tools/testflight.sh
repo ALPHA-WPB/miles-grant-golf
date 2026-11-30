@@ -8,6 +8,9 @@
 #   MGG_ASC_KEY_PATH=/path/AuthKey_XXXX.p8 MGG_ASC_KEY_ID=XXXX MGG_ASC_ISSUER_ID=uuid
 # Keys and team IDs stay outside the repo. Build output goes to MGG_BUILD_DIR (default /Volumes/MGGDev/Builds).
 # MGG_BUILD_NUMBER sets CFBundleVersion (default: UTC timestamp, so every upload is unique).
+# The archive step is unsigned and the export step signs for distribution. That way no registered test
+# device is needed (a signed archive wants a development profile, which Apple refuses for a team with no
+# devices). The apps have no entitlements, so nothing is lost. Set MGG_SIGNED_ARCHIVE=1 for a signed archive.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -16,6 +19,9 @@ BUILD_DIR="${MGG_BUILD_DIR:-/Volumes/MGGDev/Builds}"
 BUILD_NUMBER="${MGG_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 ARCHIVE="$BUILD_DIR/MilesGrantGolf-$BUILD_NUMBER.xcarchive"
 mkdir -p "$BUILD_DIR"
+
+signing=(CODE_SIGNING_ALLOWED=NO)
+[[ "${MGG_SIGNED_ARCHIVE:-0}" == 1 ]] && signing=()
 
 auth=()
 if [[ -n "${MGG_ASC_KEY_PATH:-}" ]]; then
@@ -27,7 +33,7 @@ xcodebuild archive -project MilesGrantGolf.xcodeproj -scheme MilesGrantGolf -con
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
   -derivedDataPath "${MGG_DERIVED_DATA:-/Volumes/MGGDev/DerivedData}" \
   -allowProvisioningUpdates "${auth[@]}" \
-  DEVELOPMENT_TEAM="$MGG_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+  DEVELOPMENT_TEAM="$MGG_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${signing[@]}"
 
 destination=export
 [[ "${MGG_UPLOAD:-0}" == 1 ]] && destination=upload
