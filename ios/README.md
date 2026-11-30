@@ -19,7 +19,13 @@ cd ios
 xcodebuild -project MilesGrantGolf.xcodeproj -scheme MilesGrantGolf -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 ```
 For a real device, set your Apple Developer team (`MGG_TEAM_ID=XXXXXXXXXX python3 tools/make_project.py`, or Xcode's
-Signing tab).
+Signing tab). To check the device build compiles without signing:
+`xcodebuild ... -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build`.
+
+## TestFlight
+`MGG_TEAM_ID=XXXXXXXXXX tools/testflight.sh` archives a Release build (Watch app embedded) and exports an `.ipa`;
+add `MGG_UPLOAD=1` to upload to App Store Connect. It signs with Xcode's Apple ID, or with an App Store Connect API key
+(`MGG_ASC_KEY_PATH`, `MGG_ASC_KEY_ID`, `MGG_ASC_ISSUER_ID`). Output goes to `/Volumes/MGGDev/Builds`.
 
 ## Sign-in
 The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession`. The Worker finishes by redirecting to
