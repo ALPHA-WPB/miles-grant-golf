@@ -46,14 +46,18 @@ struct PlayView: View {
     private func header(_ hole: Hole) -> some View {
         HStack {
             Button { step(-1) } label: { Image(systemName: "chevron.left.circle.fill").font(.title) }
+                .accessibilityLabel("Previous hole")
             Spacer()
             VStack(spacing: 0) {
                 Text("Hole \(hole.number)").font(.title2.bold())
                 Text("Par \(hole.par) · \(hole.tee(model.tee).yards) yds · Hcp \(hole.handicap)")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards, handicap \(hole.handicap)")
             Spacer()
             Button { step(1) } label: { Image(systemName: "chevron.right.circle.fill").font(.title) }
+                .accessibilityLabel("Next hole")
         }
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
@@ -74,6 +78,8 @@ struct PlayView: View {
         }
         .padding()
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(y.middle) yards to the \(model.hole.pinSetAt == nil ? "middle" : "pin"). Front \(y.front), back \(y.back). \(model.location.isOnCourse ? "From your location." : "From the \(model.tee.label.lowercased()) tee.")")
     }
 
     private func yardage(_ label: String, _ value: Int, _ font: Font) -> some View {
@@ -88,13 +94,17 @@ struct PlayView: View {
         return HStack {
             Button { set(hole, (strokes ?? hole.par) - 1) } label: { Image(systemName: "minus.circle.fill").font(.largeTitle) }
                 .disabled((strokes ?? hole.par) <= 1)
+                .accessibilityLabel("Remove a stroke")
             Spacer()
             VStack(spacing: 0) {
                 Text(strokes.map(String.init) ?? "–").font(.system(size: 40, weight: .bold, design: .rounded))
                 Text(strokes == nil ? "Tap + or – to score" : "Strokes").font(.caption2).foregroundStyle(.secondary)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(strokes == nil ? "No score yet for hole \(hole.number)" : "\(strokes!) stroke\(strokes! == 1 ? "" : "s") on hole \(hole.number)")
             Spacer()
             Button { set(hole, (strokes ?? hole.par - 1) + 1) } label: { Image(systemName: "plus.circle.fill").font(.largeTitle) }
+                .accessibilityLabel("Add a stroke")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)

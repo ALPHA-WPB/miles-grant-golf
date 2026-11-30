@@ -1,8 +1,8 @@
 {
-  "updated": "2026-11-30T09:27:41Z",
+  "updated": "2026-11-30T09:39:18Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "A signed, App Store ready build exists and Richard approved the upload. Apple refused it because the app has not been created in App Store Connect yet; that takes a one-minute form only Richard can fill in. Meanwhile: scores now re-sync on their own if the course drops out of coverage, with a 'waiting to sync' marker so nothing feels lost.",
+  "summary": "A signed, App Store ready build exists and Richard approved the upload. Apple refused it because the app has not been created in App Store Connect yet; that takes a one-minute form only Richard can fill in. Meanwhile: the app now reads cleanly with VoiceOver — hole navigation, yardages, the score steppers, the scorecard and the lightning alert all speak clear labels on both the iPhone and the Watch.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -58,12 +58,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-11-30T09:27:41Z",
+      "at": "2026-11-30T09:39:18Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-11-30T09:27:41Z",
+      "at": "2026-11-30T09:39:18Z",
       "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     },
     "device": {
@@ -80,7 +80,7 @@
   "tests": {
     "passed": 7,
     "failed": 0,
-    "at": "2026-11-30T09:27:41Z"
+    "at": "2026-11-30T09:39:18Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -95,6 +95,10 @@
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-11-30T09:39:18Z",
+      "text": "Accessibility pass: VoiceOver now reads clear labels for the hole nav arrows, the yardage card, the +/- score steppers, each scorecard row and the lightning banner, on both the iPhone and the Watch. Tests 7/7, both sim schemes build."
+    },
     {
       "at": "2026-11-30T09:27:41Z",
       "text": "Offline scoring: scores that fail to send mid-round now retry automatically and show a 'waiting to sync' marker; round-type detection moved into the shared library with tests (7/7)"

@@ -66,10 +66,22 @@ struct ScorecardView: View {
             }
             if hole.number == model.currentHole { Image(systemName: "location.fill").foregroundStyle(Color.mgGold).font(.caption) }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rowLabel(hole))
+    }
+
+    private func rowLabel(_ hole: Hole) -> String {
+        let score = model.scores[hole.number].map { "\($0) stroke\($0 == 1 ? "" : "s")" } ?? "no score"
+        var parts = ["Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards, \(score)"]
+        if model.unsyncedHoles.contains(hole.number) { parts.append("not yet synced") }
+        if hole.number == model.currentHole { parts.append("current hole") }
+        return parts.joined(separator: ", ")
     }
 
     private func stat(_ label: String, _ value: String) -> some View {
         VStack { Text(value).font(.title2.bold()).monospacedDigit(); Text(label).font(.caption).foregroundStyle(.secondary) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(label): \(value)")
     }
 
     private func toPar(_ d: Int) -> String { d == 0 ? "E" : d > 0 ? "+\(d)" : "\(d)" }

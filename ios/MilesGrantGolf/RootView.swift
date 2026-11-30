@@ -37,6 +37,9 @@ struct LightningBanner: View {
             .padding(12)
             .foregroundStyle(.black)
             .background(.yellow, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel("Lightning warning. \(alert.miles, specifier: "%.0f") miles \(alert.direction). Take shelter.")
         }
     }
 }

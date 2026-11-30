@@ -28,19 +28,24 @@ struct YardageView: View {
             }
             HStack {
                 Button { model.step(-1) } label: { Image(systemName: "chevron.left") }.buttonStyle(.plain)
+                    .accessibilityLabel("Previous hole")
                 Spacer()
                 Text("Hole \(model.hole.number) · Par \(model.hole.par)").font(.headline)
                 Spacer()
                 Button { model.step(1) } label: { Image(systemName: "chevron.right") }.buttonStyle(.plain)
+                    .accessibilityLabel("Next hole")
             }
             .padding(.trailing, 10) // keep clear of the vertical page dots
             Text("\(y.middle)")
                 .font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
                 .minimumScaleFactor(0.5)
+                .accessibilityLabel("\(y.middle) yards to the \(model.hole.pinSetAt == nil ? "middle" : "pin")")
             HStack {
                 VStack { Text("\(y.front)").font(.title3.bold()); Text("Front").font(.caption2).foregroundStyle(.secondary) }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Front \(y.front) yards")
                 Spacer()
                 VStack { Text("\(y.back)").font(.title3.bold()); Text("Back").font(.caption2).foregroundStyle(.secondary) }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Back \(y.back) yards")
             }
             if !model.location.isOnCourse {
                 Text("From \(model.tee.label.lowercased()) tee").font(.caption2).foregroundStyle(.secondary)
@@ -63,8 +68,11 @@ struct ScoreView: View {
             Text("Hole \(model.hole.number) score").font(.headline)
             HStack(spacing: 14) {
                 Button { model.setScore((strokes ?? par) - 1) } label: { Image(systemName: "minus") }
+                    .accessibilityLabel("Remove a stroke")
                 Text(strokes.map(String.init) ?? "–").font(.system(size: 44, weight: .bold, design: .rounded)).frame(minWidth: 50)
+                    .accessibilityLabel(strokes == nil ? "No score yet" : "\(strokes!) stroke\(strokes! == 1 ? "" : "s")")
                 Button { model.setScore((strokes ?? par - 1) + 1) } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Add a stroke")
             }
             if model.swings.isRunning, model.swings.count > 0, strokes == nil {
                 Button("Use \(model.swings.count) swings") { model.setScore(model.swings.count) }.font(.caption)
