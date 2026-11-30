@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T19:08:17Z",
+  "updated": "2026-11-30T19:09:01Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "A signed, App Store ready build exists and Richard approved the upload. Apple refused it because the app has not been created in App Store Connect yet; that takes a one-minute form only Richard can fill in. Meanwhile: the app now reads cleanly with VoiceOver \u2014 hole navigation, yardages, the score steppers, the scorecard and the lightning alert all speak clear labels on both the iPhone and the Watch.",
@@ -26,6 +26,10 @@
       "title": "Worker change so the apps can sign in",
       "state": "blocked",
       "note": "written on this branch; needs Richard's OK to deploy"
+    },
+    {
+      "title": "3D course view on iPhone (from the website's 3D course data)",
+      "state": "todo"
     },
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
@@ -89,12 +93,17 @@
   },
   "testflight": "Upload tried; waiting for the app to be created in App Store Connect",
   "next": [
+    "3D course view on iPhone",
     "Create the app in App Store Connect, then rerun the upload (MGG_UPLOAD=1 tools/testflight.sh)",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-11-30T19:09:01Z",
+      "text": "Richard chose 3D course view for version 1; added to the plan"
+    },
     {
       "at": "2026-11-30T19:08:17Z",
       "text": "Both apps build and launch on Richard's devices in the Simulator: iPhone 13 Pro Max and Apple Watch Ultra 3"

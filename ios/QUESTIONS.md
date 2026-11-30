@@ -6,7 +6,7 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 1. **Home-screen name.** Default: "Miles Grant". Answer:
 2. **Who can download it.** Public on the App Store, free; anyone can see yardages, sign-in needed for scores and leaderboard. Default: yes. Answer:
 3. **Sign-in options.** Apple and Google, same accounts as the website. Default: yes. Answer:
-4. **3D course view in the app.** Default: not in version 1 (satellite map instead); add the 3D flyover later. Answer:
+4. **3D course view in the app.** Default: not in version 1 (satellite map instead); add the 3D flyover later. Answer: YES, 3D course view in version 1 (Richard, 2026-11-30). Plan: reuse public/course3d/course.json and the web app's 3D shapes, rendered natively (SceneKit/RealityKit) on iPhone; Watch stays 2D.
 5. **What a score records.** Default: strokes per hole, with optional putts. (Other options: fairways hit, greens in regulation, penalties.) Answer:
 6. **Game formats.** Default: stroke play with gross and net. (Others: Stableford, match play, skins.) Answer:
 7. **Handicap.** Default: use the handicap from the website profile to show net scores. Answer:
