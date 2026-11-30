@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30T01:03:16Z",
+  "updated": "2026-11-30T03:44:09Z",
   "branch": "ios-app",
   "phase": "Device and TestFlight prep",
   "summary": "Both apps build and run in the Simulator, and now also compile for a real iPhone and Watch. A one-command TestFlight script is ready; it only needs Xcode signed into the Apple Developer account.",
@@ -58,12 +58,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-11-30T01:03:16Z",
+      "at": "2026-11-30T03:44:09Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-11-30T01:03:16Z",
+      "at": "2026-11-30T03:44:09Z",
       "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     },
     "device": {
@@ -75,7 +75,7 @@
   "tests": {
     "passed": 6,
     "failed": 0,
-    "at": "2026-11-30T01:03:16Z"
+    "at": "2026-11-30T03:44:09Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -86,9 +86,13 @@
   "next": [
     "Sign Xcode into the Apple Developer account, then run tools/testflight.sh",
     "Deploy the Worker sign-in change",
-    "Ask for notification permission when a round starts, not on first launch"
+    "Check the lightning-alert permission prompt by hand in the Simulator (needs someone to tap Start a round)"
   ],
   "log": [
+    {
+      "at": "2026-11-30T03:44:09Z",
+      "text": "Lightning-alert permission is now asked when a round starts, not on first launch (iPhone and Watch)"
+    },
     {
       "at": "2026-11-30T01:03:16Z",
       "text": "Device build compiles for a real iPhone + Watch; added one-command TestFlight script"

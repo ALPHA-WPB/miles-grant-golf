@@ -89,6 +89,8 @@ final class AppModel {
         }
         saveRound()
         pushToWatch()
+        // Lightning alerts matter once you're playing, so this is when we ask to send them.
+        await lightningNotifier.requestPermission()
     }
 
     func setScore(hole: Int, strokes: Int) async {
@@ -134,7 +136,8 @@ final class AppModel {
     // MARK: Lightning
 
     func lightningLoop() async {
-        await lightningNotifier.requestPermission()
+        // No permission prompt here: it is asked when a round starts (see startRound).
+        lightningNotifier.attach()
         while !Task.isCancelled {
             if let r = try? await api.lightning(), r.ok {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])

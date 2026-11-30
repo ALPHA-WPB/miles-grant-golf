@@ -9,11 +9,16 @@ public final class LightningNotifier: NSObject, UNUserNotificationCenterDelegate
 
     public override init() { super.init() }
 
-    /// Ask once for permission to alert (the system shows its prompt the first time only).
+    /// Call at launch. Lets alerts show while the app is open; never shows a permission prompt.
+    public func attach() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    /// Ask for permission to alert. Call when a round starts, so the golfer sees the prompt at a
+    /// moment it makes sense (the system shows it the first time only; later calls do nothing).
     public func requestPermission() async {
-        let center = UNUserNotificationCenter.current()
-        center.delegate = self
-        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        attach()
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 
     /// Feed every lightning check here. Returns the event (if any) so the caller can also buzz.

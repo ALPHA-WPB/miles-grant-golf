@@ -52,6 +52,12 @@ final class WatchModel: NSObject {
         roundPlayerId = s.roundPlayerId
         scores = s.scores
         currentHole = s.currentHole
+        // A round is on (started on the phone): now is the time to ask about lightning alerts.
+        if s.roundPlayerId != nil || !s.scores.isEmpty { askForAlerts() }
+    }
+
+    private func askForAlerts() {
+        Task { await lightningNotifier.requestPermission() }
     }
 
     func step(_ d: Int) { currentHole = (currentHole - 1 + d + 18) % 18 + 1 }
@@ -64,6 +70,7 @@ final class WatchModel: NSObject {
     func setScore(_ strokes: Int) {
         let s = max(1, min(30, strokes))
         scores[currentHole] = s
+        askForAlerts()
         let score = WatchScore(hole: currentHole, strokes: s)
         wc.send(score)
         // If the phone isn't reachable, save straight to the Worker (the phone re-sends when it hears it).
@@ -80,7 +87,8 @@ final class WatchModel: NSObject {
     }
 
     private func lightningLoop() async {
-        await lightningNotifier.requestPermission()
+        // No permission prompt at launch: it is asked once a round is under way.
+        lightningNotifier.attach()
         while !Task.isCancelled {
             if let r = try? await api().lightning(), r.ok {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])
