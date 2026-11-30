@@ -1,8 +1,8 @@
 {
-  "updated": "2026-11-30T08:56:04Z",
+  "updated": "2026-11-30T08:59:00Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "A signed, App Store ready build of the iPhone app (with the Watch app inside) now exists on the Mac mini. It has not been uploaded; that waits for Richard's go-ahead.",
+  "summary": "A signed, App Store ready build exists and Richard approved the upload. Apple refused it because the app has not been created in App Store Connect yet; that takes a one-minute form only Richard can fill in.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -40,7 +40,7 @@
     {
       "title": "TestFlight build",
       "state": "in_progress",
-      "note": "signed build 0.1 (202611300853) exported; upload waits for Richard's OK"
+      "note": "signed build ready; upload approved; waiting for the app record in App Store Connect"
     }
   ],
   "blockers": [
@@ -50,9 +50,9 @@
       "since": "2026-11-29T00:39:23Z"
     },
     {
-      "title": "OK to upload the first build to App Store Connect / TestFlight",
+      "title": "Create the app in App Store Connect (bundle ID golf.milesgrant.app)",
       "needs": "Richard",
-      "since": "2026-11-30T08:56:04Z"
+      "since": "2026-11-30T08:59:00Z"
     }
   ],
   "build": {
@@ -87,14 +87,18 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Signed build ready, not uploaded yet",
+  "testflight": "Upload tried; waiting for the app to be created in App Store Connect",
   "next": [
-    "Upload the build to TestFlight once Richard says go (MGG_UPLOAD=1 tools/testflight.sh)",
+    "Create the app in App Store Connect, then rerun the upload (MGG_UPLOAD=1 tools/testflight.sh)",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-11-30T08:59:00Z",
+      "text": "Upload to TestFlight tried: Apple needs the app created in App Store Connect first"
+    },
     {
       "at": "2026-11-30T08:56:04Z",
       "text": "First signed App Store build made (iPhone app with Watch app inside); TestFlight script now signs at export so no test device is needed"
