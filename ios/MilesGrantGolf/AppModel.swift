@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import MGGKit
 
 /// Everything the iPhone screens share: course (with today's pins), the signed-in golfer, the round
@@ -10,6 +11,7 @@ final class AppModel {
     let api = APIClient()
     let location = LocationTracker()
     let sync = PhoneSync()
+    let lightningNotifier = LightningNotifier()
 
     var course = Course.bundled()
     var user: User?
@@ -132,13 +134,20 @@ final class AppModel {
     // MARK: Lightning
 
     func lightningLoop() async {
+        await lightningNotifier.requestPermission()
         while !Task.isCancelled {
             if let r = try? await api.lightning(), r.ok {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])
                 lightningCheckedAt = .now
+                if let event = lightningNotifier.update(lightningAlert) { buzz(event) }
             }
             try? await Task.sleep(for: .seconds(30))
         }
+    }
+
+    private func buzz(_ event: LightningWatcher.Event) {
+        let haptic = UINotificationFeedbackGenerator()
+        haptic.notificationOccurred(event == .allClear ? .success : .warning)
     }
 
     // MARK: Watch

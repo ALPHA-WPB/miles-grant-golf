@@ -30,3 +30,48 @@ public enum LightningRule {
         return names[Int((d / 45).rounded()) % 8]
     }
 }
+
+/// Turns successive lightning checks into the moments worth a notification and a buzz: lightning
+/// arrives, it moves much closer (under 10 mi, then under 5 mi), or the 30 minutes pass and it's all clear.
+/// Runs on the device, so it works before server push alerts exist.
+public struct LightningWatcher: Sendable {
+    public enum Event: Equatable, Sendable {
+        case started(LightningRule.Alert)
+        case closer(LightningRule.Alert)
+        case allClear
+
+        public var title: String {
+            switch self {
+            case .started(let a): "Lightning \(Int(a.miles.rounded())) mi \(a.direction)"
+            case .closer(let a): "Lightning closer: \(Int(a.miles.rounded())) mi \(a.direction)"
+            case .allClear: "Lightning all clear"
+            }
+        }
+
+        public var body: String {
+            switch self {
+            case .started, .closer: "Take shelter. All clear 30 minutes after the last strike within 20 miles."
+            case .allClear: "No strikes within 20 miles for 30 minutes."
+            }
+        }
+    }
+
+    /// Distance bands that count as "much closer".
+    static let bands: [Double] = [10, 5]
+    private var current: LightningRule.Alert?
+    private var band = 0
+
+    public init() {}
+
+    public mutating func update(_ alert: LightningRule.Alert?) -> Event? {
+        defer { current = alert }
+        guard let alert else {
+            if current != nil { band = 0; return .allClear }
+            return nil
+        }
+        let newBand = Self.bands.filter { alert.miles < $0 }.count
+        guard current != nil else { band = newBand; return .started(alert) }
+        if newBand > band { band = newBand; return .closer(alert) }
+        return nil
+    }
+}

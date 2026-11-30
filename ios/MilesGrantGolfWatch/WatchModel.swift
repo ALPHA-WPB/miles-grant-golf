@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import WatchConnectivity
+import WatchKit
 import MGGKit
 
 /// Watch side: GPS yardages to the green, score entry, tap-to-mark shots and swing counting. Gets the
@@ -22,6 +23,7 @@ final class WatchModel: NSObject {
     var marks: [Coordinate] = []
 
     private let wc = WatchLink()
+    private let lightningNotifier = LightningNotifier()
 
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
 
@@ -78,8 +80,14 @@ final class WatchModel: NSObject {
     }
 
     private func lightningLoop() async {
+        await lightningNotifier.requestPermission()
         while !Task.isCancelled {
-            if let r = try? await api().lightning(), r.ok { lightningAlert = LightningRule.alert(from: r.strikes ?? []) }
+            if let r = try? await api().lightning(), r.ok {
+                lightningAlert = LightningRule.alert(from: r.strikes ?? [])
+                if let event = lightningNotifier.update(lightningAlert) {
+                    WKInterfaceDevice.current().play(event == .allClear ? .success : .notification)
+                }
+            }
             try? await Task.sleep(for: .seconds(60))
         }
     }

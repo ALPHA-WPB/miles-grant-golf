@@ -48,3 +48,20 @@ import Foundation
     #expect(!api.completeSignIn(callback: URL(string: "milesgrant://auth")!))
     #expect(api.signInURL(provider: "google").absoluteString == "https://www.milesgrant.golf/api/auth/google?native=1")
 }
+
+@Test func lightningWatcherEvents() {
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    func a(_ mi: Double) -> LightningRule.Alert { .init(lastStrike: t, miles: mi, bearing: 270, count: 1) }
+    var w = LightningWatcher()
+    #expect(w.update(nil) == nil)
+    #expect(w.update(a(15)) == .started(a(15)))
+    #expect(w.update(a(14)) == nil)
+    #expect(w.update(a(8)) == .closer(a(8)))
+    #expect(w.update(a(9)) == nil)
+    #expect(w.update(a(3)) == .closer(a(3)))
+    #expect(w.update(a(2)) == nil)
+    #expect(w.update(nil) == .allClear)
+    #expect(w.update(nil) == nil)
+    #expect(w.update(a(4)) == .started(a(4)))
+    #expect(LightningWatcher.Event.started(a(4)).title == "Lightning 4 mi W")
+}

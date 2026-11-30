@@ -1,8 +1,8 @@
 {
-  "updated": "2026-11-29T17:46:00Z",
+  "updated": "2026-11-30T00:48:46Z",
   "branch": "ios-app",
-  "phase": "Run both apps in the Simulator",
-  "summary": "The iPhone and Apple Watch apps both build and run in the Simulator. The iPhone shows a satellite hole map with live yardages, and the Watch shows big front/middle/back yardages for each hole. Next is signing with the Apple Developer team so they can go on a real iPhone and Watch.",
+  "phase": "Lightning alerts and device prep",
+  "summary": "Both apps build and run in the Simulator. Lightning alerts now work on the phone and the Watch: a notification and a buzz when lightning comes within 20 miles, again under 10 and 5 miles, and an all-clear after 30 minutes. Next is signing with the Apple Developer team so the apps can go on a real iPhone and Watch.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -33,7 +33,8 @@
     },
     {
       "title": "Lightning push alerts",
-      "state": "todo"
+      "state": "done",
+      "note": "on-device alerts and haptics; server push can come later"
     },
     {
       "title": "TestFlight build",
@@ -55,19 +56,19 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-11-29T15:20:00Z",
+      "at": "2026-11-30T00:48:46Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-11-29T15:20:00Z",
-      "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5; app launches"
+      "at": "2026-11-30T00:48:46Z",
+      "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     }
   },
   "tests": {
-    "passed": 5,
+    "passed": 6,
     "failed": 0,
-    "at": "2026-11-29T15:20:00Z"
+    "at": "2026-11-30T00:48:46Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -78,9 +79,13 @@
   "next": [
     "Set the signing team and run on a real iPhone and Watch",
     "Deploy the Worker sign-in change",
-    "Lightning push alerts"
+    "TestFlight build"
   ],
   "log": [
+    {
+      "at": "2026-11-30T00:48:46Z",
+      "text": "Lightning alerts on iPhone and Watch: notify and buzz when it arrives, gets closer, and all clear"
+    },
     {
       "at": "2026-11-29T15:20:00Z",
       "text": "Watch app runs in the Simulator: Hole 1, 486 yards, front 469, back 503"
@@ -94,5 +99,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 45
+  "percent": 55
 }
