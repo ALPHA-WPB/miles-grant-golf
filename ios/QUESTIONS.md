@@ -20,7 +20,7 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 15. **Setting today's pins from the app.** Default: only admins, same as the website. Answer:
 16. **App Store listing.** Default: free, Sports category, age 4+, support page www.milesgrant.golf, privacy policy at www.milesgrant.golf/privacy (Claude drafts it). Answer:
 17. **TestFlight testers.** Default: just you first, then members you add by email in App Store Connect. Answer:
-18. **Your devices.** Which iPhone and Apple Watch models do you use? (No default; helps test on the right screen sizes.) Answer:
+18. **Your devices.** Which iPhone and Apple Watch models do you use? (No default; helps test on the right screen sizes.) Answer: iPhone 13 Pro Max and Apple Watch Ultra 3 (Richard, 2026-11-30). Both supported by iOS 18 / watchOS 11 targets; simulators of both are set up and the apps run on them.
 
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
