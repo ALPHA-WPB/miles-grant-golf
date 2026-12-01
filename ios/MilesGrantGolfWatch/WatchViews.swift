@@ -84,6 +84,7 @@ struct RoundWorkoutView: View {
                 Button(role: .destructive) { confirmEnd = true } label: {
                     Label("End round", systemImage: "stop.fill").frame(maxWidth: .infinity)
                 }
+                .tint(.red)
                 .disabled(w.phase == .ending)
                 .confirmationDialog("End the round workout?", isPresented: $confirmEnd) {
                     Button("End and save to Health", role: .destructive) { model.endRoundWorkout() }
