@@ -76,12 +76,12 @@ ios = {
     "DEVELOPMENT_TEAM": DEVELOPMENT_TEAM,
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
+    "INFOPLIST_FILE": "Config/iOS-Info.plist",  # branded launch screen (white + ball logo)
     "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.sports",
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": location_text,
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
     "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
-    "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
     "MARKETING_VERSION": VERSION,
