@@ -13,7 +13,7 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 8. **Leaderboard.** Default: same views as the website. Answer:
 9. **Tees.** Default: all tees from the website, white selected first, remembered per golfer. Answer:
 10. **Watch without the phone.** Default: yardages, scoring and shot marking work on the Watch alone; sign-in and sending scores go through the phone. Answer:
-11. **Watch face complication** (yardage to the green on the watch face). Default: yes. Answer:
+11. **Watch face complication** (yardage to the green on the watch face). Default: yes. Answer: (Built on the default 2026-12-01: hole + middle yardage in round, corner, wide and one-line styles. Add it by long-pressing a watch face > Edit > Complications > Miles Grant.)
 12. **Shot tracking.** Default: distance of each marked shot only; no club-by-club stats in version 1. Answer:
 13. **Lightning alerts.** Default: on for everyone, within 20 miles, with 10 and 5 mile updates and the 30-minute all clear. Answer:
 14. **Look.** Default: same colors and style as the website (dark with gold buttons). Answer:
