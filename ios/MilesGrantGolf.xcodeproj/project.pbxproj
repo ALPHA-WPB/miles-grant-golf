@@ -11,6 +11,8 @@
 		A1B2C3D4000000000000000C /* MGGKit */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000000000000A; };
 		A1B2C3D40000000000000025 /* MGGKit */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000024; };
 		A1B2C3D40000000000000026 /* MilesGrantGolfWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000023; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1B2C3D4000000000000F004 /* MGGKit */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000000000F003; };
+		A1B2C3D4000000000000F005 /* MilesGrantGolfWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000000000000F002; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A1B2C3D4000000000000000D /* MilesGrantGolfWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000007; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -28,6 +30,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A1B2C3D40000000000000027;
 			remoteInfo = MilesGrantGolfWatchWidgets;
+		};
+		A1B2C3D4000000000000F00B = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1B2C3D40000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4000000000000F006;
+			remoteInfo = MilesGrantGolfWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -54,12 +63,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4000000000000F00A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed Foundation Extensions";
+			files = (
+				A1B2C3D4000000000000F005,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A1B2C3D40000000000000006 /* MilesGrantGolf.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MilesGrantGolf.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D40000000000000007 /* MilesGrantGolfWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MilesGrantGolfWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D40000000000000023 /* MilesGrantGolfWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MilesGrantGolfWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4000000000000F002 /* MilesGrantGolfWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MilesGrantGolfWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -76,6 +97,11 @@
 		A1B2C3D40000000000000022 /* MilesGrantGolfWatchWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MilesGrantGolfWatchWidgets;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4000000000000F001 /* MilesGrantGolfWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MilesGrantGolfWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -105,6 +131,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4000000000000F008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4000000000000F004,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -114,6 +148,7 @@
 				A1B2C3D40000000000000004,
 				A1B2C3D40000000000000005,
 				A1B2C3D40000000000000022,
+				A1B2C3D4000000000000F001,
 				A1B2C3D40000000000000003,
 			);
 			sourceTree = "<group>";
@@ -124,6 +159,7 @@
 				A1B2C3D40000000000000006,
 				A1B2C3D40000000000000007,
 				A1B2C3D40000000000000023,
+				A1B2C3D4000000000000F002,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -139,11 +175,13 @@
 				A1B2C3D40000000000000011,
 				A1B2C3D40000000000000012,
 				A1B2C3D40000000000000013,
+				A1B2C3D4000000000000F00A,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A1B2C3D40000000000000018,
+				A1B2C3D4000000000000F00C,
 			);
 			fileSystemSynchronizedGroups = (
 				A1B2C3D40000000000000004,
@@ -204,6 +242,29 @@
 			productReference = A1B2C3D40000000000000023;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A1B2C3D4000000000000F006 /* MilesGrantGolfWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4000000000000F00F;
+			buildPhases = (
+				A1B2C3D4000000000000F007,
+				A1B2C3D4000000000000F008,
+				A1B2C3D4000000000000F009,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1B2C3D4000000000000F001,
+			);
+			name = MilesGrantGolfWidgets;
+			packageProductDependencies = (
+				A1B2C3D4000000000000F003,
+			);
+			productName = MilesGrantGolfWidgets;
+			productReference = A1B2C3D4000000000000F002;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -221,6 +282,9 @@
 						CreatedOnToolsVersion = 26.0;
 					};
 					A1B2C3D40000000000000027 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					A1B2C3D4000000000000F006 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -245,6 +309,7 @@
 				A1B2C3D4000000000000000E,
 				A1B2C3D4000000000000000F,
 				A1B2C3D40000000000000027,
+				A1B2C3D4000000000000F006,
 			);
 		};
 /* End PBXProject section */
@@ -265,6 +330,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D4000000000000002A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4000000000000F009 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -295,6 +367,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4000000000000F007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -307,6 +386,11 @@
 			isa = PBXTargetDependency;
 			target = A1B2C3D40000000000000027;
 			targetProxy = A1B2C3D4000000000000002C;
+		};
+		A1B2C3D4000000000000F00C = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4000000000000F006;
+			targetProxy = A1B2C3D4000000000000F00B;
 		};
 /* End PBXTargetDependency section */
 
@@ -369,6 +453,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -401,6 +486,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -533,6 +619,60 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4000000000000F00D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/iOSWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = golf.milesgrant.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1B2C3D4000000000000F00E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/iOSWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = golf.milesgrant.app.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -572,6 +712,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A1B2C3D4000000000000F00F /* Build configuration list for PBXNativeTarget "MilesGrantGolfWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4000000000000F00D /* Debug */,
+				A1B2C3D4000000000000F00E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -591,6 +740,10 @@
 			productName = MGGKit;
 		};
 		A1B2C3D40000000000000024 /* MGGKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MGGKit;
+		};
+		A1B2C3D4000000000000F003 /* MGGKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MGGKit;
 		};
