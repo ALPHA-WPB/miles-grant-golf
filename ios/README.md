@@ -68,6 +68,14 @@ Each hole's scene (ground picture painted in the website's colours, ground mesh,
 labels) is built when the hole opens and dropped before the next one. Debug launch flags: `-show3D YES -MGG3DHole N`
 (open hole N in 3D), `-MGGAutoFly YES` (fly the hole on open), `-MGG3DWalk YES` (step through all holes); build time,
 triangles, memory and flyover frame rate go to the log (`MGG3D`).
+
+## Siri and Shortcuts
+App Intents in `MilesGrantGolf/SiriIntents.swift` (iPhone) and `MilesGrantGolfWatch/WatchSiriIntents.swift` (Watch), with
+App Shortcuts so these work by voice with no setup (Apple requires the app name, "Miles Grant", in every phrase):
+"How far to the green in Miles Grant", "I made a 5 in Miles Grant", "Score hole 7 in Miles Grant" (then the strokes),
+"What's my score in Miles Grant", "Next hole in Miles Grant", "Go to hole 12 in Miles Grant", "Is there lightning in Miles Grant".
+They run without opening the app, on the same model the screens use (`AppModel.shared`, `WatchModel.shared`); the spoken
+wording is `Voice` in MGGKit (tested). The phrases and intents are listed in the built app's `Metadata.appintents`.
 ## Plays-like yardage
 `MGGKit/PlaysLike.swift`: slope (LiDAR ground at you and at the green), wind along the shot, temperature; crosswind as an
 aim hint. The rules of thumb are named constants at the top of the file. The Watch bundles the same `terrain.mggt`
