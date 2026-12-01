@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T08:13:32Z",
+  "updated": "2026-12-01T09:05:31Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "New launch screen: the app opens on the golf-ball logo instead of a blank screen. First TestFlight build is at Apple. Still waiting on Richard's OK to deploy the Worker sign-in change.",
@@ -94,6 +94,9 @@
   },
   "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
   "next": [
+    "Richard: publish the privacy policy page at www.milesgrant.golf/privacy (draft in docs/privacy-policy.md)",
+    "Richard: paste ios/AppStore/listing.md into App Store Connect and upload the screenshots",
+    "Add an in-app Delete account option before App Review (question 21)",
     "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
     "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
     "Deploy the Worker sign-in change",
@@ -101,6 +104,10 @@
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-12-01T09:05:31Z",
+      "text": "App Store listing ready to paste (name, subtitle, description, keywords, age 4+, App Privacy answers), privacy policy drafted for www.milesgrant.golf/privacy (not published), and screenshots made: 5 for 6.9\" iPhone, 5 for 6.5\" iPhone, 2 for Apple Watch Ultra 3. All in ios/AppStore/."
+    },
     {
       "at": "2026-12-01T08:13:32Z",
       "text": "Launch screen: the iPhone app now opens on the golf-ball logo on white instead of a blank screen. Tests 21/21, both apps build."
