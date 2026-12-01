@@ -53,6 +53,19 @@ Action: Workout, App: Miles Grant. The first press starts the round workout (`St
 marks a shot (the donated `MarkShotIntent` calls `WatchModel.markShot()`, with a click haptic and a "Shot N marked" banner).
 Action + side button pauses/resumes.
 
+## Watch: automatic shot tracking
+While swing detection runs (on by itself during the round workout, or the Auto-detect shots switch on the Shots page),
+each swing becomes a shot at the GPS spot of the swing (`ShotTracker` in MGGKit: practice swings within 15 s / 10 yds
+are merged, a manual mark within 10 s replaces an auto shot, swings inside the green outline are putts). The Shots page
+lists the current hole and the last finished hole; tap a shot to pick its club with the Digital Crown or remove it.
+Shots go to the phone over WatchConnectivity (`WatchShots`, its own `shotsV1` key, so older phones ignore it) and show
+under each hole on the scorecard (tap a chip to pick the club; the pick goes back to the Watch in `SyncState.clubPicks`,
+newest pick wins) and in the round summary. They stay on the devices: the server never gets them.
+Green outlines are `MGGKit/Resources/greens.json`, the `green` polygons of `public/course3d/course.json` (re-export with the
+snippet in the commit that added it if greens are re-traced). DEBUG flags: `-watchDemo YES -watchPage 2` (shot list),
+add `-watchShotsScroll YES` (bottom of the list) or `-watchClubPicker YES` (club picker); on the iPhone `-MGGDemoRound YES`
+puts shots on holes 1-3.
+
 DEBUG screenshot flags: `-watchDemo YES -watchPage 3` (Start page), add `-watchWorkoutDemo YES` (running workout),
 `-watchShotToast YES` (Action button banner).
 ## Lightning push alerts
