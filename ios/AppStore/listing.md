@@ -167,15 +167,36 @@ Sign in / Sign out only. Until an in-app "Delete account" exists, App Review may
 
 ## Screenshots
 
-In `ios/AppStore/screenshots/` (made in the Simulator, status bar set to 9:41, full battery):
+In `ios/AppStore/screenshots/`, made in the Simulator from this branch's code (iPhone status bar set to 9:41, full
+battery, dark mode; the Watch simulator cannot override its clock). iPhone shots are JPEG (quality 80) because
+satellite imagery makes PNGs 6 MB each; App Store Connect accepts JPEG or PNG. Watch shots are PNG.
 
 | Slot in App Store Connect | Device used | Size (px) | Files |
 | --- | --- | --- | --- |
-| iPhone 6.9" display (required) | iPhone 17 Pro Max, iOS 26.5 | 1320 x 2868 | `iphone-6.9-*.png` |
-| iPhone 6.5" display (optional when 6.9" is given; Apple scales 6.9" down) | iPhone 13 Pro Max, iOS 26.5 | 1284 x 2778 | `iphone-6.5-*.png` |
-| Apple Watch | Apple Watch Ultra 3 (49mm), watchOS 26.5 | 422 x 514 | `watch-ultra-*.png` |
+| iPhone 6.9" display (required) | iPhone 17 Pro Max, iOS 26.5 | 1320 x 2868 | `iphone-6.9-1..5-*.jpg` |
+| iPhone 6.5" display (optional when 6.9" is given; Apple scales 6.9" down otherwise) | iPhone 13 Pro Max, iOS 26.5 | 1284 x 2778 | `iphone-6.5-1..5-*.jpg` |
+| Apple Watch (any one size; Ultra 3 is accepted) | Apple Watch Ultra 3 (49mm), watchOS 26.5 | 422 x 514 | `watch-ultra-1..2-*.png` |
 
-Upload order: 1 hole map with yardages and wind, 2 3D view, 3 fly-over, 4 scorecard, 5 Me / sign-in.
+Upload order and suggested captions (captions are not part of the images):
+1. `1-hole-map`: "Yardages that follow you" (hole 1 satellite map, front/middle/back from your spot, wind lines + 8 mph)
+2. `2-3d-view`: "Every hole in true-scale 3D"
+3. `3-flyover`: "Fly the hole from tee to green" (end of the fly-over, flag in view)
+4. `4-scoring`: "Score as you play" (hole 9 map with the + / - score buttons)
+5. `5-3d-scoring`: "3D view, wind and your score together"
+- Watch 1 `yardages`: hole 1 from the fairway with the wind arrow; Watch 2 `from-tee`: off the course, distances from the tee.
+
+Not captured (no tap automation was available in this run, and launch arguments only reach the Play tab):
+Scorecard, Leaderboard and Me tabs, the Watch score / shot pages, the watch face complication, and the lightning
+banner (it only shows when real lightning is within 20 miles). The live leaderboard is also empty and would show
+real names. Re-take after the iPhone and Watch streams merge so the shots match the build that is submitted.
+
+How they were made (repeatable): build with `xcodebuild ... -derivedDataPath /Volumes/MGGDev/DerivedData-C build`,
+`simctl install`, `simctl privacy <id> grant location golf.milesgrant.app`, `simctl location <id> set <lat>,<lng>`
+(a point on the hole's fairway), `simctl status_bar <id> override --time 9:41 ...`, launch with `-show3D YES|NO`
+(and `-MGGAutoFly YES` in Debug for the fly-over), seed a round in progress with
+`simctl spawn <id> defaults write golf.milesgrant.app round -data <hex of {"scores":{...},"hole":9}>`, then
+`simctl io <id> screenshot`. Use a separate simulator for the Watch: other streams install their builds on the
+shared ones.
 
 ## App Review notes (paste into "Notes")
 
