@@ -79,6 +79,18 @@ public final class APIClient: Sendable {
     public func pins() async throws -> [Pin] { try await send("/api/pins", as: PinsResponse.self).pins }
     public func lightning() async throws -> LightningResponse { try await send("/api/lightning") }
 
+    /// Lightning alerts by push. Works signed in or not; when signed in the Bearer token links the device
+    /// to the account (re-register after signing in or out to update that).
+    public func registerPush(token: String, environment: PushEnvironment = .current, alertsEnabled: Bool = true) async throws {
+        struct Body: Encodable { let token: String; let env: String; let platform: String; let alertsEnabled: Bool }
+        let _: [String: Bool] = try await send("/api/push/register", method: "POST",
+                                               body: Body(token: token, env: environment.rawValue, platform: "ios", alertsEnabled: alertsEnabled))
+    }
+
+    public func unregisterPush(token: String) async throws {
+        let _: [String: Bool] = try await send("/api/push/register", method: "DELETE", body: ["token": token])
+    }
+
     /// Admins only: set today's pin for a hole from where they stand.
     public func setPin(hole: Int, at spot: Coordinate, accuracyMeters: Double?) async throws -> [Pin] {
         struct Body: Encodable { let lat: Double; let lng: Double; let accuracy_m: Double?; let set_at: String }
