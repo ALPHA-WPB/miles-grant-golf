@@ -49,6 +49,14 @@ public final class APIClient: Sendable {
         tokens.clear()
     }
 
+    /// Permanently deletes the signed-in account on the server (App Review 5.1.1(v)), then forgets the token.
+    public func deleteAccount() async throws {
+        _ = try await send("/api/me", method: "DELETE") as DeleteResponse
+        tokens.clear()
+    }
+
+    struct DeleteResponse: Decodable { let ok: Bool }
+
     // MARK: Endpoints (see worker/index.js)
 
     public func me() async throws -> User? { try await send("/api/me", as: MeResponse.self).user }

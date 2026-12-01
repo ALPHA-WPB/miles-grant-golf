@@ -116,6 +116,19 @@ final class AppModel {
         pushToWatch()
     }
 
+    /// Deletes the account and everything saved with it on the server, then signs out here and on the Watch.
+    /// Returns a plain-language problem if it couldn't be done (nothing is deleted in that case).
+    func deleteAccount() async -> String? {
+        do {
+            try await api.deleteAccount()
+            user = nil
+            pushToWatch()
+            return nil
+        } catch {
+            return NetworkProblem(error).message
+        }
+    }
+
     // MARK: Pins
 
     func refreshPins() async {

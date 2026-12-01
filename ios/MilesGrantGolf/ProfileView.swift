@@ -9,6 +9,9 @@ struct ProfileView: View {
     @State private var historyProblem: NetworkProblem?
     @State private var handicapText = ""
     @FocusState private var handicapFocused: Bool
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var deleteProblem: String?
 
     var body: some View {
         @Bindable var model = model
@@ -19,6 +22,15 @@ struct ProfileView: View {
                         LabeledContent("Name", value: user.displayName)
                         LabeledContent("Email", value: user.email)
                         Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    }
+                    Section {
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            if deleting { ProgressView() } else { Text("Delete account") }
+                        }
+                        .disabled(deleting)
+                        if let deleteProblem { Text(deleteProblem).font(.footnote).foregroundStyle(.red) }
+                    } footer: {
+                        Text("Permanently deletes your account, your rounds and scores from Miles Grant Golf. Other golfers keep the rounds you played with them, without your scores.")
                     }
                     Section("Recent rounds") {
                         if history.isEmpty {
@@ -82,6 +94,14 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Me")
+            .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete account", role: .destructive) {
+                    deleting = true
+                    Task { deleteProblem = await model.deleteAccount(); deleting = false }
+                }
+            } message: {
+                Text("This permanently deletes your Miles Grant Golf account, rounds and scores. It can't be undone.")
+            }
             .onAppear { handicapText = model.localHandicapIndex.map(Self.format) ?? "" }
             .onChange(of: handicapFocused) { _, focused in if !focused { saveHandicap() } }
             .task(id: model.user?.id) {

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T09:09:17Z",
+  "updated": "2026-12-01T09:12:27Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
@@ -63,6 +63,11 @@
       "title": "Approve deploying the Worker sign-in change",
       "needs": "Richard",
       "since": "2026-11-29T00:39:23Z"
+    },
+    {
+      "title": "Merge PR 7 then PR 8 (app sign-in and delete account on the server)",
+      "needs": "Richard",
+      "since": "2026-12-01T09:12:27Z"
     }
   ],
   "build": {
@@ -101,7 +106,6 @@
   "next": [
     "Richard: publish the privacy policy page at www.milesgrant.golf/privacy (draft in docs/privacy-policy.md)",
     "Richard: paste ios/AppStore/listing.md into App Store Connect and upload the screenshots",
-    "Add an in-app Delete account option before App Review (question 23)",
     "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
     "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
     "Deploy the Worker sign-in change",
@@ -110,6 +114,10 @@
     "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-01T09:12:27Z",
+      "text": "Delete account in the Me tab (Apple requires it for apps with sign-in); server side waits on PR 8"
+    },
     {
       "at": "2026-12-01T09:09:17Z",
       "text": "Watch: layout tuned for Ultra 3 and 42mm, scores kept across relaunch with a waiting-to-send marker, optional putts on the Watch (sent to the phone), haptic on hole change"
