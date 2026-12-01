@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-01T00:27:18Z",
+  "updated": "2026-12-01T01:17:12Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "New: wind in the 3D hole view (white streaks drift the way the wind blows, faster when it's stronger) and a wind arrow with mph on the Watch yardage screen. Still waiting on Richard for the App Store Connect app record (TestFlight) and the Worker sign-in deploy.",
+  "summary": "First build uploaded to TestFlight (build 202612010113, iPhone app with the Watch app inside). Apple is processing it; then Richard can install it with the TestFlight app. Still waiting on Richard's OK to deploy the Worker sign-in change.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -50,7 +50,7 @@
     {
       "title": "TestFlight build",
       "state": "in_progress",
-      "note": "signed build ready; upload approved; waiting for the app record in App Store Connect"
+      "note": "build 202612010113 uploaded; Apple is processing it"
     }
   ],
   "blockers": [
@@ -58,11 +58,6 @@
       "title": "Approve deploying the Worker sign-in change",
       "needs": "Richard",
       "since": "2026-11-29T00:39:23Z"
-    },
-    {
-      "title": "Create the app in App Store Connect (bundle ID golf.milesgrant.app)",
-      "needs": "Richard",
-      "since": "2026-11-30T08:59:00Z"
     }
   ],
   "build": {
@@ -83,8 +78,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-11-30T08:56:04Z",
-      "detail": "Release archive, Apple Distribution signed, Watch app embedded, signature verified"
+      "at": "2026-12-01T01:17:12Z",
+      "detail": "Release archive, Apple Distribution signed at export, uploaded to App Store Connect"
     }
   },
   "tests": {
@@ -97,15 +92,19 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Upload tried; waiting for the app to be created in App Store Connect",
+  "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
   "next": [
     "3D course view: fly down the hole, check on iPhone 13 Pro Max",
-    "Create the app in App Store Connect, then rerun the upload (MGG_UPLOAD=1 tools/testflight.sh)",
+    "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-12-01T01:17:12Z",
+      "text": "First build uploaded to TestFlight (202612010113) after Richard created the app in App Store Connect."
+    },
     {
       "at": "2026-12-01T00:27:18Z",
       "text": "Wind in the 3D hole view: white streaks drift across the hole the way the wind blows, faster in stronger wind. The Watch yardage screen now shows a wind arrow (up = helping) and mph. Tests 17/17, both apps build."
@@ -175,5 +174,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 76
+  "percent": 80
 }
