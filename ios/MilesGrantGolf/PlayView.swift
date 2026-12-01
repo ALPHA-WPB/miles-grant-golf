@@ -7,6 +7,8 @@ struct PlayView: View {
     @State private var showStart = false
     @State private var mapHeading = 0.0
     @AppStorage("show3D") private var show3D = false
+    /// Plays-like breakdown shown under the yardage (tap to toggle). DEBUG: `-MGGPlaysLikeOpen YES` opens it.
+    @State private var showPlaysLike = UserDefaults.standard.bool(forKey: "MGGPlaysLikeOpen")
 
     var body: some View {
         @Bindable var model = model
@@ -97,13 +99,51 @@ struct PlayView: View {
                 Spacer()
                 yardage("Back", y.back, .callout)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(y.middle) yards to the \(model.hole.pinSetAt == nil ? "middle" : "pin"). Front \(y.front), back \(y.back). \(model.location.isOnCourse ? "From your location." : "From the \(model.tee.label.lowercased()) tee.")")
+            if let p = model.playsLike { playsLikeRow(p) }
             Text(model.location.isOnCourse ? "From your location" : "From the \(model.tee.label.lowercased()) tee (you're not on the course)")
                 .font(.caption2).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
         .padding()
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(y.middle) yards to the \(model.hole.pinSetAt == nil ? "middle" : "pin"). Front \(y.front), back \(y.back). \(model.location.isOnCourse ? "From your location." : "From the \(model.tee.label.lowercased()) tee.")")
+    }
+
+    /// "Plays like 156" under the big number; tap for the breakdown ("+4 uphill", "+6 into the wind", aim hint).
+    private func playsLikeRow(_ p: PlaysLike) -> some View {
+        Button {
+            withAnimation(.snappy) { showPlaysLike.toggle() }
+        } label: {
+            VStack(spacing: 2) {
+                HStack(spacing: 4) {
+                    Text("Plays like \(p.yards)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Image(systemName: showPlaysLike ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
+                }
+                .foregroundStyle(Color(red: 0.83, green: 0.66, blue: 0.29))
+                if showPlaysLike {
+                    let lines = p.breakdown + (p.aimHint.map { [$0] } ?? [])
+                    Text(lines.isEmpty ? "No slope, wind or temperature change" : lines.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.primary).multilineTextAlignment(.center)
+                    Text(playsLikeSources(p)).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Plays like \(p.yards) yards")
+        .accessibilityValue((p.breakdown + (p.aimHint.map { [$0] } ?? [])).joined(separator: ", "))
+        .accessibilityHint(showPlaysLike ? "Hides the breakdown" : "Shows what changes the distance")
+    }
+
+    /// What went into the number, so a missing part (no wind yet, off the LiDAR ground) is plain.
+    private func playsLikeSources(_ p: PlaysLike) -> String {
+        var have: [String] = []
+        if p.elevation != nil { have.append("slope (LiDAR)") }
+        if p.wind != nil { have.append("wind") }
+        if p.temperature != nil { have.append("temperature") }
+        return have.isEmpty ? "No slope or weather data yet" : "Counts " + ListFormatter.localizedString(byJoining: have)
     }
 
     private func yardage(_ label: String, _ value: Int, _ font: Font) -> some View {

@@ -56,6 +56,15 @@ final class AppModel {
         return course.yardages(from: spot, to: hole)
     }
 
+    /// The LiDAR ground, for the plays-like slope (loaded off the main thread at launch).
+    var terrain: TerrainGrid?
+
+    /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds.
+    var playsLike: PlaysLike? {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return PlaysLike.compute(from: spot, to: hole.green, terrain: terrain, wind: wind)
+    }
+
     /// The profile's handicap if the website ever sends one, otherwise the one entered on this phone.
     var handicapIndex: Double? { user?.handicap_index ?? localHandicapIndex }
 
@@ -69,6 +78,7 @@ final class AppModel {
 
     func start() async {
         location.start()
+        Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
         sync.onWatchScore = { [weak self] s in
             Task {
                 await self?.setScore(hole: s.hole, strokes: s.strokes)
