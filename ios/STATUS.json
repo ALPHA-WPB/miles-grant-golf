@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T10:07:51Z",
+  "updated": "2026-12-01T10:20:27Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
@@ -73,6 +73,11 @@
       "note": "app side done; server side PR 9 needs an APNs key from Richard"
     },
     {
+      "title": "Siri and Shortcuts",
+      "state": "done",
+      "note": "yardage, record a score, my score, change hole, lightning; iPhone and Watch; first real run on a signed build"
+    },
+    {
       "title": "TestFlight build",
       "state": "in_progress",
       "note": "build 202612010113 uploaded; Apple is processing it"
@@ -139,6 +144,10 @@
     "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-01T10:20:27Z",
+      "text": "Siri and Shortcuts on iPhone and Watch: \"How far to the green in Miles Grant\", \"I made a 5 in Miles Grant\", score, holes, lightning"
+    },
     {
       "at": "2026-12-01T10:07:51Z",
       "text": "3D hole view rebuilt on 1 m LiDAR ground with painted surfaces, real roof shapes, 3D yardage arcs and a smooth 60 fps flyover"
