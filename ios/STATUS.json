@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-01T08:13:32Z",
+  "updated": "2026-12-01T08:49:11Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "New launch screen: the app opens on the golf-ball logo instead of a blank screen. First TestFlight build is at Apple. Still waiting on Richard's OK to deploy the Worker sign-in change.",
+  "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -11,11 +11,16 @@
     {
       "title": "Shared library: course data, yardages, pins, lightning, API client",
       "state": "done",
-      "note": "21 tests pass"
+      "note": "31 tests pass"
     },
     {
       "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
       "state": "done"
+    },
+    {
+      "title": "Putts, net scores and round summary on iPhone",
+      "state": "done",
+      "note": "putts and handicap index are kept on the phone: the Worker API and D1 store strokes only (no putts or handicap columns)"
     },
     {
       "title": "Watch app: yardages, scoring, tap-to-mark shots, swing counting",
@@ -63,13 +68,13 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T08:13:32Z",
-      "detail": "iPhone 17 Pro simulator, iOS 26.5"
+      "at": "2026-12-01T08:49:11Z",
+      "detail": "iPhone 13 Pro Max simulator"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T08:13:32Z",
-      "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
+      "at": "2026-12-01T08:49:11Z",
+      "detail": "Apple Watch Ultra 3 simulator"
     },
     "device": {
       "result": "pass",
@@ -83,9 +88,9 @@
     }
   },
   "tests": {
-    "passed": 21,
+    "passed": 31,
     "failed": 0,
-    "at": "2026-12-01T08:13:32Z"
+    "at": "2026-12-01T08:49:11Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -98,9 +103,14 @@
     "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
-    "Check the lightning-alert permission prompt by hand"
+    "Check the lightning-alert permission prompt by hand",
+    "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-01T08:49:11Z",
+      "text": "Putts and net scores: optional putts per hole on the Play screen, net score per hole and in total from your handicap index (entered in the Me tab) and each hole's handicap rating, and a round summary when you finish (gross, net, putts, vs par, front/back nine). Putts and handicap stay on the phone for now because the server only stores strokes. Tests 31/31, both apps build."
+    },
     {
       "at": "2026-12-01T08:13:32Z",
       "text": "Launch screen: the iPhone app now opens on the golf-ball logo on white instead of a blank screen. Tests 21/21, both apps build."
