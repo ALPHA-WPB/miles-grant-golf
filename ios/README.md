@@ -38,3 +38,11 @@ The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession
 
 ## 3D course view
 `MilesGrantGolf/course3d.json` is a copy of `public/course3d/course.json` (the website's 3D course data), bundled in the iPhone app only. After the website's course data changes, re-copy it: `cp public/course3d/course.json ios/MilesGrantGolf/course3d.json`.
+
+## Lightning push alerts
+The iPhone asks for alert permission when a round starts, then registers for push and sends its APNs token to
+`POST /api/push/register` (sandbox for debug builds, production for TestFlight/App Store; `Config/iOS.entitlements`).
+The Worker checks lightning every minute and pushes started / closer / all clear (server setup: `docs/apns.md`).
+Once the server has the token, the app's own lightning notifications fire only while it is open, and a moment shown
+by one source isn't shown again by the other (`LightningDedupe`). Try a push in the Simulator:
+`xcrun simctl push booted golf.milesgrant.app tools/lightning-push.apns`.

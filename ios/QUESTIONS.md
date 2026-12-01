@@ -31,7 +31,12 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 24. **Leaderboard screenshot.** The live leaderboard is empty (no finished rounds yet) and real golfers' names shouldn't go in a public repo, so there is no leaderboard screenshot. Default: ship with hole map, 3D, fly-over, scorecard and Me screenshots; add a leaderboard shot later from a test account. Answer:
 25. **Privacy page.** `docs/privacy-policy.md` is a draft for www.milesgrant.golf/privacy; the website's current Privacy & Terms popup says location is "never sent to us", which is still true for golfers. Default: publish the draft as its own page at /privacy before App Review (Apple checks the URL). Answer:
 
+26. **Lightning push: Time Sensitive.** Pushes and the app's own alerts ask for "time-sensitive" delivery so they break through Focus modes, but that only works with the Time Sensitive Notifications capability. Default: leave it off for now (alerts still arrive, just not through Focus); add the capability later if you want it. Answer:
+27. **Lightning push: server setup.** The Worker side is written (docs/apns.md): it needs a new APNs key from the Apple Developer portal, two Worker secrets (APNS_KEY_ID, APNS_KEY_P8), your OK for the new `push_devices` / `push_state` tables in D1, and merging the push PR. Default: the app ships with push registration on; until the server is live the app keeps using its own on-device alerts, exactly as today. Answer:
+28. **Lightning push: Workers and HTTP/2.** Apple's push servers only speak HTTP/2, and it isn't confirmed yet that a Cloudflare Worker reaches them that way. Default: try it as built after deploy (logs show "push:" lines); if Apple refuses, add a small relay. Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
+- Lightning push: create the APNs key and Worker secrets in docs/apns.md, then merge the push PR.
 - Claude app: Settings > Claude Code > allow bypass permissions; then set the hourly task's mode to Bypass.
