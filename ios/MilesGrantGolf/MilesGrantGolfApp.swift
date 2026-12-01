@@ -3,6 +3,8 @@ import MGGKit
 
 @main
 struct MilesGrantGolfApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = AppModel()
 
     var body: some Scene {
@@ -12,6 +14,10 @@ struct MilesGrantGolfApp: App {
                 .tint(.mgGold)
                 .preferredColorScheme(.dark)
                 .task { await model.start() }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    // With server push on, the app's own lightning notifications only fire while it's open.
+                    model.lightningNotifier.appIsActive = phase == .active
+                }
         }
     }
 }

@@ -71,6 +71,9 @@ location_text = "Shows your distance to the green and the hazards on each hole."
 ios = {
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+    # Push Notifications (lightning alerts from the Worker, docs/apns.md). "development" here; the App Store /
+    # TestFlight export switches it to "production" from the distribution profile.
+    "CODE_SIGN_ENTITLEMENTS": "Config/iOS.entitlements",
     "CODE_SIGN_STYLE": "Automatic",
     "CURRENT_PROJECT_VERSION": BUILD,
     "DEVELOPMENT_TEAM": DEVELOPMENT_TEAM,

@@ -81,6 +81,7 @@ final class AppModel {
         async let me: Void = refreshUser()
         _ = await (pins, me)
         pushToWatch()
+        await registerForPushIfAllowed()
         async let wind: Void = windLoop()
         await lightningLoop()
         _ = await wind
@@ -105,6 +106,7 @@ final class AppModel {
         if api.completeSignIn(callback: callback) {
             await refreshUser()
             pushToWatch()
+            await sendPushToken()
         } else {
             message = "Sign-in didn't finish. Please try again."
         }
@@ -114,6 +116,7 @@ final class AppModel {
         await api.signOut()
         user = nil
         pushToWatch()
+        await sendPushToken()   // keep lightning alerts, no longer linked to the account
     }
 
     /// Deletes the account and everything saved with it on the server, then signs out here and on the Watch.
@@ -123,6 +126,7 @@ final class AppModel {
             try await api.deleteAccount()
             user = nil
             pushToWatch()
+            await sendPushToken()
             return nil
         } catch {
             return NetworkProblem(error).message
@@ -156,7 +160,8 @@ final class AppModel {
         saveRound()
         pushToWatch()
         // Lightning alerts matter once you're playing, so this is when we ask to send them.
-        await lightningNotifier.requestPermission()
+        // Once allowed, the server can push lightning alerts even when the app is closed.
+        if await lightningNotifier.requestPermission() { await registerForPushIfAllowed() }
     }
 
     func setScore(hole: Int, strokes: Int) async {
