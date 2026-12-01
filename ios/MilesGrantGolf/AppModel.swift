@@ -12,15 +12,18 @@ final class AppModel {
     let location = LocationTracker()
     let sync = PhoneSync()
     let lightningNotifier = LightningNotifier()
+    let liveActivity = LiveActivityController()
 
     var course = Course.bundled()
     var user: User?
-    var currentHole = 1 { didSet { pushToWatch() } }
+    var currentHole = 1 { didSet { pushToWatch(); refreshLiveActivity() } }
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
         didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
     }
 
     var round: CreateRoundResponse?
+    /// A round is on (with or without a card or an account): drives the Lock Screen Live Activity.
+    var playing = false
     var scores: [Int: Int] = [:]
     /// Optional putts per hole. The Worker has no putts column, so these stay on this phone.
     var putts: [Int: Int] = [:]
@@ -81,9 +84,11 @@ final class AppModel {
         async let me: Void = refreshUser()
         _ = await (pins, me)
         pushToWatch()
+        await registerForPushIfAllowed()
         async let wind: Void = windLoop()
+        async let live: Void = liveActivityLoop()
         await lightningLoop()
-        _ = await wind
+        _ = await (wind, live)
     }
 
     /// Wind every 10 minutes (Open-Meteo updates about every 15).
@@ -105,6 +110,7 @@ final class AppModel {
         if api.completeSignIn(callback: callback) {
             await refreshUser()
             pushToWatch()
+            await sendPushToken()
         } else {
             message = "Sign-in didn't finish. Please try again."
         }
@@ -114,6 +120,7 @@ final class AppModel {
         await api.signOut()
         user = nil
         pushToWatch()
+        await sendPushToken()   // keep lightning alerts, no longer linked to the account
     }
 
     /// Deletes the account and everything saved with it on the server, then signs out here and on the Watch.
@@ -123,6 +130,7 @@ final class AppModel {
             try await api.deleteAccount()
             user = nil
             pushToWatch()
+            await sendPushToken()
             return nil
         } catch {
             return NetworkProblem(error).message
@@ -143,6 +151,8 @@ final class AppModel {
         roundType = type
         unsyncedHoles = []
         currentHole = type == .back9 ? 10 : 1
+        liveActivity.end(final: nil)
+        playing = true
         if user != nil {
             do { round = try await api.createRound(tee: tee, type: type) } catch {
                 // Score on the phone anyway; the round just won't be saved to the account.
@@ -155,8 +165,10 @@ final class AppModel {
         }
         saveRound()
         pushToWatch()
+        refreshLiveActivity()
         // Lightning alerts matter once you're playing, so this is when we ask to send them.
-        await lightningNotifier.requestPermission()
+        // Once allowed, the server can push lightning alerts even when the app is closed.
+        if await lightningNotifier.requestPermission() { await registerForPushIfAllowed() }
     }
 
     func setScore(hole: Int, strokes: Int) async {
@@ -165,6 +177,7 @@ final class AppModel {
         unsyncedHoles.insert(hole)
         saveRound()
         pushToWatch()
+        refreshLiveActivity()
         guard let rp = round?.roundPlayer.id else { unsyncedHoles.remove(hole); return }
         do {
             _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
@@ -198,6 +211,9 @@ final class AppModel {
     }
 
     func finishRound() async {
+        liveActivity.end(final: liveActivityState)
+        playing = false
+        location.keepRunningInBackground(false)
         if !scores.isEmpty {
             let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
             finishedRound = done
@@ -232,6 +248,7 @@ final class AppModel {
         round = nil
         roundType = .all18
         unsyncedHoles = []
+        playing = true
         let extra = [1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 1, 1]
         let puttList = [2, 2, 1, 3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 3, 2, 2, 2, 2]
         scores = [:]; putts = [:]
@@ -254,11 +271,13 @@ final class AppModel {
         var unsynced: [Int]?
         var putts: [Int: Int]?
         var roundType: RoundType?
+        var playing: Bool?
     }
 
     private func saveRound() {
         let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
-                                                   unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType))
+                                                   unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
+                                                   playing: playing))
         UserDefaults.standard.set(data, forKey: "round")
     }
 
@@ -269,6 +288,32 @@ final class AppModel {
         unsyncedHoles = Set(s.unsynced ?? [])
         putts = s.putts ?? [:]
         roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
+        playing = s.playing ?? (s.round != nil || !s.scores.isEmpty)
+    }
+
+    // MARK: Live Activity
+
+    /// What the Lock Screen shows right now: hole, par, yardages, score against par, lightning.
+    var liveActivityState: RoundActivityAttributes.ContentState {
+        RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.isOnCourse,
+                                             toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
+                                             lightning: lightningAlert)
+    }
+
+    /// Sends the current state to the Live Activity while a round is on (throttled inside the controller),
+    /// and keeps GPS running behind the Lock Screen only for as long as the round lasts.
+    func refreshLiveActivity() {
+        guard playing else { return }
+        location.keepRunningInBackground(true)
+        liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))
+    }
+
+    /// Yardage changes as you walk; check every 5 s (the controller sends ~every 10 yds or 15 s).
+    func liveActivityLoop() async {
+        while !Task.isCancelled {
+            refreshLiveActivity()
+            try? await Task.sleep(for: .seconds(5))
+        }
     }
 
     // MARK: Lightning
@@ -283,6 +328,7 @@ final class AppModel {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])
                 lightningCheckedAt = .now
                 if let event = lightningNotifier.update(lightningAlert) { buzz(event) }
+                refreshLiveActivity()
             }
             try? await Task.sleep(for: .seconds(30))
         }

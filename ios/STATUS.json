@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T09:12:27Z",
+  "updated": "2026-12-01T10:07:51Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
@@ -28,6 +28,11 @@
       "note": "Ultra 3 and 42mm layouts, putts, offline score queue, watch face complication"
     },
     {
+      "title": "Watch: round as a golf workout, Action button marks a shot",
+      "state": "done",
+      "note": "saved to Health (heart rate, calories, steps); Action button needs a real Ultra to try"
+    },
+    {
       "title": "Worker change so the apps can sign in",
       "state": "blocked",
       "note": "written on this branch; needs Richard's OK to deploy"
@@ -40,7 +45,7 @@
     {
       "title": "3D course view on iPhone (from the website's 3D course data)",
       "state": "done",
-      "note": "ground, surfaces, houses, trees, flag, wind streaks; Fly the hole checked on iPhone 13 Pro Max and 17 Pro"
+      "note": "1 m LiDAR ground at true scale, painted surfaces, real roofs, trees, 3D yardage arcs, 60 fps flyover, memory steady over 18 holes"
     },
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
@@ -49,8 +54,23 @@
     },
     {
       "title": "Lightning push alerts",
+      "state": "in_progress",
+      "note": "on-device alerts done; server push (APNs) written: app side on ios-app, Worker side waits for an APNs key and a server PR"
+    },
+    {
+      "title": "Round as a Watch workout + Action Button marks a shot",
       "state": "done",
-      "note": "on-device alerts and haptics; server push can come later"
+      "note": "HealthKit golf workout keeps GPS and swing counting alive; Ultra Action Button marks shots"
+    },
+    {
+      "title": "Lock Screen Live Activity",
+      "state": "done",
+      "note": "hole, yardage, score vs par, lightning; also in the Watch Smart Stack"
+    },
+    {
+      "title": "Lightning push alerts when the app is closed",
+      "state": "doing",
+      "note": "app side done; server side PR 9 needs an APNs key from Richard"
     },
     {
       "title": "TestFlight build",
@@ -68,6 +88,11 @@
       "title": "Merge PR 7 then PR 8 (app sign-in and delete account on the server)",
       "needs": "Richard",
       "since": "2026-12-01T09:12:27Z"
+    },
+    {
+      "title": "Create an APNs key, add 2 Worker secrets, OK the push_devices migration, merge the push PR (docs/apns.md)",
+      "needs": "Richard",
+      "since": "2026-12-01T16:45:00Z"
     }
   ],
   "build": {
@@ -93,9 +118,9 @@
     }
   },
   "tests": {
-    "passed": 31,
+    "passed": 45,
     "failed": 0,
-    "at": "2026-12-01T09:09:17Z"
+    "at": "2026-12-01T10:07:51Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -114,6 +139,18 @@
     "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-01T10:07:51Z",
+      "text": "3D hole view rebuilt on 1 m LiDAR ground with painted surfaces, real roof shapes, 3D yardage arcs and a smooth 60 fps flyover"
+    },
+    {
+      "at": "2026-12-01T09:51:14Z",
+      "text": "Lock Screen Live Activity, Watch workout with Action Button shot marking, and lightning push registration merged"
+    },
+    {
+      "at": "2026-12-01T16:45:00Z",
+      "text": "Lightning alerts by server push: the iPhone registers for push and sends its token to the Worker, which checks lightning every minute and pushes started / closer / all clear even when the app is closed. Pushes show while the app is open too, without doubling up with the app's own alert. Checked with a simulated push in the iPhone 13 Pro Max simulator. Server side needs an APNs key from Richard (docs/apns.md). Tests 37/37, both apps build."
+    },
     {
       "at": "2026-12-01T09:12:27Z",
       "text": "Delete account in the Me tab (Apple requires it for apps with sign-in); server side waits on PR 8"

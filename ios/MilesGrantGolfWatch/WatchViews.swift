@@ -20,8 +20,99 @@ struct WatchRootView: View {
             YardageView().tag(0)
             ScoreView().tag(1)
             ShotView().tag(2)
+            RoundWorkoutView().tag(3)
         }
         .tabViewStyle(.verticalPage)
+        .overlay(alignment: .top) { ShotToastView() }
+    }
+}
+
+/// Confirmation after the Action button marks a shot (shown over any page for about two seconds).
+struct ShotToastView: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        if let toast = model.shotToast {
+            Label(toast.text, systemImage: toast.ok ? "mappin.and.ellipse" : "location.slash")
+                .font(.headline).foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(toast.ok ? gold : .orange, in: Capsule())
+                .padding(.top, 2)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .accessibilityAddTraits(.updatesFrequently)
+                .task(id: toast.id) {
+                    #if DEBUG
+                    if UserDefaults.standard.bool(forKey: "watchShotToast") { return } // stays up for screenshots
+                    #endif
+                    try? await Task.sleep(for: .seconds(2))
+                    withAnimation { if model.shotToast?.id == toast.id { model.shotToast = nil } }
+                }
+        }
+    }
+}
+
+/// Start / End the round as a golf workout. While it runs the app keeps GPS and swing counting going
+/// with the wrist down and logs heart rate, calories and steps to Health.
+struct RoundWorkoutView: View {
+    @Environment(WatchModel.self) private var model
+    @State private var confirmEnd = false
+
+    var body: some View {
+        let w = model.workout
+        let large = WatchSize.isLarge
+        VStack(spacing: WatchSize.pick(4, 8)) {
+            if w.isActive || w.phase == .ending {
+                HStack(spacing: 4) {
+                    Image(systemName: "figure.golf")
+                    Text(w.phase == .paused ? "Paused" : w.phase == .ending ? "Saving…" : "Round workout")
+                }
+                .font(large ? .headline : .footnote.bold()).foregroundStyle(gold)
+                .padding(.trailing, 10)
+                if let start = w.startDate {
+                    Text(timerInterval: start...Date.distantFuture, countsDown: false)
+                        .font(.system(size: WatchSize.pick(30, 40), weight: .semibold, design: .rounded)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                HStack {
+                    stat(w.heartRate.map { "\(Int($0.rounded()))" } ?? "--", "BPM", "heart.fill", .red)
+                    Spacer(minLength: 0)
+                    stat("\(Int(w.activeCalories.rounded()))", "CAL", "flame.fill", .orange)
+                    Spacer(minLength: 0)
+                    stat("\(Int(w.steps.rounded()))", "STEPS", "shoeprints.fill", .cyan)
+                }
+                .padding(.horizontal, 4)
+                Button(role: .destructive) { confirmEnd = true } label: {
+                    Label("End round", systemImage: "stop.fill").frame(maxWidth: .infinity)
+                }
+                .tint(.red)
+                .disabled(w.phase == .ending)
+                .confirmationDialog("End the round workout?", isPresented: $confirmEnd) {
+                    Button("End and save to Health", role: .destructive) { model.endRoundWorkout() }
+                } message: {
+                    Text("Scores stay on the scorecard.")
+                }
+            } else {
+                Image(systemName: "figure.golf").font(.system(size: WatchSize.pick(26, 34))).foregroundStyle(gold)
+                Button { Task { await model.startRoundWorkout() } } label: {
+                    Label("Start round", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .tint(.green)
+                .disabled(!RoundWorkout.isAvailable || w.phase == .starting)
+                .padding(.trailing, 10)
+                Text(w.problem ?? "Runs as a golf workout: GPS stays on with your wrist down, and heart rate, calories and steps go to Health.")
+                    .font(large ? .footnote : .caption2).foregroundStyle(w.problem == nil ? Color.secondary : Color.orange)
+                    .multilineTextAlignment(.center).minimumScaleFactor(0.8)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func stat(_ value: String, _ label: String, _ icon: String, _ color: Color) -> some View {
+        VStack(spacing: 0) {
+            Text(value).font(WatchSize.pick(Font.body, Font.title3).bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+            Label(label, systemImage: icon).font(.system(size: 9, weight: .semibold)).foregroundStyle(color).labelStyle(.titleAndIcon)
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(value) \(label.lowercased())")
     }
 }
 
