@@ -1,0 +1,228 @@
+{
+  "updated": "2026-12-01T09:12:27Z",
+  "branch": "ios-app",
+  "phase": "TestFlight prep",
+  "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
+  "milestones": [
+    {
+      "title": "Xcode project with iPhone + Watch apps",
+      "state": "done"
+    },
+    {
+      "title": "Shared library: course data, yardages, pins, lightning, API client",
+      "state": "done",
+      "note": "31 tests pass"
+    },
+    {
+      "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
+      "state": "done"
+    },
+    {
+      "title": "Putts, net scores and round summary on iPhone",
+      "state": "done",
+      "note": "putts and handicap index are kept on the phone: the Worker API and D1 store strokes only (no putts or handicap columns)"
+    },
+    {
+      "title": "Watch app: yardages, scoring, tap-to-mark shots, swing counting",
+      "state": "done",
+      "note": "Ultra 3 and 42mm layouts, putts, offline score queue, watch face complication"
+    },
+    {
+      "title": "Watch: round as a golf workout, Action button marks a shot",
+      "state": "done",
+      "note": "saved to Health (heart rate, calories, steps); Action button needs a real Ultra to try"
+    },
+    {
+      "title": "Worker change so the apps can sign in",
+      "state": "blocked",
+      "note": "written on this branch; needs Richard's OK to deploy"
+    },
+    {
+      "title": "Wind lines on the hole map",
+      "state": "done",
+      "note": "on the hole map, in the 3D view, and as an arrow + mph on the Watch"
+    },
+    {
+      "title": "3D course view on iPhone (from the website's 3D course data)",
+      "state": "done",
+      "note": "ground, surfaces, houses, trees, flag, wind streaks; Fly the hole checked on iPhone 13 Pro Max and 17 Pro"
+    },
+    {
+      "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
+      "state": "in_progress",
+      "note": "signed with the developer team for distribution; running on a real iPhone still needs one plugged in"
+    },
+    {
+      "title": "Lightning push alerts",
+      "state": "done",
+      "note": "on-device alerts and haptics; server push can come later"
+    },
+    {
+      "title": "TestFlight build",
+      "state": "in_progress",
+      "note": "build 202612010113 uploaded; Apple is processing it"
+    }
+  ],
+  "blockers": [
+    {
+      "title": "Approve deploying the Worker sign-in change",
+      "needs": "Richard",
+      "since": "2026-11-29T00:39:23Z"
+    },
+    {
+      "title": "Merge PR 7 then PR 8 (app sign-in and delete account on the server)",
+      "needs": "Richard",
+      "since": "2026-12-01T09:12:27Z"
+    }
+  ],
+  "build": {
+    "ios": {
+      "result": "pass",
+      "at": "2026-12-01T08:49:11Z",
+      "detail": "iPhone 13 Pro Max simulator"
+    },
+    "watch": {
+      "result": "pass",
+      "at": "2026-12-01T08:49:11Z",
+      "detail": "Apple Watch Ultra 3 simulator"
+    },
+    "device": {
+      "result": "pass",
+      "at": "2026-12-01T03:25:15Z",
+      "detail": "generic iOS device, arm64, unsigned (Watch app + complication embedded)"
+    },
+    "archive": {
+      "result": "pass",
+      "at": "2026-12-01T01:17:12Z",
+      "detail": "Release archive, Apple Distribution signed at export, uploaded to App Store Connect"
+    }
+  },
+  "tests": {
+    "passed": 31,
+    "failed": 0,
+    "at": "2026-12-01T09:09:17Z"
+  },
+  "xcode": "26.6",
+  "minimumOS": {
+    "iOS": "18.0",
+    "watchOS": "11.0"
+  },
+  "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
+  "next": [
+    "Richard: publish the privacy policy page at www.milesgrant.golf/privacy (draft in docs/privacy-policy.md)",
+    "Richard: paste ios/AppStore/listing.md into App Store Connect and upload the screenshots",
+    "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
+    "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
+    "Deploy the Worker sign-in change",
+    "Plug in an iPhone to run the app on a real device",
+    "Check the lightning-alert permission prompt by hand",
+    "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
+  ],
+  "log": [
+    {
+      "at": "2026-12-01T09:12:27Z",
+      "text": "Delete account in the Me tab (Apple requires it for apps with sign-in); server side waits on PR 8"
+    },
+    {
+      "at": "2026-12-01T09:09:17Z",
+      "text": "Watch: layout tuned for Ultra 3 and 42mm, scores kept across relaunch with a waiting-to-send marker, optional putts on the Watch (sent to the phone), haptic on hole change"
+    },
+    {
+      "at": "2026-12-01T09:05:31Z",
+      "text": "App Store listing ready to paste (name, subtitle, description, keywords, age 4+, App Privacy answers), privacy policy drafted for www.milesgrant.golf/privacy (not published), and screenshots made: 5 for 6.9\" iPhone, 5 for 6.5\" iPhone, 2 for Apple Watch Ultra 3. All in ios/AppStore/."
+    },
+    {
+      "at": "2026-12-01T08:49:11Z",
+      "text": "Putts and net scores: optional putts per hole on the Play screen, net score per hole and in total from your handicap index (entered in the Me tab) and each hole's handicap rating, and a round summary when you finish (gross, net, putts, vs par, front/back nine). Putts and handicap stay on the phone for now because the server only stores strokes. Tests 31/31, both apps build."
+    },
+    {
+      "at": "2026-12-01T08:13:32Z",
+      "text": "Launch screen: the iPhone app now opens on the golf-ball logo on white instead of a blank screen. Tests 21/21, both apps build."
+    },
+    {
+      "at": "2026-12-01T03:34:50Z",
+      "text": "Checked the 3D \"Fly the hole\" flight on the iPhone 13 Pro Max simulator: starts behind the tee, passes over the fairway, stops just short of the green with the flag in view, and the button comes back. Added a test-only switch so this can be checked without tapping. Tests 21/21, both apps build."
+    },
+    {
+      "at": "2026-12-01T03:25:15Z",
+      "text": "Watch face complication: shows the hole and yardage to the green on the watch face (round, corner, wide and one-line styles), updates as you walk, and goes back to a gold flag when no round is on. Tests 21/21, both apps build."
+    },
+    {
+      "at": "2026-12-01T01:40:44Z",
+      "text": "3D view: new \"Fly the hole\" button glides the camera from behind the tee down to just short of the green, staying above hills; with Reduce Motion on it jumps straight there. Tests 19/19, both apps build."
+    },
+    {
+      "at": "2026-12-01T01:17:12Z",
+      "text": "First build uploaded to TestFlight (202612010113) after Richard created the app in App Store Connect."
+    },
+    {
+      "at": "2026-12-01T00:27:18Z",
+      "text": "Wind in the 3D hole view: white streaks drift across the hole the way the wind blows, faster in stronger wind. The Watch yardage screen now shows a wind arrow (up = helping) and mph. Tests 17/17, both apps build."
+    },
+    {
+      "at": "2026-12-01T00:12:59Z",
+      "text": "3D hole view on the iPhone: built natively from the website's course data (true-scale ground, fairways, greens, bunkers, water, houses, trees, flag). Map / 3D switch on the play screen. Tests 16/16, both apps build."
+    },
+    {
+      "at": "2026-11-30T21:51:37Z",
+      "text": "Plain-language error screens: the leaderboard and recent rounds now say \"You're offline\" or \"Server trouble\" with a Try again button instead of raw error codes; recent rounds show proper names and dates. Tests 11/11, both apps build."
+    },
+    {
+      "at": "2026-11-30T19:37:43Z",
+      "text": "Animated wind lines on the iPhone hole map: they flow the way the wind blows on screen and speed up with stronger wind"
+    },
+    {
+      "at": "2026-11-30T19:09:01Z",
+      "text": "Richard chose 3D course view for version 1; added to the plan"
+    },
+    {
+      "at": "2026-11-30T19:08:17Z",
+      "text": "Both apps build and launch on Richard's devices in the Simulator: iPhone 13 Pro Max and Apple Watch Ultra 3"
+    },
+    {
+      "at": "2026-11-30T09:39:18Z",
+      "text": "Accessibility pass: VoiceOver now reads clear labels for the hole nav arrows, the yardage card, the +/- score steppers, each scorecard row and the lightning banner, on both the iPhone and the Watch. Tests 7/7, both sim schemes build."
+    },
+    {
+      "at": "2026-11-30T09:27:41Z",
+      "text": "Offline scoring: scores that fail to send mid-round now retry automatically and show a 'waiting to sync' marker; round-type detection moved into the shared library with tests (7/7)"
+    },
+    {
+      "at": "2026-11-30T08:59:00Z",
+      "text": "Upload to TestFlight tried: Apple needs the app created in App Store Connect first"
+    },
+    {
+      "at": "2026-11-30T08:56:04Z",
+      "text": "First signed App Store build made (iPhone app with Watch app inside); TestFlight script now signs at export so no test device is needed"
+    },
+    {
+      "at": "2026-11-30T03:44:09Z",
+      "text": "Lightning-alert permission is now asked when a round starts, not on first launch (iPhone and Watch)"
+    },
+    {
+      "at": "2026-11-30T01:03:16Z",
+      "text": "Device build compiles for a real iPhone + Watch; added one-command TestFlight script"
+    },
+    {
+      "at": "2026-11-30T00:49:33Z",
+      "text": "Added App Store privacy manifests to the iPhone and Watch apps"
+    },
+    {
+      "at": "2026-11-30T00:48:46Z",
+      "text": "Lightning alerts on iPhone and Watch: notify and buzz when it arrives, gets closer, and all clear"
+    },
+    {
+      "at": "2026-11-29T15:20:00Z",
+      "text": "Watch app runs in the Simulator: Hole 1, 486 yards, front 469, back 503"
+    },
+    {
+      "at": "2026-11-29T00:39:23Z",
+      "text": "iPhone app runs in the Simulator: satellite hole view, live front/middle/back yardages"
+    },
+    {
+      "at": "2026-11-29T00:39:23Z",
+      "text": "Created the Xcode project, shared library, iPhone and Watch apps"
+    }
+  ],
+  "percent": 82
+}

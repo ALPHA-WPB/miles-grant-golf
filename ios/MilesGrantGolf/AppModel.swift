@@ -1,0 +1,302 @@
+import Foundation
+import Observation
+import UIKit
+import MGGKit
+
+/// Everything the iPhone screens share: course (with today's pins), the signed-in golfer, the round
+/// in progress, scores, lightning and GPS.
+@MainActor
+@Observable
+final class AppModel {
+    let api = APIClient()
+    let location = LocationTracker()
+    let sync = PhoneSync()
+    let lightningNotifier = LightningNotifier()
+
+    var course = Course.bundled()
+    var user: User?
+    var currentHole = 1 { didSet { pushToWatch() } }
+    var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
+        didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
+    }
+
+    var round: CreateRoundResponse?
+    var scores: [Int: Int] = [:]
+    /// Optional putts per hole. The Worker has no putts column, so these stay on this phone.
+    var putts: [Int: Int] = [:]
+    /// What the golfer started (all 18, a nine, or just play), for net strokes and the summary.
+    var roundType: RoundType = .all18
+    /// The round just finished, shown as a summary sheet; the last one is kept to reopen later.
+    var finishedRound: FinishedRound?
+    var lastFinishedRound: FinishedRound? = AppModel.loadLastFinished()
+    /// Handicap index typed in the Me tab (kept on this phone; the website profile has none yet).
+    var localHandicapIndex: Double? = UserDefaults.standard.object(forKey: "handicapIndex") as? Double {
+        didSet {
+            if let v = localHandicapIndex { UserDefaults.standard.set(v, forKey: "handicapIndex") }
+            else { UserDefaults.standard.removeObject(forKey: "handicapIndex") }
+        }
+    }
+    /// Holes whose score is saved on this phone but not yet accepted by the server (spotty coverage on
+    /// the course). Retried automatically; shown to the golfer so they know nothing is lost.
+    var unsyncedHoles: Set<Int> = []
+    var lightningAlert: LightningRule.Alert?
+    var lightningCheckedAt: Date?
+    /// Current wind at the course (drawn as moving lines on the hole map).
+    var wind: Wind?
+    var message: String?
+
+    var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
+
+    /// Front/middle/back from where you're standing when on the course, otherwise from your tee.
+    var yardages: GreenYardages {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return course.yardages(from: spot, to: hole)
+    }
+
+    /// The profile's handicap if the website ever sends one, otherwise the one entered on this phone.
+    var handicapIndex: Double? { user?.handicap_index ?? localHandicapIndex }
+
+    /// Gross, net, putts and nines for the card in progress.
+    var summary: RoundSummary {
+        RoundSummary(course: course, type: roundType, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+    }
+
+    var totalStrokes: Int { scores.values.reduce(0, +) }
+    var parForScoredHoles: Int { scores.keys.compactMap { course.hole($0)?.par }.reduce(0, +) }
+
+    func start() async {
+        location.start()
+        sync.onWatchScore = { [weak self] s in
+            Task {
+                await self?.setScore(hole: s.hole, strokes: s.strokes)
+                if let p = s.putts { self?.setPutts(hole: s.hole, putts: p) }
+            }
+        }
+        sync.activate()
+        restoreRound()
+        #if DEBUG
+        loadDemoRoundIfAsked()
+        #endif
+        async let pins: Void = refreshPins()
+        async let me: Void = refreshUser()
+        _ = await (pins, me)
+        pushToWatch()
+        async let wind: Void = windLoop()
+        await lightningLoop()
+        _ = await wind
+    }
+
+    /// Wind every 10 minutes (Open-Meteo updates about every 15).
+    func windLoop() async {
+        while !Task.isCancelled {
+            if let w = try? await Wind.fetch() { wind = w }
+            try? await Task.sleep(for: .seconds(600))
+        }
+    }
+
+    // MARK: Account
+
+    func refreshUser() async {
+        guard api.isSignedIn else { user = nil; return }
+        user = try? await api.me()
+    }
+
+    func signedIn(callback: URL) async {
+        if api.completeSignIn(callback: callback) {
+            await refreshUser()
+            pushToWatch()
+        } else {
+            message = "Sign-in didn't finish. Please try again."
+        }
+    }
+
+    func signOut() async {
+        await api.signOut()
+        user = nil
+        pushToWatch()
+    }
+
+    /// Deletes the account and everything saved with it on the server, then signs out here and on the Watch.
+    /// Returns a plain-language problem if it couldn't be done (nothing is deleted in that case).
+    func deleteAccount() async -> String? {
+        do {
+            try await api.deleteAccount()
+            user = nil
+            pushToWatch()
+            return nil
+        } catch {
+            return NetworkProblem(error).message
+        }
+    }
+
+    // MARK: Pins
+
+    func refreshPins() async {
+        if let pins = try? await api.pins() { course.apply(pins: pins) }
+    }
+
+    // MARK: Round & scoring
+
+    func startRound(type: RoundType) async {
+        scores = [:]
+        putts = [:]
+        roundType = type
+        unsyncedHoles = []
+        currentHole = type == .back9 ? 10 : 1
+        if user != nil {
+            do { round = try await api.createRound(tee: tee, type: type) } catch {
+                // Score on the phone anyway; the round just won't be saved to the account.
+                message = NetworkProblem(error) == .offline
+                    ? "You're offline, so this round is kept on this phone only. Yardages and scoring work as normal."
+                    : NetworkProblem(error).message
+            }
+        } else {
+            round = nil
+        }
+        saveRound()
+        pushToWatch()
+        // Lightning alerts matter once you're playing, so this is when we ask to send them.
+        await lightningNotifier.requestPermission()
+    }
+
+    func setScore(hole: Int, strokes: Int) async {
+        scores[hole] = strokes
+        putts[hole] = Putts.clamp(putts[hole], strokes: strokes)
+        unsyncedHoles.insert(hole)
+        saveRound()
+        pushToWatch()
+        guard let rp = round?.roundPlayer.id else { unsyncedHoles.remove(hole); return }
+        do {
+            _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+            unsyncedHoles.remove(hole)
+            saveRound()
+        } catch {
+            message = "Saved on this phone; will retry when back online."
+        }
+    }
+
+    /// Putts are optional and on-device only; `nil` clears them. Needs strokes on the hole first.
+    func setPutts(hole: Int, putts value: Int?) {
+        putts[hole] = Putts.clamp(value, strokes: scores[hole])
+        saveRound()
+    }
+
+    /// Re-sends any scores that didn't reach the server earlier. Safe to call often; it's a no-op when
+    /// everything is in sync or there's no account round to save into.
+    func syncPendingScores() async {
+        guard !unsyncedHoles.isEmpty, let rp = round?.roundPlayer.id else { return }
+        for hole in unsyncedHoles.sorted() {
+            guard let strokes = scores[hole] else { unsyncedHoles.remove(hole); continue }
+            do {
+                _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+                unsyncedHoles.remove(hole)
+            } catch {
+                break // still offline; try again on the next pass
+            }
+        }
+        saveRound()
+    }
+
+    func finishRound() async {
+        if !scores.isEmpty {
+            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+            finishedRound = done
+            lastFinishedRound = done
+            UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
+        }
+        if let r = round?.round {
+            let type = RoundType.classify(playedHoles: scores.keys)
+            // Upload anything that failed earlier before closing the round.
+            if let rp = round?.roundPlayer.id {
+                for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
+                unsyncedHoles = []
+            }
+            do { try await api.finalizeRound(id: r.id, type: type) } catch { message = NetworkProblem(error).message }
+        }
+        round = nil
+        scores = [:]
+        putts = [:]
+        unsyncedHoles = []
+        saveRound()
+        pushToWatch()
+    }
+
+    #if DEBUG
+    /// Test hook for unattended screenshot checks:
+    /// `simctl launch <device> golf.milesgrant.app -MGGDemoRound YES` fills a local card with putts
+    /// (add `-MGGDemoSummary YES` to open the round summary too).
+    private func loadDemoRoundIfAsked() {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "MGGDemoRound") else { return }
+        if localHandicapIndex == nil { localHandicapIndex = 14.3 }
+        round = nil
+        roundType = .all18
+        unsyncedHoles = []
+        let extra = [1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 1, 1]
+        let puttList = [2, 2, 1, 3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 3, 2, 2, 2, 2]
+        scores = [:]; putts = [:]
+        for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
+        currentHole = 4
+        if d.bool(forKey: "MGGDemoSummary") {
+            finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+        }
+    }
+    #endif
+
+    private static func loadLastFinished() -> FinishedRound? {
+        UserDefaults.standard.data(forKey: "lastFinishedRound").flatMap { try? JSONDecoder().decode(FinishedRound.self, from: $0) }
+    }
+
+    private struct Saved: Codable {
+        var round: CreateRoundResponse?
+        var scores: [Int: Int]
+        var hole: Int
+        var unsynced: [Int]?
+        var putts: [Int: Int]?
+        var roundType: RoundType?
+    }
+
+    private func saveRound() {
+        let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
+                                                   unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType))
+        UserDefaults.standard.set(data, forKey: "round")
+    }
+
+    private func restoreRound() {
+        guard let data = UserDefaults.standard.data(forKey: "round"),
+              let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        round = s.round; scores = s.scores; currentHole = s.hole
+        unsyncedHoles = Set(s.unsynced ?? [])
+        putts = s.putts ?? [:]
+        roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
+    }
+
+    // MARK: Lightning
+
+    func lightningLoop() async {
+        // No permission prompt here: it is asked when a round starts (see startRound).
+        lightningNotifier.attach()
+        while !Task.isCancelled {
+            // The course has patchy coverage; every tick is a chance to flush scores that didn't send.
+            await syncPendingScores()
+            if let r = try? await api.lightning(), r.ok {
+                lightningAlert = LightningRule.alert(from: r.strikes ?? [])
+                lightningCheckedAt = .now
+                if let event = lightningNotifier.update(lightningAlert) { buzz(event) }
+            }
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
+    private func buzz(_ event: LightningWatcher.Event) {
+        let haptic = UINotificationFeedbackGenerator()
+        haptic.notificationOccurred(event == .allClear ? .success : .warning)
+    }
+
+    // MARK: Watch
+
+    func pushToWatch() {
+        sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
+                            roundId: round?.round.id, currentHole: currentHole, scores: scores))
+    }
+}
