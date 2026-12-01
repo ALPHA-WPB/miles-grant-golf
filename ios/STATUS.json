@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T01:17:12Z",
+  "updated": "2026-12-01T01:40:44Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "First build uploaded to TestFlight (build 202612010113, iPhone app with the Watch app inside). Apple is processing it; then Richard can install it with the TestFlight app. Still waiting on Richard's OK to deploy the Worker sign-in change.",
@@ -35,7 +35,7 @@
     {
       "title": "3D course view on iPhone (from the website's 3D course data)",
       "state": "in_progress",
-      "note": "runs: ground, surfaces, houses, trees, flag, wind streaks; next: fly-down-the-hole, check on iPhone 13 Pro Max"
+      "note": "runs: ground, surfaces, houses, trees, flag, wind streaks, Fly the hole button; next: check on iPhone 13 Pro Max"
     },
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
@@ -63,12 +63,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T00:27:18Z",
+      "at": "2026-12-01T01:40:44Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T00:27:18Z",
+      "at": "2026-12-01T01:40:44Z",
       "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     },
     "device": {
@@ -83,9 +83,9 @@
     }
   },
   "tests": {
-    "passed": 17,
+    "passed": 19,
     "failed": 0,
-    "at": "2026-12-01T00:27:18Z"
+    "at": "2026-12-01T01:40:44Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -94,13 +94,17 @@
   },
   "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
   "next": [
-    "3D course view: fly down the hole, check on iPhone 13 Pro Max",
+    "3D course view: check the flyover on iPhone 13 Pro Max",
     "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-12-01T01:40:44Z",
+      "text": "3D view: new \"Fly the hole\" button glides the camera from behind the tee down to just short of the green, staying above hills; with Reduce Motion on it jumps straight there. Tests 19/19, both apps build."
+    },
     {
       "at": "2026-12-01T01:17:12Z",
       "text": "First build uploaded to TestFlight (202612010113) after Richard created the app in App Store Connect."
