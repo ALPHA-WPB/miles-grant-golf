@@ -61,8 +61,8 @@ lists the current hole and the last finished hole; tap a shot to pick its club w
 Shots go to the phone over WatchConnectivity (`WatchShots`, its own `shotsV1` key, so older phones ignore it) and show
 under each hole on the scorecard (tap a chip to pick the club; the pick goes back to the Watch in `SyncState.clubPicks`,
 newest pick wins) and in the round summary. They stay on the devices: the server never gets them.
-Green outlines are `MGGKit/Resources/greens.json`, the `green` polygons of `public/course3d/course.json` (re-export with the
-snippet in the commit that added it if greens are re-traced). DEBUG flags: `-watchDemo YES -watchPage 2` (shot list),
+Green outlines are `MGGKit/Resources/greens.json`, the `green` polygons of `public/course3d/course.json` (if greens are re-traced:
+`python3 -c "import json;d=json.load(open('public/course3d/course.json'));json.dump({str(f['properties']['hole']):[[round(c[1],7),round(c[0],7)] for c in f['geometry']['coordinates'][0]] for f in d['features'] if f['properties'].get('kind')=='green'},open('ios/MGGKit/Sources/MGGKit/Resources/greens.json','w'),separators=(',',':'))"`). DEBUG flags: `-watchDemo YES -watchPage 2` (shot list),
 add `-watchShotsScroll YES` (bottom of the list) or `-watchClubPicker YES` (club picker); on the iPhone `-MGGDemoRound YES`
 puts shots on holes 1-3.
 
