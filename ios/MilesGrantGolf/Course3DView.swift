@@ -54,6 +54,11 @@ struct Course3DView: View {
             if let built { attachWind(to: built) }
             scene = built
             failed = built == nil
+            #if DEBUG
+            // Test hook so unattended runs can watch the flight without tapping:
+            // `simctl launch <device> golf.milesgrant.app -MGGAutoFly YES`
+            if let built, UserDefaults.standard.bool(forKey: "MGGAutoFly") { fly(in: built) }
+            #endif
         }
         .onChange(of: wind) { _, _ in if let scene { attachWind(to: scene) } }
     }
