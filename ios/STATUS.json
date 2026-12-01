@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T10:22:08Z",
+  "updated": "2026-12-01T10:25:38Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
@@ -83,6 +83,11 @@
       "note": "LiDAR slope + wind + temperature, 30-250 yds, iPhone and Watch"
     },
     {
+      "title": "Automatic shot tracking",
+      "state": "done",
+      "note": "Watch swings become shots with distances; optional club per shot on Watch or iPhone; stays on the devices"
+    },
+    {
       "title": "TestFlight build",
       "state": "in_progress",
       "note": "build 202612010113 uploaded; Apple is processing it"
@@ -128,9 +133,9 @@
     }
   },
   "tests": {
-    "passed": 58,
+    "passed": 74,
     "failed": 0,
-    "at": "2026-12-01T10:22:08Z"
+    "at": "2026-12-01T10:25:38Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -149,6 +154,10 @@
     "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-01T10:25:38Z",
+      "text": "Automatic shot tracking: each swing on the Watch becomes a shot with its distance; pick the club after on the Watch or iPhone"
+    },
     {
       "at": "2026-12-01T10:22:08Z",
       "text": "\"Plays like\" yardage on iPhone and Watch: adjusts for uphill/downhill from the LiDAR ground, wind and temperature, with an aim hint for crosswind"
