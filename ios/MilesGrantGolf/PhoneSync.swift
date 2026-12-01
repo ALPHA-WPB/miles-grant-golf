@@ -3,9 +3,11 @@ import WatchConnectivity
 import MGGKit
 
 /// Keeps the Watch app in step with the phone (sign-in token, tee, hole, round) and receives scores
-/// entered on the Watch.
+/// and shots entered on the Watch.
 final class PhoneSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     var onWatchScore: (@MainActor (WatchScore) -> Void)?
+    /// A hole's shots tracked on the Watch (swings and marks).
+    var onWatchShots: (@MainActor (WatchShots) -> Void)?
     private var pending: SyncState?
 
     func activate() {
@@ -30,8 +32,11 @@ final class PhoneSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { receive(userInfo) }
 
     private func receive(_ dict: [String: Any]) {
-        guard let score = WatchScore(dictionary: dict) else { return }
-        Task { @MainActor in self.onWatchScore?(score) }
+        if let score = WatchScore(dictionary: dict) {
+            Task { @MainActor in self.onWatchScore?(score) }
+        } else if let shots = WatchShots(dictionary: dict) {
+            Task { @MainActor in self.onWatchShots?(shots) }
+        }
     }
 
     func sessionDidBecomeInactive(_ session: WCSession) {}

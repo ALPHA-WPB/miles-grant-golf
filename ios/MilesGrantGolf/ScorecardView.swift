@@ -25,10 +25,15 @@ struct ScorecardView: View {
                         stat("Holes", "\(summary.total.holesPlayed)")
                     }
                 } footer: {
-                    if summary.playingHandicap == nil {
-                        Text("Add your handicap index in the Me tab to see net scores.")
-                    } else {
-                        Text("Dots show handicap strokes on each hole.")
+                    VStack(alignment: .leading, spacing: 2) {
+                        if summary.playingHandicap == nil {
+                            Text("Add your handicap index in the Me tab to see net scores.")
+                        } else {
+                            Text("Dots show handicap strokes on each hole.")
+                        }
+                        if !model.shots.isEmpty {
+                            Text("Shots under a hole come from your Apple Watch, with yards to the next shot. Tap one to pick the club.")
+                        }
                     }
                 }
                 ForEach([("Front 9", 1...9), ("Back 9", 10...18)], id: \.0) { title, range in
@@ -36,6 +41,11 @@ struct ScorecardView: View {
                         ForEach(model.course.holes.filter { range.contains($0.number) }) { hole in
                             Button { model.currentHole = hole.number } label: { row(hole, summary) }
                                 .foregroundStyle(.primary)
+                            if let shots = model.shots[hole.number], !shots.isEmpty {
+                                ShotStripView(shots: shots) { shot, club in model.setClub(club, for: shot) }
+                                    .listRowInsets(EdgeInsets(top: 0, leading: 48, bottom: 6, trailing: 12))
+                                    .listRowSeparator(.hidden, edges: .top)
+                            }
                         }
                     }
                 }

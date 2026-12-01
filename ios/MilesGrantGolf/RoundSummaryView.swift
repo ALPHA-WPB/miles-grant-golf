@@ -48,6 +48,24 @@ struct RoundSummaryView: View {
                     .monospacedDigit()
                 }
 
+                if let shots = round.shots, !shots.isEmpty {
+                    Section {
+                        ForEach(shots.keys.sorted(), id: \.self) { hole in
+                            if let list = shots[hole], !list.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Hole \(hole) · \(list.count) shot\(list.count == 1 ? "" : "s")")
+                                        .font(.subheadline.weight(.semibold))
+                                    ShotStripView(shots: list)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Shots")
+                    } footer: {
+                        Text("Tracked by your Apple Watch: yards to the next shot, or to the pin for a hole's last shot.")
+                    }
+                }
+
                 Section {
                     if let h = s.playingHandicap {
                         LabeledContent("Handicap strokes", value: "\(h)")
@@ -58,7 +76,7 @@ struct RoundSummaryView: View {
                     LabeledContent("Tees", value: round.tee.label)
                     LabeledContent("Holes", value: "\(s.total.holesPlayed)")
                 } footer: {
-                    Text("Strokes are saved to your account when signed in. Putts and net scores are kept on this phone.")
+                    Text("Strokes are saved to your account when signed in. Putts, shots and net scores are kept on this phone.")
                 }
             }
             .navigationTitle("Round summary")

@@ -27,6 +27,8 @@ final class AppModel {
     var scores: [Int: Int] = [:]
     /// Optional putts per hole. The Worker has no putts column, so these stay on this phone.
     var putts: [Int: Int] = [:]
+    /// Shots tracked by the Watch (auto-detected swings and marks), by hole. Kept on this phone only.
+    var shots: [Int: [TrackedShot]] = [:]
     /// What the golfer started (all 18, a nine, or just play), for net strokes and the summary.
     var roundType: RoundType = .all18
     /// The round just finished, shown as a summary sheet; the last one is kept to reopen later.
@@ -75,6 +77,7 @@ final class AppModel {
                 if let p = s.putts { self?.setPutts(hole: s.hole, putts: p) }
             }
         }
+        sync.onWatchShots = { [weak self] s in self?.receiveShots(s) }
         sync.activate()
         restoreRound()
         #if DEBUG
@@ -148,6 +151,7 @@ final class AppModel {
     func startRound(type: RoundType) async {
         scores = [:]
         putts = [:]
+        shots = [:]
         roundType = type
         unsyncedHoles = []
         currentHole = type == .back9 ? 10 : 1
@@ -194,6 +198,24 @@ final class AppModel {
         saveRound()
     }
 
+    // MARK: Shots (from the Watch)
+
+    /// The Watch's latest shots for a hole. Clubs picked here more recently than on the Watch are kept.
+    func receiveShots(_ s: WatchShots) {
+        let merged = s.shots.mergingClubs(from: shots[s.hole] ?? [])
+        shots[s.hole] = merged.isEmpty ? nil : merged
+        saveRound()
+    }
+
+    /// Club picked (or cleared) for a shot on the scorecard; the Watch gets it with the next state.
+    func setClub(_ club: Club?, for shot: TrackedShot) {
+        guard let i = shots[shot.hole]?.firstIndex(where: { $0.id == shot.id }) else { return }
+        shots[shot.hole]![i].club = club
+        shots[shot.hole]![i].clubSetAt = .now
+        saveRound()
+        pushToWatch()
+    }
+
     /// Re-sends any scores that didn't reach the server earlier. Safe to call often; it's a no-op when
     /// everything is in sync or there's no account round to save into.
     func syncPendingScores() async {
@@ -215,7 +237,8 @@ final class AppModel {
         playing = false
         location.keepRunningInBackground(false)
         if !scores.isEmpty {
-            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                     shots: shots.isEmpty ? nil : shots)
             finishedRound = done
             lastFinishedRound = done
             UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
@@ -232,6 +255,7 @@ final class AppModel {
         round = nil
         scores = [:]
         putts = [:]
+        shots = [:]
         unsyncedHoles = []
         saveRound()
         pushToWatch()
@@ -253,10 +277,34 @@ final class AppModel {
         let puttList = [2, 2, 1, 3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 3, 2, 2, 2, 2]
         scores = [:]; putts = [:]
         for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
+        shots = demoShots()
         currentHole = 4
         if d.bool(forKey: "MGGDemoSummary") {
-            finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+            finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                          shots: shots)
         }
+    }
+
+    /// Watch-style shots on holes 1-3, made by the same ShotTracker the Watch uses.
+    private func demoShots() -> [Int: [TrackedShot]] {
+        var t = ShotTracker(course: course)
+        var time = Date.now.addingTimeInterval(-3600)
+        let plan: [(Int, [Double], [Club?])] = [(1, [0, 0.5, 0.86], [.driver, .wood5, .pw]), (2, [0], [.iron8]), (3, [0, 0.9], [.iron9, .lw])]
+        for (n, steps, clubs) in plan {
+            guard let h = course.hole(n) else { continue }
+            t.holeChanged(to: n)
+            let a = h.tee(tee).coordinate, g = h.green
+            for f in steps {
+                t.feed(swing: time, location: Coordinate(lat: a.lat + (g.lat - a.lat) * f, lng: a.lng + (g.lng - a.lng) * f + 0.00012 * (f > 0 ? 1 : 0)))
+                time += 180
+            }
+            // Two putts.
+            t.feed(swing: time, location: Coordinate(lat: g.lat + 0.00005, lng: g.lng)); time += 40
+            t.feed(swing: time, location: Coordinate(lat: g.lat + 0.000008, lng: g.lng)); time += 300
+            for (i, c) in clubs.enumerated() { t.setClub(c, shotId: t.shots[i].id) }
+        }
+        t.holeChanged(to: 4)
+        return t.log.holes
     }
     #endif
 
@@ -272,12 +320,13 @@ final class AppModel {
         var putts: [Int: Int]?
         var roundType: RoundType?
         var playing: Bool?
+        var shots: [Int: [TrackedShot]]?
     }
 
     private func saveRound() {
         let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
                                                    unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
-                                                   playing: playing))
+                                                   playing: playing, shots: shots))
         UserDefaults.standard.set(data, forKey: "round")
     }
 
@@ -289,6 +338,7 @@ final class AppModel {
         putts = s.putts ?? [:]
         roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
         playing = s.playing ?? (s.round != nil || !s.scores.isEmpty)
+        shots = s.shots ?? [:]
     }
 
     // MARK: Live Activity
@@ -343,6 +393,7 @@ final class AppModel {
 
     func pushToWatch() {
         sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
-                            roundId: round?.round.id, currentHole: currentHole, scores: scores))
+                            roundId: round?.round.id, currentHole: currentHole, scores: scores,
+                            clubPicks: shots.isEmpty ? nil : shots.values.flatMap(\.clubPicks)))
     }
 }
