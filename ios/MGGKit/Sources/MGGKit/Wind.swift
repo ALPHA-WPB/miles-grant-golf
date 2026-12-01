@@ -6,10 +6,13 @@ public struct Wind: Equatable, Sendable {
     public var mph: Double
     /// Compass direction the wind blows FROM, in degrees (0 = from the north), as weather reports give it.
     public var fromDegrees: Double
+    /// Air temperature in °F from the same report (for the plays-like yardage), when it came back.
+    public var temperatureF: Double?
 
-    public init(mph: Double, fromDegrees: Double) {
+    public init(mph: Double, fromDegrees: Double, temperatureF: Double? = nil) {
         self.mph = mph
         self.fromDegrees = fromDegrees
+        self.temperatureF = temperatureF
     }
 
     /// Compass direction the air is moving TOWARD.
@@ -61,16 +64,16 @@ public struct Wind: Equatable, Sendable {
     /// How fast the drawn wind lines should travel, in screen points per second.
     public var lineSpeed: Double { 20 + min(mph, 40) * 6 }
 
-    static let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&forecast_days=1")!
+    static let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179&current=wind_speed_10m,wind_direction_10m,temperature_2m&wind_speed_unit=mph&temperature_unit=fahrenheit&forecast_days=1")!
 
     struct Response: Decodable {
-        struct Current: Decodable { let wind_speed_10m: Double; let wind_direction_10m: Double }
+        struct Current: Decodable { let wind_speed_10m: Double; let wind_direction_10m: Double; let temperature_2m: Double? }
         let current: Current
     }
 
     public static func decode(_ data: Data) throws -> Wind {
         let c = try JSONDecoder().decode(Response.self, from: data).current
-        return Wind(mph: c.wind_speed_10m, fromDegrees: c.wind_direction_10m)
+        return Wind(mph: c.wind_speed_10m, fromDegrees: c.wind_direction_10m, temperatureF: c.temperature_2m)
     }
 
     public static func fetch(session: URLSession = .shared) async throws -> Wind {

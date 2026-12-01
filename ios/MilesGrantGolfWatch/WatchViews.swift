@@ -119,6 +119,8 @@ struct RoundWorkoutView: View {
 struct YardageView: View {
     @Environment(WatchModel.self) private var model
     @State private var crown = 0.0
+    /// Plays-like breakdown sheet. DEBUG: `-watchPlaysLikeOpen YES` opens it.
+    @State private var showPlaysLike = UserDefaults.standard.bool(forKey: "watchPlaysLikeOpen")
 
     var body: some View {
         let y = model.yardages
@@ -145,6 +147,16 @@ struct YardageView: View {
                 .font(.system(size: WatchSize.pick(60, 84), weight: .bold, design: .rounded)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                 .accessibilityLabel("\(y.middle) yards to the \(model.hole.pinSetAt == nil ? "middle" : "pin")")
+            if let p = model.playsLike {
+                Button { showPlaysLike = true } label: {
+                    Text("Plays \(p.yards)").font(WatchSize.pick(Font.caption2, Font.footnote).weight(.semibold))
+                        .monospacedDigit().foregroundStyle(gold).lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, WatchSize.pick(-6, -8))
+                .accessibilityLabel("Plays like \(p.yards) yards")
+                .accessibilityHint("Shows what changes the distance")
+            }
             HStack {
                 yardage(y.front, "Front")
                 Spacer()
@@ -170,6 +182,10 @@ struct YardageView: View {
         .focusable()
         .digitalCrownRotation($crown, from: -1000, through: 1000, by: 1, sensitivity: .low)
         .onChange(of: crown) { old, new in if Int(new) != Int(old) { model.step(Int(new) > Int(old) ? 1 : -1) } }
+        .task { await WatchTerrain.shared.load() }
+        .sheet(isPresented: $showPlaysLike) {
+            if let p = model.playsLike { PlaysLikeSheet(playsLike: p) }
+        }
     }
 
     private func yardage(_ value: Int, _ label: String) -> some View {
@@ -460,6 +476,26 @@ struct ClubPicker: View {
         .confirmationDialog("Remove this shot?", isPresented: $confirmDelete) {
             Button("Remove", role: .destructive) { model.deleteShot(shot); dismiss() }
         } message: { Text("Use this for a swing that wasn't a shot.") }
+    }
+}
+
+/// What makes up the plays-like number: "+2 uphill", "+6 into the wind", aim hint.
+struct PlaysLikeSheet: View {
+    let playsLike: PlaysLike
+
+    var body: some View {
+        let p = playsLike
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Plays like \(p.yards)").font(.headline).foregroundStyle(gold)
+                Text("\(p.actualYards) yds actual").font(.footnote).foregroundStyle(.secondary)
+                if p.breakdown.isEmpty { Text("No slope, wind or temperature change").font(.footnote) }
+                ForEach(p.breakdown, id: \.self) { Text($0).font(.body).monospacedDigit() }
+                if let aim = p.aimHint { Label(aim, systemImage: "scope").font(.footnote) }
+                if p.elevation == nil { Text("Ground height unknown here").font(.caption2).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 

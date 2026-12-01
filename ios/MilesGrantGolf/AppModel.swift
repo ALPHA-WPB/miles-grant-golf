@@ -8,6 +8,9 @@ import MGGKit
 @MainActor
 @Observable
 final class AppModel {
+    /// One model for the app and its Siri / Shortcuts intents (which can run with the app in the background).
+    static let shared = AppModel()
+
     let api = APIClient()
     let location = LocationTracker()
     let sync = PhoneSync()
@@ -58,6 +61,15 @@ final class AppModel {
         return course.yardages(from: spot, to: hole)
     }
 
+    /// The LiDAR ground, for the plays-like slope (loaded off the main thread at launch).
+    var terrain: TerrainGrid?
+
+    /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds.
+    var playsLike: PlaysLike? {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return PlaysLike.compute(from: spot, to: hole.green, terrain: terrain, wind: wind)
+    }
+
     /// The profile's handicap if the website ever sends one, otherwise the one entered on this phone.
     var handicapIndex: Double? { user?.handicap_index ?? localHandicapIndex }
 
@@ -71,6 +83,7 @@ final class AppModel {
 
     func start() async {
         location.start()
+        Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
         sync.onWatchScore = { [weak self] s in
             Task {
                 await self?.setScore(hole: s.hole, strokes: s.strokes)
@@ -79,7 +92,7 @@ final class AppModel {
         }
         sync.onWatchShots = { [weak self] s in self?.receiveShots(s) }
         sync.activate()
-        restoreRound()
+        restoreRoundOnce()
         #if DEBUG
         loadDemoRoundIfAsked()
         #endif
@@ -328,6 +341,22 @@ final class AppModel {
                                                    unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
                                                    playing: playing, shots: shots))
         UserDefaults.standard.set(data, forKey: "round")
+    }
+
+    private var restored = false
+
+    /// Loads the saved round once: at launch, or first from a Siri intent when the app was started in the
+    /// background (so a later launch doesn't overwrite what the intent changed).
+    func restoreRoundOnce() {
+        guard !restored else { return }
+        restored = true
+        restoreRound()
+    }
+
+    /// Moves to another hole and keeps it across launches (Siri "Next hole" may run with the app closed).
+    func goToHole(_ number: Int) {
+        currentHole = number
+        saveRound()
     }
 
     private func restoreRound() {
