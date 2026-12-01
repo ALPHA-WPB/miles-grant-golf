@@ -3,15 +3,22 @@ import MGGKit
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    #if DEBUG
+    // Test hook: `-MGGTab 1` opens on the Scorecard (0 Play, 1 Scorecard, 2 Leaders, 3 Me).
+    @State private var tab = UserDefaults.standard.integer(forKey: "MGGTab")
+    #else
+    @State private var tab = 0
+    #endif
 
     var body: some View {
         @Bindable var model = model
-        TabView {
-            Tab("Play", systemImage: "flag.fill") { PlayView() }
-            Tab("Scorecard", systemImage: "list.number") { ScorecardView() }
-            Tab("Leaders", systemImage: "trophy.fill") { LeaderboardView() }
-            Tab("Me", systemImage: "person.crop.circle") { ProfileView() }
+        TabView(selection: $tab) {
+            Tab("Play", systemImage: "flag.fill", value: 0) { PlayView() }
+            Tab("Scorecard", systemImage: "list.number", value: 1) { ScorecardView() }
+            Tab("Leaders", systemImage: "trophy.fill", value: 2) { LeaderboardView() }
+            Tab("Me", systemImage: "person.crop.circle", value: 3) { ProfileView() }
         }
+        .sheet(item: $model.finishedRound) { RoundSummaryView(round: $0) }
         .alert("Miles Grant Golf", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: {

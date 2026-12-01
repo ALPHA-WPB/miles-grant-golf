@@ -22,7 +22,7 @@ struct PlayView: View {
             }
             // Keep the tee and green clear of the header and yardage cards drawn on top.
             .safeAreaPadding(.top, 90)
-            .safeAreaPadding(.bottom, 230)
+            .safeAreaPadding(.bottom, 270)
             .ignoresSafeArea(edges: .top)
 
             VStack(spacing: 8) {
@@ -115,7 +115,41 @@ struct PlayView: View {
 
     private func scoreStepper(_ hole: Hole) -> some View {
         let strokes = model.scores[hole.number]
+        return VStack(spacing: 6) {
+            strokeRow(hole, strokes)
+            Divider()
+            puttsRow(hole, strokes)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    /// Optional putts: needs strokes first; – from 0 clears them.
+    private func puttsRow(_ hole: Hole, _ strokes: Int?) -> some View {
+        let putts = model.putts[hole.number]
         return HStack {
+            Text("Putts").font(.subheadline).foregroundStyle(.secondary)
+            Text("optional").font(.caption2).foregroundStyle(.tertiary)
+            Spacer()
+            Button { model.setPutts(hole: hole.number, putts: putts.flatMap { $0 == 0 ? nil : $0 - 1 }) } label: {
+                Image(systemName: "minus.circle").font(.title2)
+            }
+            .disabled(putts == nil)
+            .accessibilityLabel("Remove a putt")
+            Text(putts.map(String.init) ?? "–").font(.title3.bold()).monospacedDigit().frame(minWidth: 28)
+                .accessibilityLabel(putts.map { "\($0) putt\($0 == 1 ? "" : "s")" } ?? "Putts not recorded")
+            Button { model.setPutts(hole: hole.number, putts: (putts ?? 1) + 1) } label: {
+                Image(systemName: "plus.circle").font(.title2)
+            }
+            .disabled(strokes == nil || (putts ?? 0) >= (strokes ?? 0))
+            .accessibilityLabel("Add a putt")
+        }
+        .opacity(strokes == nil ? 0.5 : 1)
+    }
+
+    private func strokeRow(_ hole: Hole, _ strokes: Int?) -> some View {
+        HStack {
             Button { set(hole, (strokes ?? hole.par) - 1) } label: { Image(systemName: "minus.circle.fill").font(.largeTitle) }
                 .disabled((strokes ?? hole.par) <= 1)
                 .accessibilityLabel("Remove a stroke")
@@ -130,9 +164,6 @@ struct PlayView: View {
             Button { set(hole, (strokes ?? hole.par - 1) + 1) } label: { Image(systemName: "plus.circle.fill").font(.largeTitle) }
                 .accessibilityLabel("Add a stroke")
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func set(_ hole: Hole, _ strokes: Int) {

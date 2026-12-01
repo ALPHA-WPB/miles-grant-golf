@@ -22,6 +22,20 @@ final class AppModel {
 
     var round: CreateRoundResponse?
     var scores: [Int: Int] = [:]
+    /// Optional putts per hole. The Worker has no putts column, so these stay on this phone.
+    var putts: [Int: Int] = [:]
+    /// What the golfer started (all 18, a nine, or just play), for net strokes and the summary.
+    var roundType: RoundType = .all18
+    /// The round just finished, shown as a summary sheet; the last one is kept to reopen later.
+    var finishedRound: FinishedRound?
+    var lastFinishedRound: FinishedRound? = AppModel.loadLastFinished()
+    /// Handicap index typed in the Me tab (kept on this phone; the website profile has none yet).
+    var localHandicapIndex: Double? = UserDefaults.standard.object(forKey: "handicapIndex") as? Double {
+        didSet {
+            if let v = localHandicapIndex { UserDefaults.standard.set(v, forKey: "handicapIndex") }
+            else { UserDefaults.standard.removeObject(forKey: "handicapIndex") }
+        }
+    }
     /// Holes whose score is saved on this phone but not yet accepted by the server (spotty coverage on
     /// the course). Retried automatically; shown to the golfer so they know nothing is lost.
     var unsyncedHoles: Set<Int> = []
@@ -39,6 +53,14 @@ final class AppModel {
         return course.yardages(from: spot, to: hole)
     }
 
+    /// The profile's handicap if the website ever sends one, otherwise the one entered on this phone.
+    var handicapIndex: Double? { user?.handicap_index ?? localHandicapIndex }
+
+    /// Gross, net, putts and nines for the card in progress.
+    var summary: RoundSummary {
+        RoundSummary(course: course, type: roundType, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+    }
+
     var totalStrokes: Int { scores.values.reduce(0, +) }
     var parForScoredHoles: Int { scores.keys.compactMap { course.hole($0)?.par }.reduce(0, +) }
 
@@ -47,6 +69,9 @@ final class AppModel {
         sync.onWatchScore = { [weak self] s in Task { await self?.setScore(hole: s.hole, strokes: s.strokes) } }
         sync.activate()
         restoreRound()
+        #if DEBUG
+        loadDemoRoundIfAsked()
+        #endif
         async let pins: Void = refreshPins()
         async let me: Void = refreshUser()
         _ = await (pins, me)
@@ -96,6 +121,8 @@ final class AppModel {
 
     func startRound(type: RoundType) async {
         scores = [:]
+        putts = [:]
+        roundType = type
         unsyncedHoles = []
         currentHole = type == .back9 ? 10 : 1
         if user != nil {
@@ -116,6 +143,7 @@ final class AppModel {
 
     func setScore(hole: Int, strokes: Int) async {
         scores[hole] = strokes
+        putts[hole] = Putts.clamp(putts[hole], strokes: strokes)
         unsyncedHoles.insert(hole)
         saveRound()
         pushToWatch()
@@ -127,6 +155,12 @@ final class AppModel {
         } catch {
             message = "Saved on this phone; will retry when back online."
         }
+    }
+
+    /// Putts are optional and on-device only; `nil` clears them. Needs strokes on the hole first.
+    func setPutts(hole: Int, putts value: Int?) {
+        putts[hole] = Putts.clamp(value, strokes: scores[hole])
+        saveRound()
     }
 
     /// Re-sends any scores that didn't reach the server earlier. Safe to call often; it's a no-op when
@@ -146,6 +180,12 @@ final class AppModel {
     }
 
     func finishRound() async {
+        if !scores.isEmpty {
+            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+            finishedRound = done
+            lastFinishedRound = done
+            UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
+        }
         if let r = round?.round {
             let type = RoundType.classify(playedHoles: scores.keys)
             // Upload anything that failed earlier before closing the round.
@@ -157,9 +197,36 @@ final class AppModel {
         }
         round = nil
         scores = [:]
+        putts = [:]
         unsyncedHoles = []
         saveRound()
         pushToWatch()
+    }
+
+    #if DEBUG
+    /// Test hook for unattended screenshot checks:
+    /// `simctl launch <device> golf.milesgrant.app -MGGDemoRound YES` fills a local card with putts
+    /// (add `-MGGDemoSummary YES` to open the round summary too).
+    private func loadDemoRoundIfAsked() {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "MGGDemoRound") else { return }
+        if localHandicapIndex == nil { localHandicapIndex = 14.3 }
+        round = nil
+        roundType = .all18
+        unsyncedHoles = []
+        let extra = [1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 1, 1]
+        let puttList = [2, 2, 1, 3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 3, 2, 2, 2, 2]
+        scores = [:]; putts = [:]
+        for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
+        currentHole = 4
+        if d.bool(forKey: "MGGDemoSummary") {
+            finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+        }
+    }
+    #endif
+
+    private static func loadLastFinished() -> FinishedRound? {
+        UserDefaults.standard.data(forKey: "lastFinishedRound").flatMap { try? JSONDecoder().decode(FinishedRound.self, from: $0) }
     }
 
     private struct Saved: Codable {
@@ -167,11 +234,13 @@ final class AppModel {
         var scores: [Int: Int]
         var hole: Int
         var unsynced: [Int]?
+        var putts: [Int: Int]?
+        var roundType: RoundType?
     }
 
     private func saveRound() {
         let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
-                                                   unsynced: Array(unsyncedHoles)))
+                                                   unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType))
         UserDefaults.standard.set(data, forKey: "round")
     }
 
@@ -180,6 +249,8 @@ final class AppModel {
               let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         round = s.round; scores = s.scores; currentHole = s.hole
         unsyncedHoles = Set(s.unsynced ?? [])
+        putts = s.putts ?? [:]
+        roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
     }
 
     // MARK: Lightning
