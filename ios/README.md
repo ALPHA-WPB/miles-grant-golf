@@ -38,3 +38,19 @@ The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession
 
 ## 3D course view
 `MilesGrantGolf/course3d.json` is a copy of `public/course3d/course.json` (the website's 3D course data), bundled in the iPhone app only. After the website's course data changes, re-copy it: `cp public/course3d/course.json ios/MilesGrantGolf/course3d.json`.
+
+## Watch: round workout and the Action button
+A round on the Watch runs as a golf workout (`MilesGrantGolfWatch/RoundWorkout.swift`: `HKWorkoutSession` + `HKLiveWorkoutBuilder`,
+activity type golf, outdoor), so GPS yardages, shot marks and swing counting keep going with the wrist down, and heart
+rate, calories and steps are saved to Health when it ends. It starts from the Watch's Start round page (last page), when
+the phone starts a round (`RoundWorkoutTrigger` in MGGKit: once per round), or from the Action button; it ends from
+End round or when the phone finishes the round. Health data stays in Health: the server never gets it, so the privacy
+manifests don't declare it.
+
+Apple Watch Ultra Action button (`MilesGrantGolfWatch/ActionButtonIntents.swift`): on the Watch, Settings > Action Button >
+Action: Workout, App: Miles Grant. The first press starts the round workout (`StartWorkoutIntent`); while it runs, each press
+marks a shot (the donated `MarkShotIntent` calls `WatchModel.markShot()`, with a click haptic and a "Shot N marked" banner).
+Action + side button pauses/resumes.
+
+DEBUG screenshot flags: `-watchDemo YES -watchPage 3` (Start page), add `-watchWorkoutDemo YES` (running workout),
+`-watchShotToast YES` (Action button banner).

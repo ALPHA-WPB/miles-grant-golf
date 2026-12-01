@@ -31,6 +31,10 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 24. **Leaderboard screenshot.** The live leaderboard is empty (no finished rounds yet) and real golfers' names shouldn't go in a public repo, so there is no leaderboard screenshot. Default: ship with hole map, 3D, fly-over, scorecard and Me screenshots; add a leaderboard shot later from a test account. Answer:
 25. **Privacy page.** `docs/privacy-policy.md` is a draft for www.milesgrant.golf/privacy; the website's current Privacy & Terms popup says location is "never sent to us", which is still true for golfers. Default: publish the draft as its own page at /privacy before App Review (Apple checks the URL). Answer:
 
+26. **Phone starting the Watch workout.** When a round starts on the phone, the Watch starts its golf workout as soon as the Watch app is open (or is already open). Waking the Watch app from the phone on its own needs HealthKit on the iPhone app too (`startWatchApp`). Default: leave the phone alone for version 1; start with the phone round, the Watch's Start round page, or the Action button. Answer:
+27. **"End round" on the Watch.** It ends and saves the workout in Health; the scorecard is still finished on the phone (finishing there also ends the Watch workout). Default: keep it that way. Answer:
+28. **GPS route in Health.** The workout saves heart rate, calories and steps, not the walking route map. Default: no route in version 1. Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
