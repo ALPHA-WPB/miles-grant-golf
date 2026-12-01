@@ -38,3 +38,9 @@ The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession
 
 ## 3D course view
 `MilesGrantGolf/course3d.json` is a copy of `public/course3d/course.json` (the website's 3D course data), bundled in the iPhone app only. After the website's course data changes, re-copy it: `cp public/course3d/course.json ios/MilesGrantGolf/course3d.json`.
+The ground is `MilesGrantGolf/terrain.mggt` (0.9 MB): the website's LiDAR terrain tiles (`public/course3d/dem/17`) sampled every
+1 m. After the website's terrain changes, run `python3 ios/tools/make_terrain.py` (standard library only, about 10 minutes).
+Each hole's scene (ground picture painted in the website's colours, ground mesh, trees, houses with their LiDAR roofs, yardage
+labels) is built when the hole opens and dropped before the next one. Debug launch flags: `-show3D YES -MGG3DHole N`
+(open hole N in 3D), `-MGGAutoFly YES` (fly the hole on open), `-MGG3DWalk YES` (step through all holes); build time,
+triangles, memory and flyover frame rate go to the log (`MGG3D`).
