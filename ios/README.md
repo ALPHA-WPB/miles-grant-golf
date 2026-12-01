@@ -68,3 +68,8 @@ Each hole's scene (ground picture painted in the website's colours, ground mesh,
 labels) is built when the hole opens and dropped before the next one. Debug launch flags: `-show3D YES -MGG3DHole N`
 (open hole N in 3D), `-MGGAutoFly YES` (fly the hole on open), `-MGG3DWalk YES` (step through all holes); build time,
 triangles, memory and flyover frame rate go to the log (`MGG3D`).
+## Plays-like yardage
+`MGGKit/PlaysLike.swift`: slope (LiDAR ground at you and at the green), wind along the shot, temperature; crosswind as an
+aim hint. The rules of thumb are named constants at the top of the file. The Watch bundles the same `terrain.mggt`
+(`MilesGrantGolfWatch/terrain.mggt` is a symlink to the iPhone's copy). DEBUG flags: `-MGGPlaysLikeOpen YES` (iPhone
+breakdown open), `-watchPlaysLikeOpen YES` (Watch breakdown sheet).

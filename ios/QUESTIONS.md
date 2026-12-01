@@ -41,6 +41,8 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 33. **3D yardage over the flag.** The 3D view floats "N yds to the green" over the flag, measured from your tee marker to the middle of the green on the course data (e.g. hole 7 white: 106 measured vs 125 on the card). Default: keep the measured distance (true scale, same as the website's yardages from the tee); the card's yardage stays in the header. Answer:
 34. **3D detail on the phone.** The 3D hole is now built on the 1 m LiDAR ground with a painted ground picture (about 0.35 m a pixel), 0.47-0.72 million triangles a hole, capped at 60 fps; simulator memory stays 100-160 MB while walking all 18 holes. Default: one detail level for all iPhones (no Low/High switch) until it is tried on your 13 Pro Max. Answer:
 
+35. **"Plays like" yardage.** Under the big number (iPhone and Watch; tap for the breakdown). Built on rules of thumb: +1 yd per yd the green is above you (from the LiDAR ground), −0.9 per yd below, +1% per mph into the wind, −0.5% per mph helping, about 1 yd per 10 °F away from 70 °F on a 150-yd shot; crosswind shows as "Aim N yds left/right" (0.7 yd per mph at 150). Shown only from 30 to 250 yds (beyond that it's more than one shot). Wind and temperature are Open-Meteo's 10 m readings for the course. Default: keep these numbers; later option: Apple's WeatherKit (needs a WeatherKit capability and setup in the developer account) if you want gusts or Apple's forecast. Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - Merge PR 7, then PR 8, then PR 9 (app sign-in, delete account, lightning push) on GitHub.
