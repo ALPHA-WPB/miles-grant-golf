@@ -86,3 +86,23 @@ private func sampleJSON() -> Data {
     // A tight box still keeps the hole's own green.
     #expect(c.features(for: hole, tee: .mens, margin: 1).map(\.kind) == ["green"])
 }
+
+@Test func fineTerrainFileDecodes() throws {
+    // 3 x 2 grid, row 0 north: [100, 200, 300] / [-50, 0, 50], stored as deltas (left neighbour; first column: above).
+    let deltas: [Int16] = [100, 100, 100, -150, 50, 50]
+    var body = Data()
+    for v in deltas { let u = UInt16(bitPattern: v); body.append(UInt8(u & 0xff)); body.append(UInt8(u >> 8)) }
+    let packed = try (body as NSData).compressed(using: .zlib) as Data
+    var file = Data("MGGT".utf8)
+    func put<T>(_ v: T) { withUnsafeBytes(of: v) { file.append(contentsOf: $0) } }
+    put(UInt32(1).littleEndian)
+    for d in [-80.002, 27.000, -80.000, 27.001] { put(d.bitPattern.littleEndian) }
+    put(UInt32(3).littleEndian); put(UInt32(2).littleEndian)
+    file.append(packed)
+    let t = try #require(TerrainGrid.decodeFine(file))
+    #expect(t.width == 3 && t.height == 2)
+    #expect(t.centimeters == [100, 200, 300, -50, 0, 50])
+    #expect(t.west == -80.002 && t.north == 27.001)
+    #expect(abs(t.meters(at: Coordinate(lat: 27.0005, lng: -80.0015)) - 0.625) < 1e-6)
+    #expect(TerrainGrid.decodeFine(Data("nope".utf8)) == nil)
+}

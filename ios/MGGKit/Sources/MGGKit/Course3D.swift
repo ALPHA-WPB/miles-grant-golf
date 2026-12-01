@@ -26,10 +26,22 @@ public struct Course3D: Sendable {
         public var radius: Double?
         /// Tree type, e.g. "palm".
         public var treeType: String?
+        /// Every ring of each polygon, outer ring first (holes included), for painting with even-odd fill.
+        public var polygons: [[[Coordinate]]] = []
+        /// Style tag (`s` in the data), e.g. a paved surface's material.
+        public var style: String?
+        /// Building colour index (`c`) and roof colour (`roof`, "#rrggbb").
+        public var colorIndex: Int?
+        public var roofColor: String?
     }
 
     /// Feature kinds drawn as flat surfaces on the ground, bottom layer first.
     public static let surfaceKinds = ["water", "pool", "cartpath", "fairway", "fringe", "collar", "bunker", "tee", "green"]
+
+    /// Kinds painted onto the ground picture, bottom first, in the website's layer order (HoleMap3D.jsx).
+    public static let groundKinds = ["course", "lawn", "water", "bridge", "roadcase", "road", "roadline", "fairway", "stripe",
+                                     "collar", "fringe", "green", "tee", "paved", "pool", "cartedge", "cartpath",
+                                     "bunker", "bshade", "blit"]
 
     public static func decode(_ data: Data) throws -> Course3D {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -39,7 +51,7 @@ public struct Course3D: Sendable {
         if let t = root["terrain"] as? [String: Any], let g = t["grid"] as? [String: Any] {
             terrain = TerrainGrid(json: g)
         }
-        let keep = Set(surfaceKinds + ["building", "tree"])
+        let keep = Set(surfaceKinds + groundKinds + ["building", "tree"])
         var out: [Feature] = []
         for case let f as [String: Any] in root["features"] as? [Any] ?? [] {
             guard let p = f["properties"] as? [String: Any], let kind = p["kind"] as? String, keep.contains(kind),
@@ -47,14 +59,23 @@ public struct Course3D: Sendable {
             var feature = Feature(kind: kind, hole: (p["hole"] as? NSNumber)?.intValue, rings: [], point: nil,
                                   height: (p["h"] as? NSNumber)?.doubleValue, radius: (p["r"] as? NSNumber)?.doubleValue,
                                   treeType: p["type"] as? String)
+            feature.style = (p["s"] as? String) ?? (p["s"] as? NSNumber)?.stringValue
+            feature.colorIndex = (p["c"] as? NSNumber)?.intValue
+            feature.roofColor = p["roof"] as? String
             switch type {
             case "Point":
                 feature.point = coordinate(geom["coordinates"])
             case "Polygon":
-                if let rings = geom["coordinates"] as? [Any], let outer = ring(rings.first) { feature.rings = [outer] }
+                if let rings = geom["coordinates"] as? [Any], let outer = ring(rings.first) {
+                    feature.rings = [outer]
+                    feature.polygons = [[outer] + rings.dropFirst().compactMap(ring)]
+                }
             case "MultiPolygon":
                 for case let poly as [Any] in geom["coordinates"] as? [Any] ?? [] {
-                    if let outer = ring(poly.first) { feature.rings.append(outer) }
+                    if let outer = ring(poly.first) {
+                        feature.rings.append(outer)
+                        feature.polygons.append([outer] + poly.dropFirst().compactMap(ring))
+                    }
                 }
             default: continue
             }
@@ -114,6 +135,39 @@ public struct TerrainGrid: Sendable {
                   width: w, height: h, centimeters: cm)
     }
 
+    /// Reads the iPhone's fine (1 m) ground file, `terrain.mggt`, made by `ios/tools/make_terrain.py` from the website's
+    /// LiDAR terrain tiles: "MGGT", version 1, west/south/east/north (Float64), width/height (UInt32), then raw DEFLATE
+    /// of Int16 centimeters (little-endian, row 0 north), each stored as the change from its left neighbour
+    /// (first column: from the one above).
+    public static func decodeFine(_ data: Data) -> TerrainGrid? {
+        let header = 4 + 4 + 32 + 8
+        guard data.count > header, data.prefix(4) == Data("MGGT".utf8) else { return nil }
+        func u32(_ o: Int) -> Int { data.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: o, as: UInt32.self))) } }
+        func f64(_ o: Int) -> Double { data.withUnsafeBytes { Double(bitPattern: UInt64(littleEndian: $0.loadUnaligned(fromByteOffset: o, as: UInt64.self))) } }
+        guard u32(4) == 1 else { return nil }
+        let w = u32(40), h = u32(44)
+        guard w >= 2, h >= 2, w * h < 20_000_000,
+              let raw = try? (data.subdata(in: header..<data.count) as NSData).decompressed(using: .zlib) as Data,
+              raw.count >= w * h * 2 else { return nil }
+        var cm = [Int16](repeating: 0, count: w * h)
+        raw.withUnsafeBytes { b in
+            cm.withUnsafeMutableBufferPointer { out in
+                var rowStart: Int16 = 0
+                for j in 0..<h {
+                    var v: Int16 = 0
+                    for i in 0..<w {
+                        let k = j * w + i
+                        let d = Int16(bitPattern: UInt16(b[2 * k]) | (UInt16(b[2 * k + 1]) << 8))
+                        v = i == 0 ? rowStart &+ d : v &+ d
+                        if i == 0 { rowStart = v }
+                        out[k] = v
+                    }
+                }
+            }
+        }
+        return TerrainGrid(west: f64(8), south: f64(16), east: f64(24), north: f64(32), width: w, height: h, centimeters: cm)
+    }
+
     /// Ground height in meters at a spot, bilinear between grid points; 0 outside the grid (same as the website).
     public func meters(at c: Coordinate) -> Double {
         let x = (c.lng - west) / (east - west) * Double(width - 1)
@@ -155,6 +209,9 @@ public struct LocalFrame: Sendable {
 
     public struct Box: Sendable {
         public var south, north, west, east: Double
+        public init(south: Double, north: Double, west: Double, east: Double) {
+            self.south = south; self.north = north; self.west = west; self.east = east
+        }
         public func contains(_ c: Coordinate) -> Bool { c.lat >= south && c.lat <= north && c.lng >= west && c.lng <= east }
     }
 
