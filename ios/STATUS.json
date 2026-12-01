@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-01T03:25:15Z",
+  "updated": "2026-12-01T03:34:50Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "Watch face complication added: hole number and yardage to the green, right on the watch face. First TestFlight build (202612010113) is at Apple. Still waiting on Richard's OK to deploy the Worker sign-in change.",
+  "summary": "3D flyover checked on the iPhone 13 Pro Max simulator (Richard's phone size): it glides from behind the tee to just short of the green. First TestFlight build is at Apple. Still waiting on Richard's OK to deploy the Worker sign-in change.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -34,8 +34,8 @@
     },
     {
       "title": "3D course view on iPhone (from the website's 3D course data)",
-      "state": "in_progress",
-      "note": "runs: ground, surfaces, houses, trees, flag, wind streaks, Fly the hole button; next: check on iPhone 13 Pro Max"
+      "state": "done",
+      "note": "ground, surfaces, houses, trees, flag, wind streaks; Fly the hole checked on iPhone 13 Pro Max and 17 Pro"
     },
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
@@ -63,12 +63,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T03:25:15Z",
+      "at": "2026-12-01T03:34:50Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T03:25:15Z",
+      "at": "2026-12-01T03:34:50Z",
       "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     },
     "device": {
@@ -85,7 +85,7 @@
   "tests": {
     "passed": 21,
     "failed": 0,
-    "at": "2026-12-01T03:25:15Z"
+    "at": "2026-12-01T03:34:50Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -94,7 +94,6 @@
   },
   "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
   "next": [
-    "3D course view: check the flyover on iPhone 13 Pro Max",
     "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
     "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
     "Deploy the Worker sign-in change",
@@ -102,6 +101,10 @@
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-12-01T03:34:50Z",
+      "text": "Checked the 3D \"Fly the hole\" flight on the iPhone 13 Pro Max simulator: starts behind the tee, passes over the fairway, stops just short of the green with the flag in view, and the button comes back. Added a test-only switch so this can be checked without tapping. Tests 21/21, both apps build."
+    },
     {
       "at": "2026-12-01T03:25:15Z",
       "text": "Watch face complication: shows the hole and yardage to the green on the watch face (round, corner, wide and one-line styles), updates as you walk, and goes back to a gold flag when no round is on. Tests 21/21, both apps build."
@@ -183,5 +186,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 80
+  "percent": 82
 }
