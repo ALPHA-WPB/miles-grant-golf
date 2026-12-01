@@ -65,7 +65,7 @@ async function readFile(key) {
   return out;
 }
 
-async function refresh(ctx) {
+async function refresh(ctx, maxParse = MAX_PARSE) {
   const cache = caches.default, now = Date.now();
   let state = null;
   try { state = await (await cache.match(STATE_URL))?.json(); } catch { /* empty cache */ }
@@ -75,7 +75,7 @@ async function refresh(ctx) {
   const keys = await listFiles(now);
   const done = {};
   for (const k of keys) if (k in state.done) done[k] = state.done[k];
-  const todo = keys.filter(k => !(k in done)).sort().reverse().slice(0, MAX_PARSE);
+  const todo = keys.filter(k => !(k in done)).sort().reverse().slice(0, maxParse);
   for (const k of todo) {
     try { done[k] = await readFile(k); } catch (e) { console.warn('GLM', k, e.message); }
   }
@@ -85,18 +85,26 @@ async function refresh(ctx) {
   return next;
 }
 
-export async function lightning(ctx) {
-  let state;
-  try { state = await refresh(ctx); } catch (e) {
-    console.warn('lightning', e.message);
-    return json({ ok: false, error: 'Lightning data unavailable right now' }, 503, { 'cache-control': 'no-store' });
-  }
+// Strikes near the course in the last ~35 minutes, newest first: { t, mi, brg }. Shared by /api/lightning
+// and the push-alert cron (worker/push.js). The cron passes maxParse 3 so one run a minute keeps up with
+// the three 20-second files the satellite writes each minute.
+export async function nearbyStrikes(ctx, { maxParse = MAX_PARSE } = {}) {
+  const state = await refresh(ctx, maxParse);
   const strikes = [];
   for (const [k, list] of Object.entries(state.done)) {
     const t = fileStart(k);
     for (const [lat, lng] of list) strikes.push({ t, mi: Math.round(miles(lat, lng) * 10) / 10, brg: Math.round(bearing(lat, lng)) });
   }
   strikes.sort((a, b) => b.t - a.t);
+  return { state, strikes };
+}
+
+export async function lightning(ctx) {
+  let state, strikes;
+  try { ({ state, strikes } = await nearbyStrikes(ctx)); } catch (e) {
+    console.warn('lightning', e.message);
+    return json({ ok: false, error: 'Lightning data unavailable right now' }, 503, { 'cache-control': 'no-store' });
+  }
   const read = Object.keys(state.done).length;
   return json({
     ok: true,

@@ -1,0 +1,10 @@
+{
+  "Simulator Target Bundle": "golf.milesgrant.app",
+  "aps": {
+    "alert": { "title": "Lightning 12 mi NE", "body": "Take shelter. All clear 30 minutes after the last strike within 20 miles." },
+    "sound": "default",
+    "thread-id": "lightning",
+    "interruption-level": "time-sensitive"
+  },
+  "mgg": { "type": "lightning", "event": "started", "seq": 1, "at": 1800000000000 }
+}
