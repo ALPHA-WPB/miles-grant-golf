@@ -24,6 +24,11 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 
 19. **Wind on the map.** Richard asked (2026-11-30) for moving wind lines drawn on the map in the wind's direction, faster for stronger wind. Done on the iPhone hole map; will also go on the 3D view. Default: also show a small arrow + mph on the Watch yardage screen (no moving lines there, to save battery). Built on this default 2026-12-01; 3D view has wind streaks too. Answer:
 
+20. **App Privacy: account ID.** Apple counts an account ID as "User ID". The privacy manifests list name, email, scores and precise location but not User ID. Default: declare User ID (linked, app functionality, no tracking) in App Store Connect, and the app stream adds it to both `PrivacyInfo.xcprivacy` files. Precise location stays declared even though no app screen sets pins yet (admins do it on the website). Answer:
+21. **Delete account inside the app.** Apple requires apps with sign-in to let people start account deletion in the app (guideline 5.1.1(v)); review may reject version 1 without it. Default: add a "Delete account" button on the Me tab that opens the website's contact page (plus a Worker endpoint later); the privacy policy says to contact through the website for now. Answer:
+22. **Leaderboard screenshot.** The live leaderboard is empty (no finished rounds yet) and real golfers' names shouldn't go in a public repo, so there is no leaderboard screenshot. Default: ship with hole map, 3D, fly-over, scorecard and Me screenshots; add a leaderboard shot later from a test account. Answer:
+23. **Privacy page.** `docs/privacy-policy.md` is a draft for www.milesgrant.golf/privacy; the website's current Privacy & Terms popup says location is "never sent to us", which is still true for golfers. Default: publish the draft as its own page at /privacy before App Review (Apple checks the URL). Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
