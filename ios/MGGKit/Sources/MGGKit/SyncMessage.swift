@@ -9,10 +9,14 @@ public struct SyncState: Codable, Equatable, Sendable {
     public var roundId: String?
     public var currentHole: Int
     public var scores: [Int: Int]
+    /// Clubs picked for Watch-tracked shots on the phone (newer field: older Watches ignore it, and
+    /// states from older phones decode with nil).
+    public var clubPicks: [ClubPick]?
 
-    public init(token: String?, tee: TeeKind, roundPlayerId: String?, roundId: String?, currentHole: Int, scores: [Int: Int]) {
+    public init(token: String?, tee: TeeKind, roundPlayerId: String?, roundId: String?, currentHole: Int, scores: [Int: Int],
+                clubPicks: [ClubPick]? = nil) {
         self.token = token; self.tee = tee; self.roundPlayerId = roundPlayerId; self.roundId = roundId
-        self.currentHole = currentHole; self.scores = scores
+        self.currentHole = currentHole; self.scores = scores; self.clubPicks = clubPicks
     }
 
     public func dictionary() -> [String: Any] {

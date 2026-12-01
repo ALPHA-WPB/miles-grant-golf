@@ -127,11 +127,13 @@ public struct FinishedRound: Codable, Hashable, Sendable, Identifiable {
     public var strokes: [Int: Int]
     public var putts: [Int: Int]
     public var handicapIndex: Double?
+    /// Shots tracked by the Watch, by hole (kept on this phone only; nil for rounds saved before shot tracking).
+    public var shots: [Int: [TrackedShot]]?
 
     public init(id: UUID = UUID(), finishedAt: Date = .now, type: RoundType, tee: TeeKind,
-                strokes: [Int: Int], putts: [Int: Int], handicapIndex: Double?) {
+                strokes: [Int: Int], putts: [Int: Int], handicapIndex: Double?, shots: [Int: [TrackedShot]]? = nil) {
         self.id = id; self.finishedAt = finishedAt; self.type = type; self.tee = tee
-        self.strokes = strokes; self.putts = putts; self.handicapIndex = handicapIndex
+        self.strokes = strokes; self.putts = putts; self.handicapIndex = handicapIndex; self.shots = shots
     }
 
     public func summary(course: Course) -> RoundSummary {
