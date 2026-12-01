@@ -4,6 +4,7 @@ import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adm
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin } from './pins.js';
 import { iosProgress } from './iosProgress.js';
+import { registerDevice, unregisterDevice, scheduledPush } from './push.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 
@@ -39,6 +40,9 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/lightning' && m === 'GET') return lightning(ctx);
   if (p === '/api/pins' && m === 'GET') return getPins(env);
   if (p === '/api/ios-progress' && m === 'GET') return iosProgress(request, env, ctx);
+  // Push alerts work signed in or not (a session links the device to the account).
+  if (p === '/api/push/register' && m === 'POST') return registerDevice(request, env);
+  if (p === '/api/push/register' && m === 'DELETE') return unregisterDevice(request, env);
 
   const user = await getSessionUser(request, env);
   if (p === '/api/me' && m === 'GET') return json({ user });
@@ -78,5 +82,14 @@ export default {
       }
     }
     return env.ASSETS.fetch(request);
+  },
+
+  // Cron (wrangler.jsonc "triggers"): lightning push alerts, see worker/push.js.
+  async scheduled(controller, env, ctx) {
+    try {
+      await scheduledPush(env, ctx);
+    } catch (e) {
+      console.error('scheduled push', e);
+    }
   },
 };
