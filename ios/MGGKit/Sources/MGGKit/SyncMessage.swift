@@ -27,13 +27,20 @@ public struct SyncState: Codable, Equatable, Sendable {
 }
 
 /// A score entered on the Watch, sent back to the iPhone (which also saves it to the Worker).
-public struct WatchScore: Codable, Sendable {
+/// `putts` is optional and newer: older phones ignore the extra key, and messages without it decode
+/// with `putts == nil`, so either side can be updated first.
+public struct WatchScore: Codable, Equatable, Sendable {
     public var hole: Int
     public var strokes: Int
-    public init(hole: Int, strokes: Int) { self.hole = hole; self.strokes = strokes }
-    public func dictionary() -> [String: Any] { ["hole": hole, "strokes": strokes] }
+    public var putts: Int?
+    public init(hole: Int, strokes: Int, putts: Int? = nil) { self.hole = hole; self.strokes = strokes; self.putts = putts }
+    public func dictionary() -> [String: Any] {
+        var d: [String: Any] = ["hole": hole, "strokes": strokes]
+        if let putts { d["putts"] = putts }
+        return d
+    }
     public init?(dictionary: [String: Any]) {
         guard let h = dictionary["hole"] as? Int, let s = dictionary["strokes"] as? Int else { return nil }
-        hole = h; strokes = s
+        hole = h; strokes = s; putts = dictionary["putts"] as? Int
     }
 }
