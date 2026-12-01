@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-01T00:12:59Z",
+  "updated": "2026-12-01T00:27:18Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
-  "summary": "New: a 3D view of each hole on the iPhone, built from the website's 3D course data \u2014 true-scale ground, fairways, greens, bunkers, water, houses and trees, with the flag on the green. Tap Map / 3D on the play screen; drag to look around. Still waiting on Richard for the App Store Connect app record (TestFlight) and the Worker sign-in deploy.",
+  "summary": "New: wind in the 3D hole view (white streaks drift the way the wind blows, faster when it's stronger) and a wind arrow with mph on the Watch yardage screen. Still waiting on Richard for the App Store Connect app record (TestFlight) and the Worker sign-in deploy.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -30,12 +30,12 @@
     {
       "title": "Wind lines on the hole map",
       "state": "done",
-      "note": "flow with the wind relative to the hole, faster in stronger wind; 3D view and Watch next"
+      "note": "on the hole map, in the 3D view, and as an arrow + mph on the Watch"
     },
     {
       "title": "3D course view on iPhone (from the website's 3D course data)",
       "state": "in_progress",
-      "note": "first version runs: ground, surfaces, houses, trees, flag; next: fly-down-the-hole, wind lines in 3D"
+      "note": "runs: ground, surfaces, houses, trees, flag, wind streaks; next: fly-down-the-hole, check on iPhone 13 Pro Max"
     },
     {
       "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
@@ -68,12 +68,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T00:12:59Z",
+      "at": "2026-12-01T00:27:18Z",
       "detail": "iPhone 17 Pro simulator, iOS 26.5"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T00:12:59Z",
+      "at": "2026-12-01T00:27:18Z",
       "detail": "Apple Watch Series 11 (46mm) simulator, watchOS 26.5"
     },
     "device": {
@@ -88,9 +88,9 @@
     }
   },
   "tests": {
-    "passed": 16,
+    "passed": 17,
     "failed": 0,
-    "at": "2026-12-01T00:12:59Z"
+    "at": "2026-12-01T00:27:18Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -99,13 +99,17 @@
   },
   "testflight": "Upload tried; waiting for the app to be created in App Store Connect",
   "next": [
-    "3D course view: fly down the hole, wind lines in 3D, check on iPhone 13 Pro Max",
+    "3D course view: fly down the hole, check on iPhone 13 Pro Max",
     "Create the app in App Store Connect, then rerun the upload (MGG_UPLOAD=1 tools/testflight.sh)",
     "Deploy the Worker sign-in change",
     "Plug in an iPhone to run the app on a real device",
     "Check the lightning-alert permission prompt by hand"
   ],
   "log": [
+    {
+      "at": "2026-12-01T00:27:18Z",
+      "text": "Wind in the 3D hole view: white streaks drift across the hole the way the wind blows, faster in stronger wind. The Watch yardage screen now shows a wind arrow (up = helping) and mph. Tests 17/17, both apps build."
+    },
     {
       "at": "2026-12-01T00:12:59Z",
       "text": "3D hole view on the iPhone: built natively from the website's course data (true-scale ground, fairways, greens, bunkers, water, houses, trees, flag). Map / 3D switch on the play screen. Tests 16/16, both apps build."
@@ -171,5 +175,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 74
+  "percent": 76
 }
