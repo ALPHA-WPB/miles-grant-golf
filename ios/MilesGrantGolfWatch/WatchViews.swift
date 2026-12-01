@@ -47,9 +47,13 @@ struct YardageView: View {
                 VStack { Text("\(y.back)").font(.title3.bold()); Text("Back").font(.caption2).foregroundStyle(.secondary) }
                     .accessibilityElement(children: .ignore).accessibilityLabel("Back \(y.back) yards")
             }
-            if !model.location.isOnCourse {
-                Text("From \(model.tee.label.lowercased()) tee").font(.caption2).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                if !model.location.isOnCourse {
+                    Text("From \(model.tee.label.lowercased()) tee").foregroundStyle(.secondary)
+                }
+                if let w = model.wind { WatchWindLabel(wind: w, heading: model.bearingToGreen) }
             }
+            .font(.caption2)
         }
         .padding(.horizontal, 4)
         .focusable()
@@ -103,5 +107,23 @@ struct ShotView: View {
             }
             .disabled(!model.swings.isAvailable)
         }
+    }
+}
+
+/// Small arrow (up = helping toward the green) and the wind speed. No moving lines on the Watch, to save battery.
+struct WatchWindLabel: View {
+    let wind: Wind
+    let heading: Double
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "location.north.fill")
+                .rotationEffect(.degrees(wind.arrowDegrees(heading: heading)))
+                .opacity(wind.mph < 1 ? 0 : 1)
+            Text("\(Int(wind.mph.rounded())) mph").monospacedDigit()
+        }
+        .foregroundStyle(.cyan)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wind \(Int(wind.mph.rounded())) miles per hour, \(wind.relativeDescription(holeBearing: heading).lowercased())")
     }
 }

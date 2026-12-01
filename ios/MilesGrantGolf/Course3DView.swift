@@ -4,9 +4,11 @@ import MGGKit
 
 /// 3D view of one hole, built natively from the website's course data (`course3d.json`, a copy of
 /// `public/course3d/course.json`). Ground heights are true scale. Drag to orbit, pinch to zoom.
+/// When the wind is known, white streaks drift across the hole the way it blows, faster in stronger wind.
 struct Course3DView: View {
     let hole: Hole
     let tee: TeeKind
+    var wind: Wind?
     @State private var scene: SCNScene?
     @State private var failed = false
 
@@ -32,9 +34,18 @@ struct Course3DView: View {
                 return SceneBox(scene: HoleSceneBuilder(course: course, hole: hole, tee: tee).build())
             }.value.scene
             if Task.isCancelled { return }
+            if let built { attachWind(to: built) }
             scene = built
             failed = built == nil
         }
+        .onChange(of: wind) { _, _ in if let scene { attachWind(to: scene) } }
+    }
+
+    /// Swaps the wind streaks for the current wind (cheap; the rest of the scene stays).
+    private func attachWind(to scene: SCNScene) {
+        scene.rootNode.childNode(withName: "wind", recursively: false)?.removeFromParentNode()
+        guard let wind, wind.mph >= 1, let course = CourseShapes.shared else { return }
+        scene.rootNode.addChildNode(HoleSceneBuilder(course: course, hole: hole, tee: tee).windNode(wind))
     }
 }
 
@@ -213,6 +224,48 @@ struct HoleSceneBuilder {
             parent.addChildNode(crown)
         }
         return parent.flattenedClone()
+    }
+
+    // MARK: Wind
+
+    /// Thin white streaks a few meters off the ground, drifting downwind across the hole and fading in and out.
+    func windNode(_ wind: Wind, count: Int = 45) -> SCNNode {
+        let parent = SCNNode()
+        parent.name = "wind"
+        let box = LocalFrame.box(around: [teeSpot, hole.green], marginMeters: 60)
+        let sw = frame.meters(Coordinate(lat: box.south, lng: box.west))
+        let ne = frame.meters(Coordinate(lat: box.north, lng: box.east))
+        let g = wind.groundVector
+        let dir = SIMD3<Float>(Float(g.east), 0, Float(-g.north))   // scene z is south
+        let length = CGFloat(5 + min(wind.mph, 30) * 0.5)
+        let streak = SCNBox(width: 0.15, height: 0.15, length: length, chamferRadius: 0.07)
+        let m = SCNMaterial()
+        m.lightingModel = .constant
+        m.diffuse.contents = UIColor.white
+        m.transparency = 0.75
+        streak.firstMaterial = m
+        let travelTime = 4.0
+        let distance = Float(wind.streakSpeed * travelTime)
+        let move = SCNVector3(dir.x * distance, 0, dir.z * distance)
+        let back = SCNVector3(-move.x, 0, -move.z)
+        let yaw = atan2(dir.x, dir.z)   // turns the box's long (z) side to point downwind
+        var rng = SystemRandomNumberGenerator()
+        for _ in 0..<count {
+            // Start upwind of a random spot so the streaks cover the hole as they travel.
+            let x = Double.random(in: sw.x...ne.x, using: &rng) - Double(move.x) / 2
+            let y = Double.random(in: sw.y...ne.y, using: &rng) + Double(move.z) / 2
+            let c = frame.coordinate(x: x, y: y)
+            let node = SCNNode(geometry: streak)
+            node.position = SCNVector3(Float(x), Float(ground(c) + Double.random(in: 3...10, using: &rng)), Float(-y))
+            node.eulerAngles.y = yaw
+            node.opacity = 0
+            let fade = SCNAction.sequence([.fadeOpacity(to: 1, duration: 0.6), .wait(duration: travelTime - 1.2),
+                                           .fadeOpacity(to: 0, duration: 0.6)])
+            let loop = SCNAction.sequence([.group([.move(by: move, duration: travelTime), fade]), .move(by: back, duration: 0)])
+            node.runAction(.sequence([.wait(duration: Double.random(in: 0...travelTime, using: &rng)), .repeatForever(loop)]))
+            parent.addChildNode(node)
+        }
+        return parent
     }
 
     // MARK: Flag, tee, camera, light

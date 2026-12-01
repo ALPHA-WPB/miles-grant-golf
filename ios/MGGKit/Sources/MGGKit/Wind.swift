@@ -40,6 +40,24 @@ public struct Wind: Equatable, Sendable {
         }
     }
 
+    /// Direction the air moves as a unit vector on the ground: (east, north).
+    public var groundVector: (east: Double, north: Double) {
+        let a = towardDegrees * .pi / 180
+        return (sin(a), cos(a))
+    }
+
+    /// Clockwise rotation, 0..<360 degrees, for an arrow that points straight up when the wind blows toward
+    /// `heading` (e.g. the bearing to the green: 0 = helping, 180 = into you, 90 = left to right).
+    public func arrowDegrees(heading: Double) -> Double {
+        var a = (towardDegrees - heading).truncatingRemainder(dividingBy: 360)
+        if a < 0 { a += 360 }
+        return a
+    }
+
+    /// How fast the 3D wind streaks travel, in meters per second: the real wind speed plus a little,
+    /// so light breezes still read as moving.
+    public var streakSpeed: Double { 2 + mph * 0.447 * 1.5 }
+
     /// How fast the drawn wind lines should travel, in screen points per second.
     public var lineSpeed: Double { 20 + min(mph, 40) * 6 }
 

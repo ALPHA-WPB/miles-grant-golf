@@ -14,7 +14,7 @@ struct PlayView: View {
         ZStack(alignment: .top) {
             Group {
                 if show3D {
-                    Course3DView(hole: hole, tee: model.tee)
+                    Course3DView(hole: hole, tee: model.tee, wind: model.wind)
                 } else {
                     HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
                         .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
@@ -30,7 +30,9 @@ struct PlayView: View {
                 header(hole)
                 HStack(alignment: .top) {
                     if let w = model.wind {
-                        WindBadge(wind: w, mapHeading: mapHeading, holeBearing: Geo.bearing(hole.tee(model.tee).coordinate, hole.green))
+                        let bearing = Geo.bearing(hole.tee(model.tee).coordinate, hole.green)
+                        // The 3D camera looks from the tee to the green, so "up" there is the hole's bearing.
+                        WindBadge(wind: w, mapHeading: show3D ? bearing : mapHeading, holeBearing: bearing)
                     }
                     Spacer()
                     Picker("View", selection: $show3D) {

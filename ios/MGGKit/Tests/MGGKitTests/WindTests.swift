@@ -23,6 +23,22 @@ import Foundation
     #expect(Wind(mph: 25, fromDegrees: 0).lineSpeed > Wind(mph: 5, fromDegrees: 0).lineSpeed)
 }
 
+@Test func windArrowAndGroundVector() {
+    func r(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
+    // From the south blows north: ground vector points north.
+    let s = Wind(mph: 10, fromDegrees: 180).groundVector
+    #expect(r(s.east) == 0 && r(s.north) == 1)
+    // From the west blows east.
+    let w = Wind(mph: 10, fromDegrees: 270).groundVector
+    #expect(r(w.east) == 1 && r(w.north) == 0)
+    // Arrow relative to a hole playing due east (heading 90).
+    #expect(r(Wind(mph: 10, fromDegrees: 270).arrowDegrees(heading: 90)) == 0)    // helping
+    #expect(r(Wind(mph: 10, fromDegrees: 90).arrowDegrees(heading: 90)) == 180)   // into you
+    #expect(r(Wind(mph: 10, fromDegrees: 0).arrowDegrees(heading: 90)) == 90)     // blowing south = left to right
+    #expect(r(Wind(mph: 10, fromDegrees: 180).arrowDegrees(heading: 90)) == 270)  // blowing north = right to left
+    #expect(Wind(mph: 20, fromDegrees: 0).streakSpeed > Wind(mph: 2, fromDegrees: 0).streakSpeed)
+}
+
 @Test func windDecodesOpenMeteo() throws {
     let json = #"{"current":{"time":"2026-11-30T14:00","wind_speed_10m":12.4,"wind_direction_10m":95}}"#
     let w = try Wind.decode(Data(json.utf8))

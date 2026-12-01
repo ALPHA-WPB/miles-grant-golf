@@ -18,6 +18,8 @@ final class WatchModel: NSObject {
     var roundPlayerId: String?
     var token: String?
     var lightningAlert: LightningRule.Alert?
+    /// Current wind (shown as a small arrow and mph on the yardage screen).
+    var wind: Wind?
 
     /// Shots marked on this hole (tap where the ball landed / where you hit from).
     var marks: [Coordinate] = []
@@ -43,7 +45,23 @@ final class WatchModel: NSObject {
         wc.onState = { [weak self] s in self?.apply(s) }
         wc.activate()
         if let pins = try? await api().pins() { course.apply(pins: pins) }
-        await lightningLoop()
+        async let lightning: Void = lightningLoop()
+        async let wind: Void = windLoop()
+        _ = await (lightning, wind)
+    }
+
+    /// Bearing from where you are (or the tee) to the green: "up" for the wind arrow.
+    var bearingToGreen: Double {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return Geo.bearing(spot, hole.green)
+    }
+
+    /// Wind every 10 minutes, fetched by the Watch itself so it works without the phone.
+    private func windLoop() async {
+        while !Task.isCancelled {
+            if let w = try? await Wind.fetch() { wind = w }
+            try? await Task.sleep(for: .seconds(600))
+        }
     }
 
     func apply(_ s: SyncState) {
