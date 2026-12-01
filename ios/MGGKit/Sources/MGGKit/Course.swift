@@ -48,6 +48,12 @@ public struct GreenYardages: Equatable, Sendable {
     public var front: Int
     public var middle: Int
     public var back: Int
+
+    public init(front: Int, middle: Int, back: Int) {
+        self.front = front
+        self.middle = middle
+        self.back = back
+    }
 }
 
 public struct Course: Sendable {

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 import MGGKit
 
 /// Watch side: GPS yardages to the green, score entry, tap-to-mark shots and swing counting. Gets the
@@ -13,7 +14,9 @@ final class WatchModel: NSObject {
     let swings = SwingDetector()
     var course = Course.bundled()
     var tee: TeeKind = .mens
-    var currentHole = 1 { didSet { if oldValue != currentHole { marks = []; swings.reset() } } }
+    var currentHole = 1 {
+        didSet { if oldValue != currentHole { marks = []; swings.reset(); publishComplication() } }
+    }
     var scores: [Int: Int] = [:]
     var roundPlayerId: String?
     var token: String?
@@ -26,6 +29,8 @@ final class WatchModel: NSObject {
 
     private let wc = WatchLink()
     private let lightningNotifier = LightningNotifier()
+    /// Last yardage handed to the Watch face complication.
+    private var publishedSnapshot = ComplicationSnapshot.load(from: ComplicationSnapshot.sharedDefaults)
 
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
 
@@ -47,7 +52,8 @@ final class WatchModel: NSObject {
         if let pins = try? await api().pins() { course.apply(pins: pins) }
         async let lightning: Void = lightningLoop()
         async let wind: Void = windLoop()
-        _ = await (lightning, wind)
+        async let complication: Void = complicationLoop()
+        _ = await (lightning, wind, complication)
     }
 
     /// Bearing from where you are (or the tee) to the green: "up" for the wind arrow.
@@ -62,6 +68,24 @@ final class WatchModel: NSObject {
             if let w = try? await Wind.fetch() { wind = w }
             try? await Task.sleep(for: .seconds(600))
         }
+    }
+
+    /// Keeps the Watch face complication's hole and yardage current while the app runs. Checks every
+    /// few seconds but only writes (and reloads the complication) when it changed enough to matter.
+    private func complicationLoop() async {
+        while !Task.isCancelled {
+            publishComplication()
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    func publishComplication() {
+        let snap = ComplicationSnapshot(hole: hole.number, par: hole.par, yardages: yardages,
+                                        live: location.isOnCourse, updated: .now)
+        guard ComplicationSnapshot.shouldPublish(snap, over: publishedSnapshot) else { return }
+        snap.save(to: ComplicationSnapshot.sharedDefaults)
+        publishedSnapshot = snap
+        WidgetCenter.shared.reloadTimelines(ofKind: "golf.milesgrant.yardage")
     }
 
     func apply(_ s: SyncState) {

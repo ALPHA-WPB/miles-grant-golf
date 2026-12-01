@@ -10,7 +10,10 @@
 # MGG_BUILD_NUMBER sets CFBundleVersion (default: UTC timestamp, so every upload is unique).
 # The archive step is unsigned and the export step signs for distribution. That way no registered test
 # device is needed (a signed archive wants a development profile, which Apple refuses for a team with no
-# devices). The apps have no entitlements, so nothing is lost. Set MGG_SIGNED_ARCHIVE=1 for a signed archive.
+# devices). Set MGG_SIGNED_ARCHIVE=1 for a signed archive.
+# Caveat: the Watch app and its complication share the App Group "group.golf.milesgrant.app" (ios/Config/*.entitlements).
+# An unsigned archive carries no entitlements, so that build's complication may only show the plain flag (nothing
+# crashes). Once a device is registered on the team, use MGG_SIGNED_ARCHIVE=1 so the App Group is kept.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
