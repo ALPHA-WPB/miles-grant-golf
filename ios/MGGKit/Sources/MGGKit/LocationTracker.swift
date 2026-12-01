@@ -31,6 +31,17 @@ public final class LocationTracker: NSObject, CLLocationManagerDelegate {
 
     public func stop() { manager.stopUpdatingLocation() }
 
+    /// Keeps GPS running while the app is in the background (iPhone, during a round, so the Lock Screen
+    /// Live Activity's yardage follows you). Needs `UIBackgroundModes` = `location` in the app's Info.plist.
+    public func keepRunningInBackground(_ on: Bool) {
+        #if os(iOS)
+        guard manager.allowsBackgroundLocationUpdates != on else { return }
+        manager.allowsBackgroundLocationUpdates = on
+        manager.showsBackgroundLocationIndicator = on
+        manager.pausesLocationUpdatesAutomatically = !on
+        #endif
+    }
+
     nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last, loc.horizontalAccuracy >= 0 else { return }
         let c = Coordinate(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude)

@@ -31,6 +31,8 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 24. **Leaderboard screenshot.** The live leaderboard is empty (no finished rounds yet) and real golfers' names shouldn't go in a public repo, so there is no leaderboard screenshot. Default: ship with hole map, 3D, fly-over, scorecard and Me screenshots; add a leaderboard shot later from a test account. Answer:
 25. **Privacy page.** `docs/privacy-policy.md` is a draft for www.milesgrant.golf/privacy; the website's current Privacy & Terms popup says location is "never sent to us", which is still true for golfers. Default: publish the draft as its own page at /privacy before App Review (Apple checks the URL). Answer:
 
+26. **Lock Screen yardage while the phone is locked.** For the Live Activity's yardage to follow you while the phone is in your pocket, the iPhone app now keeps GPS on in the background during a round only (blue location pill in the status bar; it stops when you finish the round). This adds the "location" background mode, which App Review asks about and which uses more battery. Default: keep it (it's what golf GPS apps do; location still never leaves the phone). Other option: no background GPS, so the Lock Screen only updates the hole, score and lightning, and the yardage refreshes when you open the app. Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
