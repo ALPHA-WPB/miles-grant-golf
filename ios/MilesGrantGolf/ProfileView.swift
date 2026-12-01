@@ -7,6 +7,8 @@ struct ProfileView: View {
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var history: [Round] = []
     @State private var historyProblem: NetworkProblem?
+    @State private var handicapText = ""
+    @FocusState private var handicapFocused: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -48,6 +50,27 @@ struct ProfileView: View {
                         Text("Same account as www.milesgrant.golf. Signing in saves your rounds and puts you on the leaderboard.")
                     }
                 }
+                Section {
+                    HStack {
+                        Text("Handicap index")
+                        Spacer()
+                        TextField("None", text: $handicapText)
+                            .keyboardType(.numbersAndPunctuation)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 90)
+                            .focused($handicapFocused)
+                            .submitLabel(.done)
+                            .onSubmit(saveHandicap)
+                            .accessibilityLabel("Handicap index")
+                    }
+                    if model.localHandicapIndex != nil {
+                        Button("Clear handicap", role: .destructive) { model.localHandicapIndex = nil; handicapText = "" }
+                    }
+                } header: {
+                    Text("Handicap")
+                } footer: {
+                    Text("Used for net scores, with each hole's handicap rating. Kept on this phone. For a plus handicap, type a minus sign (e.g. -1.2).")
+                }
                 Section("Tees") {
                     Picker("Your tees", selection: $model.tee) {
                         ForEach(TeeKind.allCases) { Text($0.label).tag($0) }
@@ -59,12 +82,30 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("Me")
+            .onAppear { handicapText = model.localHandicapIndex.map(Self.format) ?? "" }
+            .onChange(of: handicapFocused) { _, focused in if !focused { saveHandicap() } }
             .task(id: model.user?.id) {
                 guard model.user != nil else { history = []; historyProblem = nil; return }
                 do { history = try await model.api.roundHistory(); historyProblem = nil }
                 catch { historyProblem = NetworkProblem(error) }
             }
         }
+    }
+
+    private static func format(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+
+    /// Accepts "12.4", "12,4", "+1.2" (a plus handicap) or "-1.2"; blank clears it.
+    private func saveHandicap() {
+        let raw = handicapText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        if raw.isEmpty { model.localHandicapIndex = nil; return }
+        let isPlus = raw.hasPrefix("+")
+        guard let v = Double(isPlus ? String(raw.dropFirst()) : raw) else {
+            handicapText = model.localHandicapIndex.map(Self.format) ?? ""
+            return
+        }
+        let clamped = min(max(isPlus ? -v : v, Handicap.indexRange.lowerBound), Handicap.indexRange.upperBound)
+        model.localHandicapIndex = (clamped * 10).rounded() / 10
+        handicapText = Self.format(model.localHandicapIndex!)
     }
 
     private func signIn(_ provider: String) {

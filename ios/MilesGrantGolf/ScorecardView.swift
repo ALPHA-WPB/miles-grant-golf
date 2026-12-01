@@ -4,23 +4,37 @@ import MGGKit
 struct ScorecardView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmFinish = false
+    @State private var showLast: FinishedRound?
 
     var body: some View {
+        let summary = model.summary
         NavigationStack {
             List {
                 Section {
                     HStack {
-                        stat("Strokes", "\(model.totalStrokes)")
+                        stat("Strokes", "\(summary.total.gross)")
                         Spacer()
-                        stat("To par", toPar(model.totalStrokes - model.parForScoredHoles))
+                        stat("To par", toPar(summary.total.toPar))
+                        if let net = summary.total.net {
+                            Spacer()
+                            stat("Net", "\(net)")
+                        }
                         Spacer()
-                        stat("Holes", "\(model.scores.count)")
+                        stat("Putts", summary.total.putts.map(String.init) ?? "–")
+                        Spacer()
+                        stat("Holes", "\(summary.total.holesPlayed)")
+                    }
+                } footer: {
+                    if summary.playingHandicap == nil {
+                        Text("Add your handicap index in the Me tab to see net scores.")
+                    } else {
+                        Text("Dots show handicap strokes on each hole.")
                     }
                 }
                 ForEach([("Front 9", 1...9), ("Back 9", 10...18)], id: \.0) { title, range in
                     Section(title) {
                         ForEach(model.course.holes.filter { range.contains($0.number) }) { hole in
-                            Button { model.currentHole = hole.number } label: { row(hole) }
+                            Button { model.currentHole = hole.number } label: { row(hole, summary) }
                                 .foregroundStyle(.primary)
                         }
                     }
@@ -40,39 +54,61 @@ struct ScorecardView: View {
                     } footer: {
                         Text(model.round == nil ? "Not signed in: this card stays on this phone." : "Saved to your account as you go.")
                     }
+                } else if let last = model.lastFinishedRound {
+                    Section {
+                        Button { showLast = last } label: { Label("Last round summary", systemImage: "chart.bar.doc.horizontal") }
+                    }
                 }
             }
             .navigationTitle("Scorecard")
+            .sheet(item: $showLast) { RoundSummaryView(round: $0) }
             .confirmationDialog("Finish this round?", isPresented: $confirmFinish) {
                 Button("Finish round", role: .destructive) { Task { await model.finishRound() } }
             }
         }
     }
 
-    private func row(_ hole: Hole) -> some View {
-        HStack {
+    private func row(_ hole: Hole, _ summary: RoundSummary) -> some View {
+        let extra = summary.strokesReceived[hole.number] ?? 0
+        return HStack {
             Text("\(hole.number)").font(.headline).frame(width: 28, alignment: .leading)
-            Text("Par \(hole.par)").foregroundStyle(.secondary)
-            Text("\(hole.tee(model.tee).yards) yds").foregroundStyle(.secondary).font(.caption)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Par \(hole.par)").foregroundStyle(.secondary)
+                Text("\(hole.tee(model.tee).yards) yds · Hcp \(hole.handicap)").foregroundStyle(.secondary).font(.caption2)
+            }
+            if extra > 0 {
+                HStack(spacing: 2) { ForEach(0..<extra, id: \.self) { _ in Circle().fill(Color.mgGold).frame(width: 5, height: 5) } }
+            }
             Spacer()
+            if let p = model.putts[hole.number] {
+                Text("\(p) putt\(p == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+            }
             if model.unsyncedHoles.contains(hole.number) {
                 Image(systemName: "icloud.slash").foregroundStyle(.secondary).font(.caption2)
                     .accessibilityLabel("Not yet synced")
             }
             if let s = model.scores[hole.number] {
-                Text("\(s)").font(.title3.bold()).foregroundStyle(s < hole.par ? .red : s == hole.par ? .primary : .secondary)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(s)").font(.title3.bold()).foregroundStyle(s < hole.par ? .red : s == hole.par ? .primary : .secondary)
+                    if let n = summary.net(hole: hole.number, strokes: s), n != s {
+                        Text("net \(n)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
             } else {
                 Text("–").foregroundStyle(.tertiary)
             }
             if hole.number == model.currentHole { Image(systemName: "location.fill").foregroundStyle(Color.mgGold).font(.caption) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(rowLabel(hole))
+        .accessibilityLabel(rowLabel(hole, summary))
     }
 
-    private func rowLabel(_ hole: Hole) -> String {
+    private func rowLabel(_ hole: Hole, _ summary: RoundSummary) -> String {
         let score = model.scores[hole.number].map { "\($0) stroke\($0 == 1 ? "" : "s")" } ?? "no score"
         var parts = ["Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards, \(score)"]
+        if let n = summary.net(hole: hole.number, strokes: model.scores[hole.number]) { parts.append("net \(n)") }
+        if let p = model.putts[hole.number] { parts.append("\(p) putt\(p == 1 ? "" : "s")") }
+        if let x = summary.strokesReceived[hole.number], x > 0 { parts.append("\(x) handicap stroke\(x == 1 ? "" : "s")") }
         if model.unsyncedHoles.contains(hole.number) { parts.append("not yet synced") }
         if hole.number == model.currentHole { parts.append("current hole") }
         return parts.joined(separator: ", ")

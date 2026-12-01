@@ -7,6 +7,9 @@ public struct User: Codable, Hashable, Sendable, Identifiable {
     public var email: String
     public var full_name: String?
     public var avatar_url: String?
+    /// Not sent by the Worker yet (no handicap column in D1). Read here so the apps pick it up if the
+    /// website profile ever gains one; until then the golfer enters their index in the Me tab.
+    public var handicap_index: Double?
     public var displayName: String { full_name ?? email.components(separatedBy: "@").first ?? "Golfer" }
 }
 

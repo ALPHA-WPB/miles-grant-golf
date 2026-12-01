@@ -151,7 +151,7 @@ Notes for whoever fills in the form:
   leaves the phone or Watch: yardages are worked out on the device, and requests for wind
   (Open-Meteo) and lightning use the course's fixed coordinates, not yours.
 - **User ID** is not in the privacy manifests yet (those files belong to the app streams). Apple counts an account
-  ID as "User ID", so declaring it in App Store Connect is the safe answer. See `ios/QUESTIONS.md` question 20.
+  ID as "User ID", so declaring it in App Store Connect is the safe answer. See `ios/QUESTIONS.md` question 22.
 - Signed-out golfers send nothing personal: the app only fetches today's pins, the leaderboard, wind and
   lightning, and a signed-out round stays on the phone.
 - Network calls made by the app: `www.milesgrant.golf` (the Worker API: sign-in, me, rounds, scores, history,
@@ -161,7 +161,7 @@ Notes for whoever fills in the form:
 ### Account deletion (App Review guideline 5.1.1(v))
 Apps that let people create an account must let them start deleting it from inside the app. Today the app has
 Sign in / Sign out only. Until an in-app "Delete account" exists, App Review may reject the build. See
-`ios/QUESTIONS.md` question 21 for the default plan.
+`ios/QUESTIONS.md` question 23 for the default plan.
 
 ---
 
