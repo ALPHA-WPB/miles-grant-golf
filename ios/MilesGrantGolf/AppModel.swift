@@ -8,6 +8,9 @@ import MGGKit
 @MainActor
 @Observable
 final class AppModel {
+    /// One model for the app and its Siri / Shortcuts intents (which can run with the app in the background).
+    static let shared = AppModel()
+
     let api = APIClient()
     let location = LocationTracker()
     let sync = PhoneSync()
@@ -76,7 +79,7 @@ final class AppModel {
             }
         }
         sync.activate()
-        restoreRound()
+        restoreRoundOnce()
         #if DEBUG
         loadDemoRoundIfAsked()
         #endif
@@ -279,6 +282,22 @@ final class AppModel {
                                                    unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
                                                    playing: playing))
         UserDefaults.standard.set(data, forKey: "round")
+    }
+
+    private var restored = false
+
+    /// Loads the saved round once: at launch, or first from a Siri intent when the app was started in the
+    /// background (so a later launch doesn't overwrite what the intent changed).
+    func restoreRoundOnce() {
+        guard !restored else { return }
+        restored = true
+        restoreRound()
+    }
+
+    /// Moves to another hole and keeps it across launches (Siri "Next hole" may run with the app closed).
+    func goToHole(_ number: Int) {
+        currentHole = number
+        saveRound()
     }
 
     private func restoreRound() {
