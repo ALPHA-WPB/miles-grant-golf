@@ -220,4 +220,115 @@ enum HouseShapes {
             m.triangle(first + UInt32(tris[t]), first + UInt32(tris[t + 1]), first + UInt32(tris[t + 2]))
         }
     }
+
+    /// A house with its real roof shape from the LiDAR roof grid (hips, ridges, flat decks), the way the website
+    /// builds it (`buildingsGeometry` in realScene.js): roof cells inside the outline, cut to the outline at its
+    /// edge, and walls from just below the ground up to the underside of the roof.
+    static func lidarHouse(_ m: inout ColorMesh, feature f: Course3D.Feature, grid g: Course3D.RoofGrid, frame: LocalFrame,
+                           base: Double, wall: SIMD4<Float>, roof: SIMD4<Float>) {
+        guard let outline = f.rings.first, outline.count >= 3 else { return }
+        let a = frame.meters(g.origin), ct = cos(g.angle), st = sin(g.angle), step = g.step
+        func toGrid(_ c: Coordinate) -> SIMD2<Double> {
+            let p = frame.meters(c), e = p.x - a.x, n = p.y - a.y
+            return SIMD2((e * ct + n * st) / step, (-e * st + n * ct) / step)
+        }
+        func world(_ u: Double, _ v: Double, _ y: Double) -> SIMD3<Float> {
+            let e = (u * ct - v * st) * step, n = (u * st + v * ct) * step
+            return SIMD3(Float(a.x + e), Float(base + y), Float(-(a.y + n)))
+        }
+        func roofPoint(_ q: SIMD2<Double>) -> SIMD3<Float> { world(q.x, q.y, g.at(q.x, q.y)) }
+        func face(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>, _ p2: SIMD3<Float>, _ c: SIMD4<Float>) {
+            var n = simd_cross(p1 - p0, p2 - p0)
+            let len = simd_length(n)
+            guard len > 1e-6 else { return }
+            n /= len
+            if n.y < 0 {   // roofs face up
+                let i0 = m.vertex(p0, -n, c), i1 = m.vertex(p2, -n, c), i2 = m.vertex(p1, -n, c)
+                m.triangle(i0, i1, i2)
+            } else {
+                let i0 = m.vertex(p0, n, c), i1 = m.vertex(p1, n, c), i2 = m.vertex(p2, n, c)
+                m.triangle(i0, i1, i2)
+            }
+        }
+        let ring = outline.map(toGrid)
+        func inside(_ x: Double, _ y: Double) -> Bool {
+            var c = false
+            var j = ring.count - 1
+            for i in 0..<ring.count {
+                let pi = ring[i], pj = ring[j]
+                if (pi.y > y) != (pj.y > y), x < (pj.x - pi.x) * (y - pi.y) / (pj.y - pi.y) + pi.x { c.toggle() }
+                j = i
+            }
+            return c
+        }
+        let W = g.width, H = g.height
+        var ins = [Bool](repeating: false, count: W * H)
+        for j in 0..<H { for i in 0..<W { ins[j * W + i] = inside(Double(i), Double(j)) } }
+        let cutCells = Set(ring.map { Int($0.y.rounded(.down)) * W + Int($0.x.rounded(.down)) })
+        for j in 0..<(H - 1) {
+            for i in 0..<(W - 1) {
+                let n = [ins[j * W + i], ins[j * W + i + 1], ins[(j + 1) * W + i], ins[(j + 1) * W + i + 1]].filter { $0 }.count
+                let cut = cutCells.contains(j * W + i)
+                if n == 0 && !cut { continue }
+                if n == 4 && !cut {
+                    let p00 = roofPoint([Double(i), Double(j)]), p10 = roofPoint([Double(i + 1), Double(j)])
+                    let p11 = roofPoint([Double(i + 1), Double(j + 1)]), p01 = roofPoint([Double(i), Double(j + 1)])
+                    // Split along the diagonal that bends least, so hips and valleys stay sharp.
+                    if abs(p00.y - p11.y) <= abs(p10.y - p01.y) { face(p00, p10, p11, roof); face(p00, p11, p01, roof) }
+                    else { face(p00, p10, p01, roof); face(p10, p11, p01, roof) }
+                    continue
+                }
+                let piece = clip(ring, Double(i), Double(j), Double(i + 1), Double(j + 1))
+                guard piece.count >= 3 else { continue }
+                let tris = Triangulator.triangulate(piece.map { (x: $0.x, y: $0.y) })
+                for t in stride(from: 0, to: tris.count, by: 3) {
+                    face(roofPoint(piece[tris[t]]), roofPoint(piece[tris[t + 1]]), roofPoint(piece[tris[t + 2]]), roof)
+                }
+            }
+        }
+        // Walls along the wall line, a panel per metre so the top follows the roof.
+        let wr = (f.wallRing ?? outline).map(toGrid)
+        var area = 0.0
+        for i in 0..<wr.count { let p = wr[i], q = wr[(i + 1) % wr.count]; area += p.x * q.y - q.x * p.y }
+        let shade = wall * SIMD4(0.92, 0.92, 0.92, 1)
+        for i in 0..<wr.count {
+            var p = wr[i], q = wr[(i + 1) % wr.count]
+            if area < 0 { swap(&p, &q) }   // counter-clockwise, so the faces point out
+            let len = simd_length(q - p) * step
+            let parts = max(1, Int(len.rounded(.up)))
+            let k = abs(q.x - p.x) > abs(q.y - p.y) ? wall : shade
+            for s in 0..<parts {
+                let u0 = p + (q - p) * Double(s) / Double(parts), u1 = p + (q - p) * Double(s + 1) / Double(parts)
+                let b0 = world(u0.x, u0.y, -1), b1 = world(u1.x, u1.y, -1)
+                let t0 = world(u0.x, u0.y, g.at(u0.x, u0.y) - 0.03), t1 = world(u1.x, u1.y, g.at(u1.x, u1.y) - 0.03)
+                m.quad(b0, b1, t1, t0, k)
+            }
+        }
+    }
+
+    /// The part of a polygon inside one grid cell (Sutherland-Hodgman against the cell's four sides).
+    private static func clip(_ poly: [SIMD2<Double>], _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) -> [SIMD2<Double>] {
+        func pass(_ pts: [SIMD2<Double>], _ axis: Int, _ lim: Double, _ keepGreater: Bool) -> [SIMD2<Double>] {
+            var out: [SIMD2<Double>] = []
+            for i in 0..<pts.count {
+                let a = pts[i], b = pts[(i + 1) % pts.count]
+                let ia = keepGreater ? a[axis] >= lim : a[axis] <= lim, ib = keepGreater ? b[axis] >= lim : b[axis] <= lim
+                if ia { out.append(a) }
+                if ia != ib {
+                    let t = (lim - a[axis]) / (b[axis] - a[axis])
+                    var q = a + (b - a) * t
+                    q[axis] = lim
+                    out.append(q)
+                }
+            }
+            return out
+        }
+        var out = pass(poly, 0, x0, true)
+        if !out.isEmpty { out = pass(out, 0, x1, false) }
+        if !out.isEmpty { out = pass(out, 1, y0, true) }
+        if !out.isEmpty { out = pass(out, 1, y1, false) }
+        var clean: [SIMD2<Double>] = []
+        for (i, q) in out.enumerated() where simd_length(q - out[(i + 1) % out.count]) > 1e-6 { clean.append(q) }
+        return clean
+    }
 }

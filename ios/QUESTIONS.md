@@ -35,3 +35,6 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
 - Claude app: Settings > Claude Code > allow bypass permissions; then set the hourly task's mode to Bypass.
+
+24. **3D yardage over the flag.** The 3D view floats "N yds to the green" over the flag, measured from your tee marker to the middle of the green on the course data (e.g. hole 7 white: 106 measured vs 125 on the card). Default: keep the measured distance (true scale, same as the website's yardages from the tee); the card's yardage stays in the header. Answer:
+25. **3D detail on the phone.** The 3D hole is now built on the 1 m LiDAR ground with a painted ground picture (about 0.35 m a pixel), 0.47-0.72 million triangles a hole, capped at 60 fps; simulator memory stays 100-160 MB while walking all 18 holes. Default: one detail level for all iPhones (no Low/High switch) until it is tried on your 13 Pro Max. Answer:

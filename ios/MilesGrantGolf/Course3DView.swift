@@ -55,6 +55,7 @@ struct Course3DView: View {
             scene = nil
             flying = false
             let hole = hole, tee = tee
+            let started = Date()
             let built = await Task.detached(priority: .userInitiated) { () -> SceneBox in
                 guard let course = CourseShapes.shared else { return SceneBox(scene: nil) }
                 return SceneBox(scene: HoleSceneBuilder(course: course, terrain: CourseShapes.terrain, hole: hole, tee: tee).build())
@@ -64,7 +65,7 @@ struct Course3DView: View {
             scene = built
             failed = built == nil
             #if DEBUG
-            NSLog("MGG3D hole %d built: %@, memory %.0f MB", hole.number,
+            NSLog("MGG3D hole %d built in %.1f s: %@, memory %.0f MB", hole.number, Date().timeIntervalSince(started),
                   built?.rootNode.value(forKey: "mggStats") as? String ?? "-", FrameStats.footprintMB())
             // Test hooks so unattended runs can check the view without tapping:
             // `simctl launch <device> golf.milesgrant.app -show3D YES -MGG3DHole 7 -MGGAutoFly YES`
@@ -155,8 +156,8 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
                       frames, secs, Double(frames) / secs, slow, worst * 1000)
     }
 
-    /// Keeps the yardage labels a readable size on screen: they grow with distance (never shrink below their
-    /// real size), so "150" is as easy to read from the tee as from the fairway.
+    /// Keeps the yardage labels about the same size on screen wherever the camera is, so "150" is as easy to read
+    /// from the tee as from the fairway, and the flag's label never fills the view up close.
     static func scaleLabels(_ renderer: any SCNSceneRenderer) {
         guard let cam = renderer.pointOfView, let labels = renderer.scene?.rootNode.childNode(withName: "labels", recursively: false)
         else { return }
@@ -164,7 +165,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         for node in labels.childNodes {
             guard let angle = node.value(forKey: "mggAngle") as? Float, let width = node.value(forKey: "mggWidth") as? Float else { continue }
             let d = simd_distance(eye, node.simdWorldPosition)
-            let s = max(1, angle * d / width)
+            let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
         }
     }
@@ -421,10 +422,17 @@ struct HoleSceneBuilder {
     private func housesNode(_ buildings: [Course3D.Feature]) -> (node: SCNNode, tris: Int) {
         var mesh = ColorMesh()
         for b in buildings {
+            let wall = HouseShapes.walls[(b.colorIndex ?? 0) % HouseShapes.walls.count]
+            if let g = b.roofGrid {
+                // Measured roof shape, standing on its measured ground level (or the lowest ground under it).
+                let base = b.ground ?? (b.rings.first?.map(ground).min() ?? 0)
+                HouseShapes.lidarHouse(&mesh, feature: b, grid: g, frame: frame, base: base, wall: wall,
+                                       roof: HouseShapes.color(hex: b.roofColor))
+                continue
+            }
             for ring in b.rings {
                 let base = ring.map(ground).min() ?? 0
                 let pts = ring.map { c -> SIMD2<Float> in let m = frame.meters(c); return SIMD2(Float(m.x), Float(m.y)) }
-                let wall = HouseShapes.walls[(b.colorIndex ?? 0) % HouseShapes.walls.count]
                 HouseShapes.house(&mesh, ring: pts, base: Float(base), height: Float(max(2.5, b.height ?? 6)),
                                   wall: wall, roof: HouseShapes.color(hex: b.roofColor))
             }

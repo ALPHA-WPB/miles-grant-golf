@@ -33,6 +33,41 @@ public struct Course3D: Sendable {
         /// Building colour index (`c`) and roof colour (`roof`, "#rrggbb").
         public var colorIndex: Int?
         public var roofColor: String?
+        /// Ground level the building or tree stands on (`z`, meters, same reference as the terrain).
+        public var ground: Double?
+        /// A building's measured roof shape (1 m LiDAR height grid) and its wall line (`wr`, just inside the roof edge).
+        public var roofGrid: RoofGrid?
+        public var wallRing: [Coordinate]?
+    }
+
+    /// Roof heights above the building's ground on a grid turned to the building (`g` in course.json):
+    /// node (i, j) sits `step` meters apart along the building's axes from the corner at `origin`, `angle` radians
+    /// counter-clockwise from east; height = `minimum + scale * bytes[j * width + i]`.
+    public struct RoofGrid: Sendable {
+        public var origin: Coordinate
+        public var angle, step, minimum, scale: Double
+        public var width, height: Int
+        public var bytes: [UInt8]
+
+        init?(json g: [String: Any]) {
+            func num(_ k: String) -> Double? { (g[k] as? NSNumber)?.doubleValue }
+            guard let lng = num("lng"), let lat = num("lat"), let th = num("th"), let step = num("step"), let mn = num("min"),
+                  let sc = num("sc"), let w = (g["w"] as? NSNumber)?.intValue, let h = (g["h"] as? NSNumber)?.intValue,
+                  let d = g["d"] as? String, let data = Data(base64Encoded: d), data.count >= w * h, w > 0, h > 0 else { return nil }
+            origin = Coordinate(lat: lat, lng: lng)
+            angle = th; self.step = step; minimum = mn; scale = sc; width = w; height = h; bytes = [UInt8](data)
+        }
+
+        /// Roof height at node (i, j), clamped to the grid.
+        public func node(_ i: Int, _ j: Int) -> Double {
+            minimum + scale * Double(bytes[min(height - 1, max(0, j)) * width + min(width - 1, max(0, i))])
+        }
+
+        /// Roof height between nodes, bilinear.
+        public func at(_ u: Double, _ v: Double) -> Double {
+            let i = Int(u.rounded(.down)), j = Int(v.rounded(.down)), fu = u - Double(i), fv = v - Double(j)
+            return (node(i, j) * (1 - fu) + node(i + 1, j) * fu) * (1 - fv) + (node(i, j + 1) * (1 - fu) + node(i + 1, j + 1) * fu) * fv
+        }
     }
 
     /// Feature kinds drawn as flat surfaces on the ground, bottom layer first.
@@ -62,6 +97,9 @@ public struct Course3D: Sendable {
             feature.style = (p["s"] as? String) ?? (p["s"] as? NSNumber)?.stringValue
             feature.colorIndex = (p["c"] as? NSNumber)?.intValue
             feature.roofColor = p["roof"] as? String
+            feature.ground = (p["z"] as? NSNumber)?.doubleValue
+            if let g = p["g"] as? [String: Any] { feature.roofGrid = RoofGrid(json: g) }
+            if let wr = p["wr"] as? [Any] { feature.wallRing = ring(wr) }
             switch type {
             case "Point":
                 feature.point = coordinate(geom["coordinates"])
