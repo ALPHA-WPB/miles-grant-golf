@@ -26,8 +26,11 @@ final class WatchModel: NSObject {
     var currentHole = 1 {
         didSet {
             guard oldValue != currentHole else { return }
-            marks = []; swings.reset(); publishComplication()
-            round.currentHole = currentHole; round.save()
+            swings.reset(); publishComplication()
+            tracker.holeChanged(to: currentHole)
+            round.currentHole = currentHole; saveShots()
+            // The hole just left is over: its last shot now has a distance (to the pin).
+            sendShots(hole: oldValue)
         }
     }
     /// Scores, putts and unsent holes, kept across launches (see WatchRoundStore).
@@ -42,8 +45,11 @@ final class WatchModel: NSObject {
     /// Current wind (shown as a small arrow and mph on the yardage screen).
     var wind: Wind?
 
-    /// Shots marked on this hole (tap where the ball landed / where you hit from).
-    var marks: [Coordinate] = []
+    /// Shots on every hole: swings found by the SwingDetector and shots marked by hand (Mark shot button,
+    /// Action button), merged by the rules in MGGKit's ShotTracker. Saved with the round; sent to the phone.
+    private(set) var tracker = ShotTracker(course: Course.bundled())
+    /// Shots on the current hole.
+    var shots: [TrackedShot] { tracker.shots }
 
     /// Brief on-screen confirmation after the Action button (or the Mark shot button) is pressed.
     struct ShotToast: Equatable { var text: String; var ok: Bool; var id = UUID() }
@@ -66,15 +72,17 @@ final class WatchModel: NSObject {
         return course.yardages(from: spot, to: hole)
     }
 
-    /// Distance of the last shot: from the previous mark to where you're standing now.
+    /// Distance of the last shot so far: from where it was hit to where you're standing now.
     var lastShotYards: Int? {
-        guard let from = marks.last, let here else { return nil }
+        guard let from = shots.last?.location, let here else { return nil }
         return Int(Geo.yards(from, here).rounded())
     }
 
     override init() {
         super.init()
+        tracker = ShotTracker(course: course, log: round.shots ?? ShotLog(currentHole: round.currentHole))
         currentHole = round.currentHole
+        swings.onSwing = { [weak self] time in self?.swingDetected(at: time) }
         workout.onActiveChange = { [weak self] active in self?.workoutChanged(active) }
     }
 
@@ -87,7 +95,7 @@ final class WatchModel: NSObject {
         wc.onDelivered = { [weak self] score in self?.confirm(score) }
         wc.onActivated = { [weak self] in self?.resendLost() }
         wc.activate()
-        if let pins = try? await api().pins() { course.apply(pins: pins) }
+        if let pins = try? await api().pins() { course.apply(pins: pins); tracker.update(course: course) }
         async let lightning: Void = lightningLoop()
         async let wind: Void = windLoop()
         async let complication: Void = complicationLoop()
@@ -130,8 +138,11 @@ final class WatchModel: NSObject {
         token = s.token
         tee = s.tee
         roundPlayerId = s.roundPlayerId
+        let newRound = s.roundPlayerId != nil && round.roundPlayerId != nil && s.roundPlayerId != round.roundPlayerId
         round.merge(phoneScores: s.scores, roundPlayerId: s.roundPlayerId)
-        round.save()
+        if newRound { tracker.reset() }
+        if let picks = s.clubPicks { tracker.apply(picks: picks) }
+        saveShots()
         currentHole = s.currentHole
         // A round is on (started on the phone): now is the time to ask about lightning alerts.
         if s.roundPlayerId != nil || !s.scores.isEmpty { askForAlerts() }
@@ -147,6 +158,8 @@ final class WatchModel: NSObject {
 
     /// Start button, the phone starting a round, or the Action button's first press.
     func startRoundWorkout() async {
+        // Shots from a round many hours ago (Watch used without the phone) don't belong to this one.
+        if tracker.log.isStale(now: .now) { tracker.reset(); saveShots() }
         await workout.start()
         if workout.isActive { askForAlerts() }
     }
@@ -170,9 +183,55 @@ final class WatchModel: NSObject {
         WKInterfaceDevice.current().play(.click)
     }
 
-    func markShot() {
+    /// Mark shot button / Action button: a shot here, now (replaces an auto shot from the last ~10 s).
+    @discardableResult
+    func markShot() -> ShotTracker.Outcome? {
+        guard let here else { return nil }
+        let outcome = tracker.feed(mark: .now, location: here)
+        shotsChanged()
+        return outcome
+    }
+
+    /// A swing from the SwingDetector becomes a shot where the Watch is (practice swings are merged away).
+    private func swingDetected(at time: Date) {
         guard let here else { return }
-        marks.append(here)
+        let outcome = tracker.feed(swing: time, location: here)
+        shotsChanged()
+        if case .added(let n) = outcome {
+            let putt = shots.last?.kind == .putt
+            shotToast = ShotToast(text: putt ? "Putt · shot \(n)" : "Shot \(n)", ok: true)
+        }
+    }
+
+    /// Pick (or clear) the club for a shot, here on the Watch.
+    func setClub(_ club: Club?, for shot: TrackedShot) {
+        tracker.setClub(club, shotId: shot.id)
+        saveShots()
+        sendShots(hole: shot.hole)
+    }
+
+    /// Remove a shot that wasn't one (a false swing).
+    func deleteShot(_ shot: TrackedShot) {
+        tracker.delete(shotId: shot.id)
+        saveShots()
+        sendShots(hole: shot.hole)
+    }
+
+    private func shotsChanged() {
+        saveShots()
+        sendShots(hole: currentHole)
+    }
+
+    private func saveShots() {
+        round.shots = tracker.log
+        round.save()
+    }
+
+    /// Hands a hole's shots to the phone (scorecard and round summary). Shots never go to the server.
+    private func sendShots(hole: Int) {
+        let list = tracker.log.shots(hole: hole)
+        guard !list.isEmpty || tracker.log.holes[hole] != nil else { return }
+        wc.send(WatchShots(hole: hole, shots: list))
     }
 
     /// Action button during a round (MarkShotIntent): mark, buzz, and show what happened.
@@ -182,9 +241,10 @@ final class WatchModel: NSObject {
             shotToast = ShotToast(text: "No GPS yet", ok: false)
             return
         }
-        markShot()
+        let outcome = markShot()
         WKInterfaceDevice.current().play(.click)
-        shotToast = ShotToast(text: "Shot \(marks.count) marked", ok: true)
+        let n: Int = switch outcome { case .added(let n)?, .replaced(let n)?: n; default: shots.count }
+        shotToast = ShotToast(text: "Shot \(n) marked", ok: true)
     }
 
     static let maxStrokes = 20
@@ -290,6 +350,18 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// A hole's shots: only the latest list for a hole needs to arrive.
+    func send(_ shots: WatchShots) {
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        for t in s.outstandingUserInfoTransfers where WatchShots(dictionary: t.userInfo)?.hole == shots.hole { t.cancel() }
+        if s.isReachable {
+            s.sendMessage(shots.dictionary(), replyHandler: nil) { _ in s.transferUserInfo(shots.dictionary()) }
+        } else {
+            s.transferUserInfo(shots.dictionary())
+        }
+    }
+
     func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
         guard error == nil, let score = WatchScore(dictionary: userInfoTransfer.userInfo) else { return }
         Task { @MainActor in self.onDelivered?(score) }
@@ -329,7 +401,26 @@ extension WatchModel {
         // About two thirds of the way from the tee to the green.
         let t = h.tee(tee).coordinate
         demoHere = Coordinate(lat: t.lat + (h.green.lat - t.lat) * 0.65, lng: t.lng + (h.green.lng - t.lng) * 0.65)
-        marks = [t]
+        let g = h.green
+        func at(_ f: Double) -> Coordinate { Coordinate(lat: t.lat + (g.lat - t.lat) * f, lng: t.lng + (g.lng - t.lng) * f) }
+        var demo = ShotTracker(course: course, log: ShotLog(currentHole: 2))
+        if let h2 = course.hole(2) {
+            let t2 = h2.tee(tee).coordinate, g2 = h2.green
+            func at2(_ f: Double) -> Coordinate { Coordinate(lat: t2.lat + (g2.lat - t2.lat) * f, lng: t2.lng + (g2.lng - t2.lng) * f) }
+            let start = Date.now.addingTimeInterval(-1500)
+            // Par 3: tee shot just off the green, a chip, two putts.
+            let short = at2(0.8)
+            demo.feed(swing: start, location: at2(0))
+            demo.feed(swing: start + 200, location: Coordinate(lat: short.lat, lng: short.lng + 0.00028))
+            demo.feed(swing: start + 300, location: Coordinate(lat: g2.lat + 0.00006, lng: g2.lng + 0.00004))
+            demo.feed(swing: start + 360, location: Coordinate(lat: g2.lat + 0.000008, lng: g2.lng))
+            for (i, c) in [Club.iron8, .sw].enumerated() { demo.setClub(c, shotId: demo.shots[i].id) }
+        }
+        demo.holeChanged(to: 3)
+        demo.feed(swing: .now.addingTimeInterval(-300), location: t)
+        demo.setClub(.iron9, shotId: demo.shots[0].id)
+        demo.feed(mark: .now.addingTimeInterval(-60), location: at(0.4))
+        tracker = demo
         wind = Wind(mph: 9, fromDegrees: 120)
         if d.bool(forKey: "watchWorkoutDemo") { workout.applyDemo() }
         if d.bool(forKey: "watchShotToast") { markShotFromButton() }

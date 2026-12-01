@@ -310,6 +310,10 @@ public struct ShotTracker: Sendable {
         log.apply(picks: [ClubPick(shotId: shotId, club: club, at: at)])
     }
 
+    /// Club picks made on the other device (newest pick wins). Returns true if anything changed.
+    @discardableResult
+    public mutating func apply(picks: [ClubPick]) -> Bool { log.apply(picks: picks) }
+
     /// Remove a shot (a false detection).
     public mutating func delete(shotId: String) {
         for (h, list) in log.holes where list.contains(where: { $0.id == shotId }) {

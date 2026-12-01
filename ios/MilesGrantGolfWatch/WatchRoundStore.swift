@@ -1,4 +1,5 @@
 import Foundation
+import MGGKit
 
 /// What the Watch keeps between launches so a round survives the app being closed or the Watch
 /// restarting: scores and putts entered here, which of them the phone hasn't confirmed yet, and the hole.
@@ -11,6 +12,8 @@ struct WatchRoundStore: Codable, Equatable {
     var putts: [Int: Int] = [:]
     /// Holes whose latest score hasn't reached the phone (or the Worker) yet.
     var pending: Set<Int> = []
+    /// Shots tracked on this round (swings and marks; see ShotTracker). Nil in data saved before shot tracking.
+    var shots: ShotLog?
 
     static let key = "watchRound.v1"
 
@@ -29,7 +32,7 @@ struct WatchRoundStore: Codable, Equatable {
     mutating func merge(phoneScores: [Int: Int], roundPlayerId newRound: String?) {
         if let newRound, let old = roundPlayerId, newRound != old {
             // A different round started on the phone: putts and unsent scores belonged to the old one.
-            putts = [:]; pending = []
+            putts = [:]; pending = []; shots = nil
         }
         if newRound != nil { roundPlayerId = newRound }
         for hole in pending where phoneScores[hole] == scores[hole] { pending.remove(hole) }

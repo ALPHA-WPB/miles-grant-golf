@@ -206,8 +206,9 @@ struct ScoreView: View {
             strokesRow(strokes: strokes, par: par)
             puttsRow(strokes: strokes, putts: putts)
 
-            if model.swings.isRunning, model.swings.count > 0, strokes == nil {
-                Button("Use \(model.swings.count) swings") { model.setScore(model.swings.count) }.font(.caption)
+            if strokes == nil, !model.shots.isEmpty || (model.swings.isRunning && model.swings.count > 0) {
+                let n = model.shots.isEmpty ? model.swings.count : model.shots.count
+                Button("Use \(n) \(model.shots.isEmpty ? "swings" : "shots")") { model.setScore(n) }.font(.caption)
             }
             totals.font(large ? .footnote : .caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
@@ -320,37 +321,145 @@ struct WaitingToSend: View {
     }
 }
 
+/// Shots on this hole: found automatically from swings (practice swings dropped, swings on the green
+/// counted as putts) or marked by hand. Tap a shot to pick its club with the Digital Crown.
 struct ShotView: View {
     @Environment(WatchModel.self) private var model
+    @State private var picking: TrackedShot?
 
     var body: some View {
         let large = WatchSize.isLarge
-        VStack(spacing: WatchSize.pick(4, 8)) {
-            Button { model.markShot() } label: {
-                Label(model.marks.isEmpty ? "Mark shot" : "Mark shot \(model.marks.count + 1)", systemImage: "mappin.and.ellipse")
-                    .frame(maxWidth: .infinity)
+        let shots = model.shots
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(spacing: WatchSize.pick(4, 6)) {
+                Button { model.markShot() } label: {
+                    Label(shots.isEmpty ? "Mark shot" : "Mark shot \(shots.count + 1)", systemImage: "mappin.and.ellipse")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(model.here == nil)
+                .padding(.trailing, 10)
+
+                if model.here == nil {
+                    Label("Waiting for GPS", systemImage: "location.slash")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if let d = model.lastShotYards, d > 0 {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(d)").font(.system(size: WatchSize.pick(30, 40), weight: .bold, design: .rounded)).monospacedDigit()
+                        Text("yds from shot \(shots.count)").font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityElement(children: .combine)
+                }
+
+                holeSection(model.hole.number, shots, current: true)
+                if let prev = model.tracker.log.previousHole {
+                    holeSection(prev, model.tracker.log.shots(hole: prev), current: false)
+                }
+
+                Toggle(isOn: Binding(get: { model.swings.isRunning }, set: { $0 ? model.swings.start() : model.swings.stop() })) {
+                    Text("Auto-detect shots").font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                }
+                .disabled(!model.swings.isAvailable)
+                Text(model.swings.isRunning ? "Swings become shots where you stand. On during a round workout."
+                     : "Turn on, or start the round workout, to add shots from your swings.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .id("end")
             }
-            .disabled(model.here == nil)
-            .padding(.trailing, 10)
-            if model.here == nil {
-                Label("Waiting for GPS", systemImage: "location.slash")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Text("Distances show once the Watch knows where you are.")
-                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            } else if let d = model.lastShotYards {
-                Text("\(d) yds").font(.system(size: WatchSize.pick(36, 48), weight: .bold, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                Text("since last mark").font(.caption2).foregroundStyle(.secondary)
-            } else {
-                Text("Tap where you hit from, walk to your ball to see the distance.")
-                    .font(large ? .footnote : .caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            Toggle(isOn: Binding(get: { model.swings.isRunning }, set: { $0 ? model.swings.start() : model.swings.stop() })) {
-                Text("Count swings (\(model.swings.count))").font(.caption).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .disabled(!model.swings.isAvailable)
+            .padding(.horizontal, 2)
         }
-        .padding(.horizontal, 2)
+        #if DEBUG
+        .task {
+            // Screenshots: `-watchShotsScroll YES` shows the bottom of the list, `-watchClubPicker YES` the picker.
+            if UserDefaults.standard.bool(forKey: "watchShotsScroll") {
+                try? await Task.sleep(for: .milliseconds(500)); proxy.scrollTo("end", anchor: .bottom)
+            }
+            if UserDefaults.standard.bool(forKey: "watchClubPicker") { picking = model.shots.first }
+        }
+        #endif
+        }
+        .sheet(item: $picking) { shot in ClubPicker(shot: shot) }
+        .font(large ? .body : .footnote)
+    }
+
+    @ViewBuilder
+    private func holeSection(_ hole: Int, _ shots: [TrackedShot], current: Bool) -> some View {
+        HStack {
+            Text(current ? "Hole \(hole)" : "Hole \(hole) · done").font(.caption.bold()).foregroundStyle(gold)
+            Spacer()
+            if !shots.isEmpty { Text("\(shots.count) shot\(shots.count == 1 ? "" : "s")").font(.caption2).foregroundStyle(.secondary) }
+        }
+        .padding(.top, 2).padding(.trailing, 10)
+        if shots.isEmpty {
+            Text("No shots yet").font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        ForEach(Array(shots.enumerated()), id: \.element.id) { i, shot in
+            Button { picking = shot } label: { ShotRow(number: i + 1, shot: shot) }
+                .buttonStyle(.plain)
+        }
+    }
+}
+
+/// "1  ⛳ 245 yds  Driver" — a club not picked yet shows as a gold "Club".
+struct ShotRow: View {
+    let number: Int
+    let shot: TrackedShot
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("\(number)").font(.caption.bold()).monospacedDigit()
+                .frame(width: 20, height: 20).background(Color.gray.opacity(0.3), in: Circle())
+            Image(systemName: shot.kind == .putt ? "flag.fill" : shot.source == .manual ? "hand.tap.fill" : "figure.golf")
+                .font(.caption2).foregroundStyle(.secondary).frame(width: 14)
+            Text(shot.yards.map { "\($0) yds" } ?? "–").monospacedDigit().lineLimit(1)
+            Spacer(minLength: 2)
+            Text(shot.club?.label ?? "Club").font(.caption.bold())
+                .foregroundStyle(shot.club == nil ? gold : .primary).lineLimit(1)
+        }
+        .padding(.vertical, 4).padding(.horizontal, 6)
+        .background(Color.gray.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityHint("Pick a club")
+    }
+
+    private var label: String {
+        var parts = ["Shot \(number)", shot.kind == .putt ? "putt" : shot.source == .manual ? "marked" : "auto"]
+        parts.append(shot.yards.map { "\($0) yards" } ?? "distance not known yet")
+        parts.append(shot.club.map(\.spokenName) ?? "no club")
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Club for one shot, chosen with the Digital Crown (or cleared). Also removes a false shot.
+struct ClubPicker: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let shot: TrackedShot
+    @State private var club: Club?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(shot.yards.map { "Shot · \($0) yds" } ?? "Shot").font(.caption).foregroundStyle(.secondary)
+            Picker("Club", selection: $club) {
+                Text("No club").tag(Club?.none)
+                ForEach(Club.allCases) { c in Text(c.label).tag(Club?.some(c)) }
+            }
+            .pickerStyle(.wheel)
+            .labelsHidden()
+            .frame(height: WatchSize.pick(70, 90))
+            HStack {
+                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .accessibilityLabel("Remove this shot")
+                Button("Done") { dismiss() }.tint(gold)
+            }
+        }
+        .onAppear { club = shot.club }
+        .onChange(of: club) { _, new in if new != shot.club { model.setClub(new, for: shot) } }
+        .confirmationDialog("Remove this shot?", isPresented: $confirmDelete) {
+            Button("Remove", role: .destructive) { model.deleteShot(shot); dismiss() }
+        } message: { Text("Use this for a swing that wasn't a shot.") }
     }
 }
 

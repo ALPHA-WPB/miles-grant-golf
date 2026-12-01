@@ -4,7 +4,8 @@ import Observation
 
 /// Simple swing detection: a golf swing shows up as a short, sharp spike in wrist acceleration
 /// (well above walking or waving). Counts spikes while running, with a cool-down so one swing
-/// (backswing + downswing + follow-through) counts once. Used to suggest a stroke count.
+/// (backswing + downswing + follow-through) counts once. Each swing becomes an automatic shot
+/// (ShotTracker in MGGKit filters practice swings) and the count suggests a stroke count.
 @MainActor
 @Observable
 final class SwingDetector {
@@ -16,6 +17,9 @@ final class SwingDetector {
     /// wrist; putts are much gentler and are not counted.
     var thresholdG = 3.0
     var coolDown: TimeInterval = 2.5
+
+    /// Called on each counted swing (the Watch turns it into a shot at the current GPS spot).
+    var onSwing: ((Date) -> Void)?
 
     private let motion = CMMotionManager()
     private var lastSwing = Date.distantPast
@@ -45,5 +49,6 @@ final class SwingDetector {
         lastSwing = Date()
         lastPeakG = g
         count += 1
+        onSwing?(lastSwing)
     }
 }
