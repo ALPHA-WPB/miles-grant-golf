@@ -11,6 +11,8 @@ struct Course3DView: View {
     var wind: Wind?
     @State private var scene: SCNScene?
     @State private var failed = false
+    @State private var flying = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -19,6 +21,21 @@ struct Course3DView: View {
                 SceneView(scene: scene, pointOfView: scene.rootNode.childNode(withName: "camera", recursively: false),
                           options: [.allowsCameraControl, .autoenablesDefaultLighting])
                     .accessibilityLabel("3D view of hole \(hole.number)")
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Button { fly(in: scene) } label: {
+                            Label(flying ? "Flying…" : "Fly the hole", systemImage: "airplane")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color(red: 0.83, green: 0.66, blue: 0.29))
+                        .disabled(flying)
+                        .accessibilityHint("Moves the camera from the tee down to the green")
+                        .padding(12)
+                    }
+                }
             } else if failed {
                 ContentUnavailableView("3D view unavailable", systemImage: "cube.transparent",
                                        description: Text("The course shapes could not be loaded."))
@@ -39,6 +56,31 @@ struct Course3DView: View {
             failed = built == nil
         }
         .onChange(of: wind) { _, _ in if let scene { attachWind(to: scene) } }
+    }
+
+    /// Flies the camera from behind the tee down to just short of the green, then leaves it there to look around.
+    /// With Reduce Motion on, it jumps straight to the end view.
+    private func fly(in scene: SCNScene) {
+        guard let cam = scene.rootNode.childNode(withName: "camera", recursively: false),
+              let course = CourseShapes.shared else { return }
+        let path = HoleSceneBuilder(course: course, hole: hole, tee: tee).flyover()
+        cam.removeAction(forKey: "fly")
+        if reduceMotion { Self.place(cam, on: path, at: 1); return }
+        flying = true
+        let duration = path.duration
+        // Uses the node SceneKit hands back (not a captured one) so nothing crosses actors.
+        let action = SCNAction.customAction(duration: duration) { node, elapsed in
+            Self.place(node, on: path, at: Double(elapsed) / duration)
+        }
+        cam.runAction(action, forKey: "fly") {
+            DispatchQueue.main.async { flying = false }
+        }
+    }
+
+    nonisolated private static func place(_ cam: SCNNode, on path: Flyover, at t: Double) {
+        let pose = path.pose(at: t)
+        cam.position = HoleSceneBuilder.scenePoint(pose.position)
+        cam.look(at: HoleSceneBuilder.scenePoint(pose.target))
     }
 
     /// Swaps the wind streaks for the current wind (cheap; the rest of the scene stays).
@@ -293,6 +335,18 @@ struct HoleSceneBuilder {
         ball.position = base
         return ball
     }
+
+    /// The fly-down-the-hole path in this scene's local meters.
+    func flyover() -> Flyover {
+        let t = frame.meters(teeSpot), g = frame.meters(hole.green)
+        let frame = frame, terrain = course.terrain
+        return Flyover(tee: SIMD2(t.x, t.y), green: SIMD2(g.x, g.y)) { p in
+            terrain?.meters(at: frame.coordinate(x: p.x, y: p.y)) ?? 0
+        }
+    }
+
+    /// Converts a local (east, north, up) point to scene coordinates (x east, y up, z south).
+    static func scenePoint(_ p: SIMD3<Double>) -> SCNVector3 { SCNVector3(Float(p.x), Float(p.z), Float(-p.y)) }
 
     private func cameraNode() -> SCNNode {
         // Behind and above the tee, looking down the hole at the green (like a TV flyover start).
