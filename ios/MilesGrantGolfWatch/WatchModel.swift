@@ -10,7 +10,16 @@ import MGGKit
 @MainActor
 @Observable
 final class WatchModel: NSObject {
+    /// One model for the app and its App Intents (the Action button marks shots through it).
+    static let shared = WatchModel()
+
     let location = LocationTracker()
+    /// The round as a golf workout: keeps GPS and swing counting going with the wrist down.
+    let workout = RoundWorkout.shared
+    /// Starts/ends the workout when the phone starts/finishes a round (once per round).
+    private var workoutTrigger = RoundWorkoutTrigger.load()
+    /// Swing counting was turned on by the workout (so ending the workout turns it back off).
+    private var swingsStartedByWorkout = false
     let swings = SwingDetector()
     var course = Course.bundled()
     var tee: TeeKind = .mens
@@ -35,6 +44,10 @@ final class WatchModel: NSObject {
 
     /// Shots marked on this hole (tap where the ball landed / where you hit from).
     var marks: [Coordinate] = []
+
+    /// Brief on-screen confirmation after the Action button (or the Mark shot button) is pressed.
+    struct ShotToast: Equatable { var text: String; var ok: Bool; var id = UUID() }
+    var shotToast: ShotToast?
 
     private let wc = WatchLink()
     private let lightningNotifier = LightningNotifier()
@@ -62,6 +75,7 @@ final class WatchModel: NSObject {
     override init() {
         super.init()
         currentHole = round.currentHole
+        workout.onActiveChange = { [weak self] active in self?.workoutChanged(active) }
     }
 
     func start() async {
@@ -121,6 +135,30 @@ final class WatchModel: NSObject {
         currentHole = s.currentHole
         // A round is on (started on the phone): now is the time to ask about lightning alerts.
         if s.roundPlayerId != nil || !s.scores.isEmpty { askForAlerts() }
+        switch workoutTrigger.update(with: s, workoutActive: workout.isActive) {
+        case .start: Task { await startRoundWorkout() }
+        case .end: workout.end()
+        case .none: break
+        }
+        workoutTrigger.save()
+    }
+
+    // MARK: Round workout
+
+    /// Start button, the phone starting a round, or the Action button's first press.
+    func startRoundWorkout() async {
+        await workout.start()
+        if workout.isActive { askForAlerts() }
+    }
+
+    func endRoundWorkout() { workout.end() }
+
+    private func workoutChanged(_ active: Bool) {
+        if active, !swings.isRunning, swings.isAvailable {
+            swings.start(); swingsStartedByWorkout = true
+        } else if !active, swingsStartedByWorkout {
+            swings.stop(); swingsStartedByWorkout = false
+        }
     }
 
     private func askForAlerts() {
@@ -135,6 +173,18 @@ final class WatchModel: NSObject {
     func markShot() {
         guard let here else { return }
         marks.append(here)
+    }
+
+    /// Action button during a round (MarkShotIntent): mark, buzz, and show what happened.
+    func markShotFromButton() {
+        guard here != nil else {
+            WKInterfaceDevice.current().play(.failure)
+            shotToast = ShotToast(text: "No GPS yet", ok: false)
+            return
+        }
+        markShot()
+        WKInterfaceDevice.current().play(.click)
+        shotToast = ShotToast(text: "Shot \(marks.count) marked", ok: true)
     }
 
     static let maxStrokes = 20
@@ -260,7 +310,8 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
 #if DEBUG
 extension WatchModel {
-    /// Launch with `-watchDemo YES` (and optionally `-watchPage 1|2`, `-watchLightning YES`, `-watchDemoEmpty YES`) to fill the
+    /// Launch with `-watchDemo YES` (and optionally `-watchPage 1|2`, `-watchLightning YES`, `-watchDemoEmpty YES`,
+    /// `-watchWorkoutDemo YES` for a running round workout, `-watchShotToast YES` for the Action button confirmation) to fill the
     /// screens with a sample round for layout screenshots, without GPS or the phone.
     func applyDemoIfAsked() -> Bool {
         let d = UserDefaults.standard
@@ -280,6 +331,8 @@ extension WatchModel {
         demoHere = Coordinate(lat: t.lat + (h.green.lat - t.lat) * 0.65, lng: t.lng + (h.green.lng - t.lng) * 0.65)
         marks = [t]
         wind = Wind(mph: 9, fromDegrees: 120)
+        if d.bool(forKey: "watchWorkoutDemo") { workout.applyDemo() }
+        if d.bool(forKey: "watchShotToast") { markShotFromButton() }
         if d.bool(forKey: "watchLightning"),
            let data = try? JSONEncoder().encode([["t": Date.now.timeIntervalSince1970 * 1000, "mi": 12, "brg": 225]]),
            let strikes = try? JSONDecoder().decode([Strike].self, from: data) {

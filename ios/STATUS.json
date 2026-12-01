@@ -28,6 +28,11 @@
       "note": "Ultra 3 and 42mm layouts, putts, offline score queue, watch face complication"
     },
     {
+      "title": "Watch: round as a golf workout, Action button marks a shot",
+      "state": "done",
+      "note": "saved to Health (heart rate, calories, steps); Action button needs a real Ultra to try"
+    },
+    {
       "title": "Worker change so the apps can sign in",
       "state": "blocked",
       "note": "written on this branch; needs Richard's OK to deploy"
