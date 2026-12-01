@@ -35,3 +35,6 @@ The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession
 ## Course data
 `holes.json` is a copy of the web app's `HOLES` array. If tees or greens change on the website, re-export it
 (see the commit that added it) so the apps match.
+
+## 3D course view
+`MilesGrantGolf/course3d.json` is a copy of `public/course3d/course.json` (the website's 3D course data), bundled in the iPhone app only. After the website's course data changes, re-copy it: `cp public/course3d/course.json ios/MilesGrantGolf/course3d.json`.

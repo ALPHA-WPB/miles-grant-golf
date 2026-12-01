@@ -6,26 +6,40 @@ struct PlayView: View {
     @Environment(AppModel.self) private var model
     @State private var showStart = false
     @State private var mapHeading = 0.0
+    @AppStorage("show3D") private var show3D = false
 
     var body: some View {
         @Bindable var model = model
         let hole = model.hole
         ZStack(alignment: .top) {
-            HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
-                .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
-                // Keep the tee and green clear of the header and yardage cards drawn on top.
-                .safeAreaPadding(.top, 90)
-                .safeAreaPadding(.bottom, 230)
-                .ignoresSafeArea(edges: .top)
+            Group {
+                if show3D {
+                    Course3DView(hole: hole, tee: model.tee)
+                } else {
+                    HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
+                        .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
+                }
+            }
+            // Keep the tee and green clear of the header and yardage cards drawn on top.
+            .safeAreaPadding(.top, 90)
+            .safeAreaPadding(.bottom, 230)
+            .ignoresSafeArea(edges: .top)
 
             VStack(spacing: 8) {
                 if let alert = model.lightningAlert { LightningBanner(alert: alert) }
                 header(hole)
-                if let w = model.wind {
-                    HStack {
+                HStack(alignment: .top) {
+                    if let w = model.wind {
                         WindBadge(wind: w, mapHeading: mapHeading, holeBearing: Geo.bearing(hole.tee(model.tee).coordinate, hole.green))
-                        Spacer()
                     }
+                    Spacer()
+                    Picker("View", selection: $show3D) {
+                        Text("Map").tag(false)
+                        Text("3D").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 110)
+                    .accessibilityLabel("Hole view")
                 }
                 Spacer()
                 yardageCard
