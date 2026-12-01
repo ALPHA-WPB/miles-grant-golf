@@ -105,6 +105,11 @@ watch = {
     "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": location_text,
     "INFOPLIST_KEY_NSMotionUsageDescription": "Counts your golf swings to suggest a score.",
+    # A round runs as a golf workout (HealthKit entitlement in Config/Watch.entitlements; WKBackgroundModes
+    # workout-processing in Config/Watch-Info.plist) so GPS and swing counting keep going with the wrist down.
+    "INFOPLIST_FILE": "Config/Watch-Info.plist",
+    "INFOPLIST_KEY_NSHealthShareUsageDescription": "Shows your heart rate, calories and steps during a round.",
+    "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "Saves each round to Health as a golf workout with heart rate, calories and steps.",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown",
     "INFOPLIST_KEY_WKCompanionAppBundleIdentifier": BUNDLE_ID,
     "INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp": "NO",
