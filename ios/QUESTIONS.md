@@ -24,6 +24,8 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 
 19. **Wind on the map.** Richard asked (2026-11-30) for moving wind lines drawn on the map in the wind's direction, faster for stronger wind. Done on the iPhone hole map; will also go on the 3D view. Default: also show a small arrow + mph on the Watch yardage screen (no moving lines there, to save battery). Built on this default 2026-12-01; 3D view has wind streaks too. Answer:
 
+20. **Putts on the website.** The Watch now takes optional putts (strokes required) and sends them to the phone, but the website's database has no putts column, so putts stay on the Watch/phone for now. Saving them online needs a new column in the scores table (a database change that needs your OK). Default: keep putts on the devices only until you say yes to the database change. Answer:
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - OK to deploy the Worker sign-in change (merging PR 5 does it).
