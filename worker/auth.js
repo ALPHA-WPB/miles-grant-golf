@@ -9,8 +9,16 @@ const SESSION_DAYS = 90;
 
 const callbackUrl = provider => `https://${CANONICAL_HOST}/api/auth/${provider}/callback`;
 
+// The website sends the session token as a cookie; the iPhone and Watch apps send the same token as
+// "Authorization: Bearer <token>".
+function sessionToken(request) {
+  const auth = request.headers.get('authorization') || '';
+  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  return parseCookies(request)[SESSION_COOKIE];
+}
+
 export async function getSessionUser(request, env) {
-  const token = parseCookies(request)[SESSION_COOKIE];
+  const token = sessionToken(request);
   if (!token) return null;
   const row = await env.DB.prepare(
     `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`
@@ -23,11 +31,11 @@ async function startSession(env, userId) {
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
   await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`)
     .bind(await sha256Hex(token), userId, expires).run();
-  return cookie(SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400 });
+  return token;
 }
 
 export async function signOut(request, env) {
-  const token = parseCookies(request)[SESSION_COOKIE];
+  const token = sessionToken(request);
   if (token) await env.DB.prepare(`DELETE FROM sessions WHERE id = ?`).bind(await sha256Hex(token)).run();
   return json({ ok: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0 }) });
 }
@@ -45,9 +53,18 @@ function stateMatches(request, state) {
   return !!state && !!expected && state === expected;
 }
 
-function finish(sessionCookie) {
-  const headers = new Headers({ location: '/' });
-  headers.append('set-cookie', sessionCookie);
+// Sign-in started from the iPhone/Watch app (`?native=1`) is marked by an "n." prefix on the state, which
+// the state cookie check already ties to this browser.
+const NATIVE_PREFIX = 'n.';
+const NATIVE_CALLBACK = 'milesgrant://auth';
+const newState = url => (url?.searchParams.get('native') === '1' ? NATIVE_PREFIX : '') + randomToken(16);
+
+// Website: set the session cookie and go home. App: hand the token back through the app's callback URL,
+// which ASWebAuthenticationSession delivers only to the app that opened the sign-in sheet.
+function finish(token, state) {
+  const native = String(state || '').startsWith(NATIVE_PREFIX);
+  const headers = new Headers({ location: native ? `${NATIVE_CALLBACK}?token=${encodeURIComponent(token)}` : '/' });
+  if (!native) headers.append('set-cookie', cookie(SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400 }));
   headers.append('set-cookie', cookie(STATE_COOKIE, '', { maxAge: 0, sameSite: 'None' }));
   return new Response(null, { status: 303, headers });
 }
@@ -100,8 +117,8 @@ async function findOrCreateUser(env, ctx, { provider, sub, email, emailVerified,
 
 // ---- Google ----
 
-export function googleStart(env) {
-  const state = randomToken(16);
+export function googleStart(env, url) {
+  const state = newState(url);
   const q = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
     redirect_uri: callbackUrl('google'),
@@ -142,7 +159,7 @@ export async function googleCallback(request, env, ctx, onNewUser) {
       provider: 'google', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name: p.name, avatar: p.picture,
     }, onNewUser);
-    return finish(await startSession(env, user.id));
+    return finish(await startSession(env, user.id), url.searchParams.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }
@@ -163,8 +180,8 @@ async function appleClientSecret(env) {
   return `${input}.${b64urlEncode(sig)}`;
 }
 
-export function appleStart(env) {
-  const state = randomToken(16);
+export function appleStart(env, url) {
+  const state = newState(url);
   const q = new URLSearchParams({
     client_id: env.APPLE_SERVICES_ID,
     redirect_uri: callbackUrl('apple'),
@@ -210,10 +227,31 @@ export async function appleCallback(request, env, ctx, onNewUser) {
       provider: 'apple', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name,
     }, onNewUser);
-    return finish(await startSession(env, user.id));
+    return finish(await startSession(env, user.id), form.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }
 }
 
 export const unauthorized = () => error(401, 'Please sign in');
+
+// ---- Delete account ----
+// Apple requires apps with sign-in to offer account deletion in the app (App Review 5.1.1(v)).
+// Removes the golfer, their sign-ins, sessions, scores, friends and invites. Rounds they started stay for the
+// other golfers in them, with no creator; rounds where they were the only player go too.
+export async function deleteAccount(request, env, user) {
+  const id = user.id;
+  const db = env.DB;
+  await db.batch([
+    db.prepare(`DELETE FROM scores WHERE round_player_id IN (SELECT id FROM round_players WHERE user_id = ?)`).bind(id),
+    db.prepare(`DELETE FROM round_players WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM round_invites WHERE invited_user_id = ? OR invited_by = ?`).bind(id, id),
+    db.prepare(`DELETE FROM friends WHERE requester_id = ? OR receiver_id = ?`).bind(id, id),
+    db.prepare(`DELETE FROM rounds WHERE creator_id = ? AND NOT EXISTS (SELECT 1 FROM round_players rp WHERE rp.round_id = rounds.id)`).bind(id),
+    db.prepare(`UPDATE rounds SET creator_id = NULL WHERE creator_id = ?`).bind(id),
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM identities WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM users WHERE id = ?`).bind(id),
+  ]);
+  return json({ ok: true, deleted: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0 }) });
+}

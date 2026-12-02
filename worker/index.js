@@ -1,5 +1,5 @@
 import { CANONICAL_HOST, json, error, escapeHtml } from './util.js';
-import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized } from './auth.js';
+import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized, deleteAccount } from './auth.js';
 import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin } from './pins.js';
@@ -30,9 +30,9 @@ async function handleApi(request, env, ctx, url) {
   const { pathname: p } = url;
   const m = request.method;
 
-  if (p === '/api/auth/google' && m === 'GET') return googleStart(env);
+  if (p === '/api/auth/google' && m === 'GET') return googleStart(env, url);
   if (p === '/api/auth/google/callback' && m === 'GET') return googleCallback(request, env, ctx, signupAlert(env));
-  if (p === '/api/auth/apple' && m === 'GET') return appleStart(env);
+  if (p === '/api/auth/apple' && m === 'GET') return appleStart(env, url);
   if (p === '/api/auth/apple/callback' && m === 'POST') return appleCallback(request, env, ctx, signupAlert(env));
   if (p === '/api/auth/signout' && m === 'POST') return signOut(request, env);
   if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env);
@@ -43,6 +43,8 @@ async function handleApi(request, env, ctx, url) {
   const user = await getSessionUser(request, env);
   if (p === '/api/me' && m === 'GET') return json({ user });
   if (!user) return unauthorized();
+
+  if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user);
