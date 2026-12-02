@@ -1301,3 +1301,9 @@ Each run logs triangles before/after and what still looks fake.
   HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 72nd blocked
   run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
   headless viewer may be used.
+- 2026-12-01 (hi-res run 101, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (10fe986; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 73rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
