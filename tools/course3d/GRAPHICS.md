@@ -1469,3 +1469,7 @@ Each run logs triangles before/after and what still looks fake.
   HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 100th blocked
   run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
   headless viewer may be used.
+- 2026-12-04 (hi-res run 129, HOLE 1, step 5): ran at the same time as run 128. Starting "miles-grant-golf (dev)" (the server the task
+  names, pointed at this run's clone) was also declined (not retried). No code or data change; `vite build` passes on 032f360. NOTE: the
+  task's lock (`tools/course3d/.work/run.lock`) lives inside each temporary clone and is git-ignored, so it cannot stop two runs at
+  once. OWNER DECISION: allow "miles-grant-golf (dev)" or "(preview)" always, or allow the headless viewer; and keep one copy of the task.
