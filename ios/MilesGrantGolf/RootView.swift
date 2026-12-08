@@ -19,6 +19,16 @@ struct RootView: View {
             Tab("Me", systemImage: "person.crop.circle", value: 3) { ProfileView() }
         }
         .sheet(item: $model.finishedRound) { RoundSummaryView(round: $0) }
+        // Taps on the Home / Lock Screen widgets (milesgrant://play, scorecard, leaders, me, round/last).
+        .onOpenURL { url in
+            guard let link = DeepLink(url: url) else { return }
+            tab = link.tab
+            switch link {
+            case .play(let hole?) where model.playing && hole != model.currentHole: model.goToHole(hole)
+            case .lastRound: model.finishedRound = model.lastFinishedRound
+            default: break
+            }
+        }
         .alert("Miles Grant Golf", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: {

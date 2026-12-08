@@ -9,16 +9,25 @@ struct MilesGrantGolfApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
-                .tint(.mgGold)
-                .preferredColorScheme(.dark)
-                .task { await model.start() }
-                .onChange(of: scenePhase, initial: true) { _, phase in
-                    // With server push on, the app's own lightning notifications only fire while it's open.
-                    model.lightningNotifier.appIsActive = phase == .active
-                }
+            #if DEBUG
+            // Screenshot harness for the Home / Lock Screen widgets (no GPS, no network): -MGGWidgetGallery YES
+            if UserDefaults.standard.bool(forKey: "MGGWidgetGallery") { WidgetGallery() } else { app }
+            #else
+            app
+            #endif
         }
+    }
+
+    private var app: some View {
+        RootView()
+            .environment(model)
+            .tint(.mgGold)
+            .preferredColorScheme(.dark)
+            .task { await model.start() }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                // With server push on, the app's own lightning notifications only fire while it's open.
+                model.lightningNotifier.appIsActive = phase == .active
+            }
     }
 }
 

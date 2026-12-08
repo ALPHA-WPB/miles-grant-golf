@@ -16,6 +16,7 @@ final class AppModel {
     let sync = PhoneSync()
     let lightningNotifier = LightningNotifier()
     let liveActivity = LiveActivityController()
+    let widgets = WidgetBridge()
 
     var course = Course.bundled()
     var user: User?
@@ -110,7 +111,10 @@ final class AppModel {
     /// Wind every 10 minutes (Open-Meteo updates about every 15).
     func windLoop() async {
         while !Task.isCancelled {
-            if let w = try? await Wind.fetch() { wind = w }
+            if let w = try? await Wind.fetch() {
+                wind = w
+                if lightningCheckedAt != nil { widgets.publish(wind: w, lightning: lightningAlert) }
+            }
             try? await Task.sleep(for: .seconds(600))
         }
     }
@@ -407,6 +411,7 @@ final class AppModel {
                 lightningAlert = LightningRule.alert(from: r.strikes ?? [])
                 lightningCheckedAt = .now
                 if let event = lightningNotifier.update(lightningAlert) { buzz(event) }
+                widgets.publish(wind: wind, lightning: lightningAlert)
                 refreshLiveActivity()
             }
             try? await Task.sleep(for: .seconds(30))
@@ -424,5 +429,21 @@ final class AppModel {
         sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
                             roundId: round?.round.id, currentHole: currentHole, scores: scores,
                             clubPicks: shots.isEmpty ? nil : shots.values.flatMap(\.clubPicks)))
+        // Everything the Watch hears about (hole, scores, round start/finish, sign-in) the widgets show too.
+        publishWidgets()
+    }
+
+    // MARK: Widgets
+
+    /// The round in progress, last round and account for the Home / Lock Screen widgets (reloads only on change).
+    func publishWidgets() {
+        let r: WidgetRound? = playing
+            ? WidgetRound(hole: hole.number, par: hole.par, label: RoundActivityAttributes.label(for: roundType),
+                          strokes: totalStrokes, toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
+                          holeBearing: Geo.bearing(hole.tee(tee).coordinate, hole.green), updated: .now)
+            : nil
+        widgets.publish(round: r, last: lastFinishedRound.flatMap { WidgetLastRound($0, course: course) },
+                        account: user.map { WidgetAccount(userId: $0.id, name: $0.displayName) },
+                        keepAccount: api.isSignedIn)
     }
 }
