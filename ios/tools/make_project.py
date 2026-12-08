@@ -80,7 +80,8 @@ ios = {
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
     # Push Notifications (lightning alerts from the Worker, docs/apns.md). "development" here; the App Store /
-    # TestFlight export switches it to "production" from the distribution profile.
+    # TestFlight export switches it to "production" from the distribution profile. App Group
+    # "group.golf.milesgrant.app" shares the round with the Home / Lock Screen widgets.
     "CODE_SIGN_ENTITLEMENTS": "Config/iOS.entitlements",
     "CODE_SIGN_STYLE": "Automatic",
     "CURRENT_PROJECT_VERSION": BUILD,
@@ -135,7 +136,8 @@ watch = {
     "TARGETED_DEVICE_FAMILY": "4",
 }
 
-# App Group "group.golf.milesgrant.app" (Config/*.entitlements) lets the Watch app hand the yardage to the complication.
+# App Group "group.golf.milesgrant.app" (Config/*.entitlements) lets the Watch app hand the yardage to the complication
+# (and, on the iPhone, the app hand the round to its widgets).
 widget = {
     "CODE_SIGN_ENTITLEMENTS": "Config/WatchWidgets.entitlements",
     "CODE_SIGN_STYLE": "Automatic",
@@ -155,8 +157,11 @@ widget = {
     "TARGETED_DEVICE_FAMILY": "4",
 }
 
-# iPhone widget extension: Live Activity (hole, yardage, score, lightning) on the Lock Screen and Watch Smart Stack.
+# iPhone widget extension: Live Activity (hole, yardage, score, lightning) on the Lock Screen and Watch Smart Stack,
+# plus the Home Screen / Lock Screen widgets (course conditions, your round). The App Group lets the iPhone app hand
+# the round in progress, last round and account id to the widgets (no session token is shared).
 live_activity = {
+    "CODE_SIGN_ENTITLEMENTS": "Config/iOSWidgets.entitlements",
     "CODE_SIGN_STYLE": "Automatic",
     "CURRENT_PROJECT_VERSION": BUILD,
     "DEVELOPMENT_TEAM": DEVELOPMENT_TEAM,

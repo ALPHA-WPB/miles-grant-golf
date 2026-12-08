@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T10:25:38Z",
+  "updated": "2026-12-08T18:03:18Z",
   "branch": "ios-app",
   "phase": "TestFlight prep",
   "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
@@ -88,6 +88,16 @@
       "note": "Watch swings become shots with distances; optional club per shot on Watch or iPhone; stays on the devices"
     },
     {
+      "title": "Home Screen and Lock Screen widgets",
+      "state": "done",
+      "note": "Course conditions (wind, temperature, lightning) and Your round (score, last round, leaderboard spot)"
+    },
+    {
+      "title": "Course map with no signal",
+      "state": "done",
+      "note": "drawn hole from bundled course data replaces satellite when offline; manual Satellite / Course drawing choice"
+    },
+    {
       "title": "TestFlight build",
       "state": "in_progress",
       "note": "build 202612010113 uploaded; Apple is processing it"
@@ -133,9 +143,9 @@
     }
   },
   "tests": {
-    "passed": 74,
+    "passed": 92,
     "failed": 0,
-    "at": "2026-12-01T10:25:38Z"
+    "at": "2026-12-08T18:03:18Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -154,6 +164,14 @@
     "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
   ],
   "log": [
+    {
+      "at": "2026-12-08T18:03:18Z",
+      "text": "Course map works with no signal: the hole is drawn from the app's own course data when satellite imagery can't load"
+    },
+    {
+      "at": "2026-12-08T18:02:18Z",
+      "text": "Home Screen and Lock Screen widgets: course conditions with lightning, and your round or leaderboard spot"
+    },
     {
       "at": "2026-12-01T10:25:38Z",
       "text": "Automatic shot tracking: each swing on the Watch becomes a shot with its distance; pick the club after on the Watch or iPhone"

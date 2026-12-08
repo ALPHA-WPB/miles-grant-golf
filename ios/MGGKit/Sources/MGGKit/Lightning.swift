@@ -6,11 +6,16 @@ public enum LightningRule {
     public static let radiusMiles = 20.0
     public static let holdSeconds: TimeInterval = 30 * 60
 
-    public struct Alert: Equatable, Sendable {
+    public struct Alert: Codable, Equatable, Sendable {
         public var lastStrike: Date
         public var miles: Double
         public var bearing: Double
         public var count: Int
+
+        public init(lastStrike: Date, miles: Double, bearing: Double, count: Int) {
+            self.lastStrike = lastStrike; self.miles = miles; self.bearing = bearing; self.count = count
+        }
+
         public var allClearAt: Date { lastStrike.addingTimeInterval(LightningRule.holdSeconds) }
         public var direction: String { LightningRule.cardinal(bearing) }
     }

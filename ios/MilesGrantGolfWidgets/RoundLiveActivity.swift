@@ -5,10 +5,14 @@ import MGGKit
 
 /// iPhone widget extension: the Lock Screen / StandBy Live Activity for a round in progress, the
 /// Dynamic Island views (required, even though Richard's 13 Pro Max has none), and the small layout
-/// the Apple Watch shows in its Smart Stack.
+/// the Apple Watch shows in its Smart Stack; plus the Home Screen / Lock Screen widgets (HomeWidgets.swift).
 @main
 struct MilesGrantGolfWidgets: WidgetBundle {
-    var body: some Widget { RoundLiveActivity() }
+    var body: some Widget {
+        RoundLiveActivity()
+        ConditionsWidget()
+        RoundWidget()
+    }
 }
 
 private let gold = Color(red: 0.831, green: 0.686, blue: 0.216)    // #d4af37
