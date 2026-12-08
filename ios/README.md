@@ -89,6 +89,16 @@ App Shortcuts so these work by voice with no setup (Apple requires the app name,
 "What's my score in Miles Grant", "Next hole in Miles Grant", "Go to hole 12 in Miles Grant", "Is there lightning in Miles Grant".
 They run without opening the app, on the same model the screens use (`AppModel.shared`, `WatchModel.shared`); the spoken
 wording is `Voice` in MGGKit (tested). The phrases and intents are listed in the built app's `Metadata.appintents`.
+## Hole map with no signal
+`MilesGrantGolf/HoleDrawingView.swift`: when there's no network path (`NWPathMonitor`) or a tiny MapKit satellite snapshot of the
+hole fails or takes over 8 s, the Play screen's map crossfades to a top-down drawing of the hole painted from `course3d.json`
+(the 3D view's `GroundPainter`, plus roofs and tree crowns), turned tee-to-green with the same tee, flag, dashed line, location
+dot and wind lines, and an "Offline map" badge. It returns to satellite after a check succeeds (rechecked every 30 s).
+The map button next to Map/3D picks Satellite (with that fallback) or Course drawing. Drawings are JPEGs in Caches/HoleDrawings
+(0.1-0.6 MB a hole), named by `HoleDrawing.cacheKey` (course data fingerprint + `cacheVersion`; bump it when the painting
+changes); the geometry and the switch rule are `HoleDrawing` / `MapSource` in MGGKit (tested). Apple's tiles and the website's
+Esri tiles are never stored. DEBUG flags: `-MGGForceOffline YES`, `-mapStyle drawing`, `-MGGHole N`.
+
 ## Plays-like yardage
 `MGGKit/PlaysLike.swift`: slope (LiDAR ground at you and at the green), wind along the shot, temperature; crosswind as an
 aim hint. The rules of thumb are named constants at the top of the file. The Watch bundles the same `terrain.mggt`
