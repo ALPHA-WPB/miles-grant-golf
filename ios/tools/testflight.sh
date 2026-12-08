@@ -27,6 +27,11 @@ mkdir -p "$BUILD_DIR"
 signing=(CODE_SIGNING_ALLOWED=NO)
 [[ "${MGG_SIGNED_ARCHIVE:-0}" == 1 ]] && signing=()
 
+# The App Store Connect API key (Admin access, needed for cloud signing) lives outside the repo:
+# ~/.appstoreconnect/mgg-upload.env sets MGG_ASC_KEY_PATH / MGG_ASC_KEY_ID / MGG_ASC_ISSUER_ID.
+if [[ -z "${MGG_ASC_KEY_PATH:-}" && -f "$HOME/.appstoreconnect/mgg-upload.env" ]]; then
+  set -a; source "$HOME/.appstoreconnect/mgg-upload.env"; set +a
+fi
 auth=()
 if [[ -n "${MGG_ASC_KEY_PATH:-}" ]]; then
   auth=(-authenticationKeyPath "$MGG_ASC_KEY_PATH" -authenticationKeyID "${MGG_ASC_KEY_ID:?}" \
