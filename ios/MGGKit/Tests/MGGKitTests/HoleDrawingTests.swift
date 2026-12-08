@@ -14,10 +14,10 @@ private func r(_ x: Double, _ places: Double = 1000) -> Double { (x * places).ro
             #expect(abs(t.x - Double(d.pixelWidth) / 2) < 1, "hole \(hole.number) tee x")
             #expect(abs(g.x - Double(d.pixelWidth) / 2) < 1, "hole \(hole.number) green x")
             #expect(t.y > g.y)
-            #expect(abs(t.y - (Double(d.pixelHeight) - HoleDrawing.endMargin * d.pixelsPerMeter)) < 1)
-            #expect(abs(g.y - HoleDrawing.endMargin * d.pixelsPerMeter) < 1)
+            let length = (t.y - g.y) / d.pixelsPerMeter
+            #expect(abs(Double(d.pixelHeight) - t.y - (HoleDrawing.endMargin + HoleDrawing.belowTee * length) * d.pixelsPerMeter) < 1.5)
+            #expect(abs(g.y - (HoleDrawing.endMargin + HoleDrawing.aboveGreen * length) * d.pixelsPerMeter) < 1.5)
             #expect(d.pixelWidth <= Int(HoleDrawing.maxPixels) && d.pixelHeight <= Int(HoleDrawing.maxPixels))
-            #expect(d.pixelWidth >= d.pixelHeight)
         }
     }
 }
@@ -67,18 +67,20 @@ private func r(_ x: Double, _ places: Double = 1000) -> Double { (x * places).ro
 }
 
 @Test func drawingPlacementKeepsTheHoleOnScreen() {
-    let d = HoleDrawing(hole: Course.bundled().hole(18)!, tee: .champ)
-    // A portrait phone map area and a short landscape one.
-    for (w, h) in [(393.0, 490.0), (852.0, 260.0)] {
-        let p = d.placement(width: w, height: h)
-        let tee = d.pixel(d.tee), green = d.pixel(d.green)
-        let teeY = p.originY + tee.y * p.scale, greenY = p.originY + green.y * p.scale
-        #expect(teeY <= h && greenY >= 0, "tee and green visible in \(w)x\(h)")
-        #expect(abs(p.originX + tee.x * p.scale - w / 2) < 0.5)   // centred
+    // The Play screen's clear map area on a 6.1" phone: 393 x 490 points, with about 90 points of header above and
+    // 270 of cards below that the ground should still cover.
+    for hole in Course.bundled().holes {
+        for tee in TeeKind.allCases {
+            let d = HoleDrawing(hole: hole, tee: tee)
+            let p = d.placement(width: 393, height: 490)
+            let teeY = p.originY + d.pixel(d.tee).y * p.scale, greenY = p.originY + d.pixel(d.green).y * p.scale
+            #expect(teeY <= 490 && teeY > 380 && greenY >= 0 && greenY < 110, "hole \(hole.number) tee/green on screen")
+            #expect(abs(p.originX + d.pixel(d.tee).x * p.scale - 196.5) < 0.5)   // centred
+            // The picture covers the whole screen: full width, from under the header to under the cards.
+            #expect(p.originX <= 0 && p.originX + Double(d.pixelWidth) * p.scale >= 393, "hole \(hole.number) width")
+            #expect(p.originY <= -90 && p.originY + Double(d.pixelHeight) * p.scale >= 490 + 270, "hole \(hole.number) height")
+        }
     }
-    // In portrait the picture fills the view (no empty bands).
-    let p = d.placement(width: 393, height: 490)
-    #expect(Double(d.pixelWidth) * p.scale >= 393 - 0.5)
 }
 
 @Test func drawingCacheKeys() {

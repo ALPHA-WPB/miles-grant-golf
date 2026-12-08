@@ -48,34 +48,112 @@ struct GroundPainter {
             let g = r.cgContext
             g.setFillColor(Self.base.cgColor)
             g.fill(CGRect(origin: .zero, size: size))
-            g.setLineJoin(.round)
-            g.setLineCap(.round)
-            for kind in Course3D.groundKinds {
-                if kind == "bunker" { drawTreeShadows(g, trees) }   // the website draws tree shadows just under the sand
-                for f in features where f.kind == kind {
-                    let path = self.path(f)
-                    let fill: UIColor
-                    if kind == "paved" { fill = Self.hex(Self.paved[f.style ?? ""] ?? 0xbdb9ae) } else { fill = Self.fills[kind] ?? .gray }
-                    g.addPath(path)
-                    g.setFillColor(fill.cgColor)
-                    g.fillPath(using: .evenOdd)
-                    if let (c, w, a) = Self.edges[kind] {
-                        g.saveGState()
-                        g.addPath(path)
-                        g.setStrokeColor(Self.hex(c, a * 0.5).cgColor)
-                        g.setLineWidth(w * 2 * scale)
-                        g.strokePath()
-                        g.addPath(path)
-                        g.setStrokeColor(Self.hex(c, a).cgColor)
-                        g.setLineWidth(w * scale)
-                        g.strokePath()
-                        g.restoreGState()
-                    }
-                }
-            }
-            drawGrain(g, size: size)
+            drawSurfaces(g, features: features, trees: trees, size: size)
             drawArcs(g, arcs: arcs, line: line)
         }
+    }
+
+    /// Paints the same layers into a picture of `outputSize` pixels, with `transform` taking this painter's pixels
+    /// to the output's (used to turn the offline hole drawing tee-to-green).
+    func paint(features: [Course3D.Feature], trees: [Course3D.Feature], outputSize: CGSize,
+               transform: CGAffineTransform) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: outputSize, format: format).image { r in
+            let g = r.cgContext
+            g.setFillColor(Self.base.cgColor)
+            g.fill(CGRect(origin: .zero, size: outputSize))
+            g.concatenate(transform)
+            drawSurfaces(g, features: features, trees: trees, size: CGSize(width: pixelWidth, height: pixelHeight))
+            drawRoofs(g, features.filter { $0.kind == "building" })
+            drawCrowns(g, trees)
+        }
+    }
+
+    /// Roofs seen from above, in their measured colour, with a soft shadow to the north (the sun is to the south).
+    private func drawRoofs(_ g: CGContext, _ buildings: [Course3D.Feature]) {
+        for b in buildings {
+            let roof = path(b)
+            let off = max(1.5, min(6, (b.height ?? 4) * 0.45)) * scale
+            g.saveGState()
+            g.translateBy(x: 0, y: -off)
+            g.addPath(roof)
+            g.setFillColor(Self.hex(0x0f2a12, 0.22).cgColor)
+            g.fillPath(using: .evenOdd)
+            g.restoreGState()
+            let c = HouseShapes.color(hex: b.roofColor)
+            g.addPath(roof)
+            g.setFillColor(UIColor(red: CGFloat(c.x), green: CGFloat(c.y), blue: CGFloat(c.z), alpha: 1).cgColor)
+            g.fillPath(using: .evenOdd)
+            g.addPath(roof)
+            g.setStrokeColor(UIColor(white: 0, alpha: 0.28).cgColor)
+            g.setLineWidth(max(1, 0.3 * scale))
+            g.strokePath()
+        }
+    }
+
+    /// Tree crowns seen from above: oaks as round dark masses lit on the south side, palms as small light stars.
+    private func drawCrowns(_ g: CGContext, _ trees: [Course3D.Feature]) {
+        let oak = Self.hex(0x2f5a24), oakLit = Self.hex(0x4b7d34, 0.9), palm = Self.hex(0x5c8f3a), palmEdge = Self.hex(0x2d4f1f, 0.8)
+        for t in trees {
+            guard let p = t.point else { continue }
+            let c = pixel(p)
+            if t.treeType == "palm" {
+                let r = max(1.6, (t.radius ?? 2.5)) * scale
+                let star = CGMutablePath()
+                for i in 0..<14 {
+                    let a = Double(i) / 14 * 2 * .pi
+                    let rr = i % 2 == 0 ? r : r * 0.45
+                    let pt = CGPoint(x: c.x + cos(a) * rr, y: c.y + sin(a) * rr)
+                    if i == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+                }
+                star.closeSubpath()
+                g.addPath(star)
+                g.setFillColor(palm.cgColor)
+                g.fillPath()
+                g.addPath(star)
+                g.setStrokeColor(palmEdge.cgColor)
+                g.setLineWidth(max(1, 0.25 * scale))
+                g.strokePath()
+            } else {
+                let r = max(1.2, t.radius ?? 2.5) * scale
+                g.setFillColor(oak.cgColor)
+                g.fillEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                let lr = r * 0.62
+                g.setFillColor(oakLit.cgColor)
+                g.fillEllipse(in: CGRect(x: c.x - lr, y: c.y - lr + r * 0.25, width: 2 * lr, height: 2 * lr))
+            }
+        }
+    }
+
+    private func drawSurfaces(_ g: CGContext, features: [Course3D.Feature], trees: [Course3D.Feature], size: CGSize) {
+        g.setLineJoin(.round)
+        g.setLineCap(.round)
+        for kind in Course3D.groundKinds {
+            if kind == "bunker" { drawTreeShadows(g, trees) }   // the website draws tree shadows just under the sand
+            for f in features where f.kind == kind {
+                let path = self.path(f)
+                let fill: UIColor
+                if kind == "paved" { fill = Self.hex(Self.paved[f.style ?? ""] ?? 0xbdb9ae) } else { fill = Self.fills[kind] ?? .gray }
+                g.addPath(path)
+                g.setFillColor(fill.cgColor)
+                g.fillPath(using: .evenOdd)
+                if let (c, w, a) = Self.edges[kind] {
+                    g.saveGState()
+                    g.addPath(path)
+                    g.setStrokeColor(Self.hex(c, a * 0.5).cgColor)
+                    g.setLineWidth(w * 2 * scale)
+                    g.strokePath()
+                    g.addPath(path)
+                    g.setStrokeColor(Self.hex(c, a).cgColor)
+                    g.setLineWidth(w * scale)
+                    g.strokePath()
+                    g.restoreGState()
+                }
+            }
+        }
+        drawGrain(g, size: size)
     }
 
     func pixel(_ c: Coordinate) -> CGPoint {

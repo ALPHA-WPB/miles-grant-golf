@@ -16,8 +16,11 @@ public struct HoleDrawing: Sendable {
     public let minU, maxU, minV, maxV: Double
     public let pixelsPerMeter: Double
 
-    /// Meters drawn past the tee and past the green.
+    /// Meters drawn past the tee and past the green, plus a share of the hole's length below the tee and above the
+    /// green, so the ground carries on under the yardage cards and the header like the satellite map does.
     public static let endMargin = 60.0
+    public static let belowTee = 0.7
+    public static let aboveGreen = 0.3
     /// Narrowest width drawn, in meters.
     public static let minimumWidth = 300.0
     /// About 0.4 m a pixel: what a phone shows for a whole hole on screen at 3x.
@@ -32,10 +35,11 @@ public struct HoleDrawing: Sendable {
         frame = LocalFrame(origin: Coordinate(lat: (tee.lat + green.lat) / 2, lng: (tee.lng + green.lng) / 2))
         let g = frame.meters(green)
         let half = (g.x * g.x + g.y * g.y).squareRoot()   // half the tee-to-green length
-        let height = 2 * (half + Self.endMargin)
-        let width = max(Self.minimumWidth, height)         // square: covers a portrait or landscape screen when filled
-        minV = -half - Self.endMargin
-        maxV = half + Self.endMargin
+        let length = 2 * half
+        minV = -half - Self.endMargin - Self.belowTee * length
+        maxV = half + Self.endMargin + Self.aboveGreen * length
+        let height = maxV - minV
+        let width = max(Self.minimumWidth, length + 2 * Self.endMargin)
         minU = -width / 2
         maxU = width / 2
         pixelsPerMeter = min(Self.preferredPixelsPerMeter, Self.maxPixels / max(width, height))
@@ -85,7 +89,9 @@ public struct HoleDrawing: Sendable {
     /// The north-up box (local meters) that holds the whole turned picture: what to paint before turning it.
     public var boundsMeters: (minX: Double, minY: Double, maxX: Double, maxY: Double) {
         let c = cos(radians), s = sin(radians)
-        let corners = [(minU, minV), (minU, maxV), (maxU, minV), (maxU, maxV)].map { u, v in (u * c + v * s, -u * s + v * c) }
+        // The picture's real edges (its size is rounded to whole pixels).
+        let right = minU + Double(pixelWidth) / pixelsPerMeter, bottom = maxV - Double(pixelHeight) / pixelsPerMeter
+        let corners = [(minU, bottom), (minU, maxV), (right, bottom), (right, maxV)].map { u, v in (u * c + v * s, -u * s + v * c) }
         return (corners.map(\.0).min()!, corners.map(\.1).min()!, corners.map(\.0).max()!, corners.map(\.1).max()!)
     }
 
@@ -96,17 +102,18 @@ public struct HoleDrawing: Sendable {
         return LocalFrame.Box(south: sw.lat, north: ne.lat, west: sw.lng, east: ne.lng)
     }
 
-    /// How to place the picture in a view of `width` x `height` points: fill the view, but never so large that the
-    /// stretch from just behind the tee to just past the green (`spanMargin` meters each end) is cut off.
+    /// How to place the picture in a view of `width` x `height` points: the stretch from just behind the tee to just
+    /// past the green (`spanMargin` meters each end) fills the view's height, centred.
     /// Returns the picture's on-screen scale (points per picture pixel) and its top-left corner in the view.
     public func placement(width: Double, height: Double, spanMargin: Double = 25)
         -> (scale: Double, originX: Double, originY: Double) {
-        let w = Double(pixelWidth), h = Double(pixelHeight)
-        guard w > 0, h > 0, width > 0, height > 0 else { return (1, 0, 0) }
-        let fill = max(width / w, height / h)
-        let spanPixels = (maxV - minV - 2 * (Self.endMargin - spanMargin)) * pixelsPerMeter
-        let scale = min(fill, height / spanPixels)
-        return (scale, (width - w * scale) / 2, (height - h * scale) / 2)
+        guard pixelWidth > 0, pixelHeight > 0, width > 0, height > 0 else { return (1, 0, 0) }
+        let a = frame.meters(tee), b = frame.meters(green)
+        let length = ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)).squareRoot()
+        let scale = height / ((length + 2 * spanMargin) * pixelsPerMeter)
+        // The middle of tee and green (u = 0, v = 0) goes to the middle of the view.
+        let cx = -minU * pixelsPerMeter, cy = maxV * pixelsPerMeter
+        return (scale, width / 2 - cx * scale, height / 2 - cy * scale)
     }
 
     /// File name for the cached picture. Changes with the course data, the tee, the painting style and the size,
@@ -116,7 +123,7 @@ public struct HoleDrawing: Sendable {
     }
 
     /// `cacheVersion` goes up whenever the way holes are painted changes.
-    public static let cacheVersion = 1
+    public static let cacheVersion = 2
 
     public static func cachePrefix(dataTag: String) -> String {
         "v\(cacheVersion)-\(dataTag)-\(Int(preferredPixelsPerMeter * 100))-"
@@ -139,7 +146,7 @@ public struct HoleDrawing: Sendable {
 }
 
 /// Which map the Play screen shows: the satellite picture when it can load, otherwise the drawing.
-public enum MapStyle: String, CaseIterable, Sendable {
+public enum HoleMapStyle: String, CaseIterable, Sendable {
     /// Apple's satellite imagery; falls back to the drawing by itself when there's no signal.
     case satellite
     /// Always the drawing made from the course data.
@@ -161,7 +168,7 @@ public enum TileState: Sendable, Equatable {
 public enum MapSource {
     /// Decides what the hole map shows. `online` is the phone's network path; `tiles` is the last satellite check.
     /// The badge says the drawing is standing in for the satellite map (not shown when the golfer picked it).
-    public static func decide(style: MapStyle, online: Bool, tiles: TileState) -> (drawing: Bool, offlineBadge: Bool) {
+    public static func decide(style: HoleMapStyle, online: Bool, tiles: TileState) -> (drawing: Bool, offlineBadge: Bool) {
         switch style {
         case .drawing: return (true, false)
         case .satellite:

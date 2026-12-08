@@ -7,19 +7,32 @@ struct PlayView: View {
     @State private var showStart = false
     @State private var mapHeading = 0.0
     @AppStorage("show3D") private var show3D = false
+    /// Satellite (falls back to the drawing with no signal) or always the course drawing. DEBUG: `-mapStyle drawing`.
+    @AppStorage("mapStyle") private var mapStyle: HoleMapStyle = .satellite
+    private var connectivity: MapConnectivity { MapConnectivity.shared }
     /// Plays-like breakdown shown under the yardage (tap to toggle). DEBUG: `-MGGPlaysLikeOpen YES` opens it.
     @State private var showPlaysLike = UserDefaults.standard.bool(forKey: "MGGPlaysLikeOpen")
 
     var body: some View {
         @Bindable var model = model
         let hole = model.hole
+        let source = MapSource.decide(style: mapStyle, online: connectivity.online, tiles: connectivity.tiles)
         ZStack(alignment: .top) {
             Group {
                 if show3D {
                     Course3DView(hole: hole, tee: model.tee, wind: model.wind)
                 } else {
-                    HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
-                        .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
+                    ZStack {
+                        if source.drawing {
+                            HoleDrawingView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
+                                .transition(.opacity)
+                        } else {
+                            HoleMapView(hole: hole, tee: model.tee, me: model.location.coordinate, heading: $mapHeading)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.35), value: source.drawing)
+                    .overlay { if let w = model.wind { WindOverlay(wind: w, mapHeading: mapHeading).ignoresSafeArea() } }
                 }
             }
             // Keep the tee and green clear of the header and yardage cards drawn on top.
@@ -36,7 +49,11 @@ struct PlayView: View {
                         // The 3D camera looks from the tee to the green, so "up" there is the hole's bearing.
                         WindBadge(wind: w, mapHeading: show3D ? bearing : mapHeading, holeBearing: bearing)
                     }
+                    if !show3D && source.offlineBadge {
+                        OfflineMapBadge().transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    }
                     Spacer()
+                    if !show3D { mapStyleMenu }
                     Picker("View", selection: $show3D) {
                         Text("Map").tag(false)
                         Text("3D").tag(true)
@@ -58,6 +75,16 @@ struct PlayView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
+            .animation(.easeInOut(duration: 0.3), value: source.offlineBadge)
+        }
+        .task { HoleDrawingStore.pruneStale() }
+        // While the satellite map is wanted, keep checking that its tiles load (MapConnectivity throttles this).
+        .task(id: "\(hole.number)-\(connectivity.online)-\(show3D)-\(mapStyle.rawValue)") {
+            guard !show3D, mapStyle == .satellite else { return }
+            while !Task.isCancelled {
+                await connectivity.check(hole: hole)
+                try? await Task.sleep(for: .seconds(30))
+            }
         }
         .confirmationDialog("Start a round", isPresented: $showStart) {
             Button("All 18") { Task { await model.startRound(type: .all18) } }
@@ -67,6 +94,24 @@ struct PlayView: View {
         } message: {
             Text(model.user == nil ? "You're not signed in, so scores stay on this phone." : "Scores save to your account.")
         }
+    }
+
+    /// Satellite or course drawing, next to the Map/3D switch.
+    private var mapStyleMenu: some View {
+        Menu {
+            Picker("Map", selection: $mapStyle) {
+                Label(HoleMapStyle.satellite.label, systemImage: "globe.americas.fill").tag(HoleMapStyle.satellite)
+                Label(HoleMapStyle.drawing.label, systemImage: "map").tag(HoleMapStyle.drawing)
+            }
+            Text("Satellite switches to the drawing by itself when there's no signal.")
+        } label: {
+            Image(systemName: mapStyle == .drawing ? "map" : "globe.americas.fill")
+                .font(.subheadline.weight(.semibold))
+                .frame(width: 32, height: 32)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .accessibilityLabel("Map style")
+        .accessibilityValue(mapStyle.label)
     }
 
     private func header(_ hole: Hole) -> some View {
