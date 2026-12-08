@@ -38,6 +38,21 @@ xcodebuild archive -project MilesGrantGolf.xcodeproj -scheme MilesGrantGolf -con
   -allowProvisioningUpdates "${auth[@]}" \
   DEVELOPMENT_TEAM="$MGG_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${signing[@]}"
 
+# An unsigned archive carries no entitlements, and the export step only keeps entitlements it finds in the archived
+# signatures, so App Store Connect rejected the Watch app (ITMS-90701: workout-processing without HealthKit).
+# Ad-hoc sign each bundle inside-out with its entitlements file; the export re-signs them for distribution.
+if [[ "${MGG_SIGNED_ARCHIVE:-0}" != 1 ]]; then
+  APP="$ARCHIVE/Products/Applications/MilesGrantGolf.app"
+  adhoc() { local bundle=$1 ent=${2:-}
+    find "$bundle" -depth \( -name '*.framework' -o -name '*.dylib' \) -not -path "*/PlugIns/*" -not -path "*/Watch/*" \
+      -exec codesign -f -s - {} \; 2>/dev/null || true
+    if [[ -n "$ent" ]]; then codesign -f -s - --entitlements "$ent" "$bundle"; else codesign -f -s - "$bundle"; fi; }
+  adhoc "$APP/Watch/MilesGrantGolfWatch.app/PlugIns/MilesGrantGolfWatchWidgets.appex" Config/WatchWidgets.entitlements
+  adhoc "$APP/Watch/MilesGrantGolfWatch.app" Config/Watch.entitlements
+  [[ -d "$APP/PlugIns/MilesGrantGolfWidgets.appex" ]] && adhoc "$APP/PlugIns/MilesGrantGolfWidgets.appex"
+  adhoc "$APP" Config/iOS.entitlements
+fi
+
 destination=export
 [[ "${MGG_UPLOAD:-0}" == 1 ]] && destination=upload
 
