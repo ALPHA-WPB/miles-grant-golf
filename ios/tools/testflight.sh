@@ -11,7 +11,8 @@
 # The archive step is unsigned and the export step signs for distribution. That way no registered test
 # device is needed (a signed archive wants a development profile, which Apple refuses for a team with no
 # devices). Set MGG_SIGNED_ARCHIVE=1 for a signed archive.
-# Caveat: the Watch app and its complication share the App Group "group.golf.milesgrant.app" (ios/Config/*.entitlements).
+# Caveat: the Watch app and its complication share the App Group "group.golf.milesgrant.app" (ios/Config/*.entitlements),
+# as do the iPhone app and its widgets.
 # An unsigned archive carries no entitlements, so that build's complication may only show the plain flag (nothing
 # crashes). Once a device is registered on the team, use MGG_SIGNED_ARCHIVE=1 so the App Group is kept.
 set -euo pipefail
@@ -49,7 +50,7 @@ if [[ "${MGG_SIGNED_ARCHIVE:-0}" != 1 ]]; then
     if [[ -n "$ent" ]]; then codesign -f -s - --entitlements "$ent" "$bundle"; else codesign -f -s - "$bundle"; fi; }
   adhoc "$APP/Watch/MilesGrantGolfWatch.app/PlugIns/MilesGrantGolfWatchWidgets.appex" Config/WatchWidgets.entitlements
   adhoc "$APP/Watch/MilesGrantGolfWatch.app" Config/Watch.entitlements
-  [[ -d "$APP/PlugIns/MilesGrantGolfWidgets.appex" ]] && adhoc "$APP/PlugIns/MilesGrantGolfWidgets.appex"
+  [[ -d "$APP/PlugIns/MilesGrantGolfWidgets.appex" ]] && adhoc "$APP/PlugIns/MilesGrantGolfWidgets.appex" Config/iOSWidgets.entitlements
   adhoc "$APP" Config/iOS.entitlements
 fi
 
