@@ -26,8 +26,10 @@ struct HoleDrawingView: View {
             // The reader's size is the clear area; the insets are the header and cards around it (PlayView's padding).
             let ins = geo.safeAreaInsets
             let fullWidth = geo.size.width + ins.leading + ins.trailing, fullHeight = geo.size.height + ins.top + ins.bottom
-            let fit = drawing.placement(width: geo.size.width, height: geo.size.height)
-            let place = (scale: fit.scale, originX: fit.originX + ins.leading, originY: fit.originY + ins.top)
+            // Also keep the green clear of the wind / map style row under the header.
+            let row = min(50, geo.size.height * 0.15)
+            let fit = drawing.placement(width: geo.size.width, height: geo.size.height - row)
+            let place = (scale: fit.scale, originX: fit.originX + ins.leading, originY: fit.originY + ins.top + row)
             let screen = { (c: Coordinate) -> CGPoint in
                 let p = drawing.pixel(c)
                 return CGPoint(x: place.originX + p.x * place.scale, y: place.originY + p.y * place.scale)

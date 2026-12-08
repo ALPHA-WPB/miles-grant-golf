@@ -77,7 +77,14 @@ struct PlayView: View {
             .padding(.bottom, 8)
             .animation(.easeInOut(duration: 0.3), value: source.offlineBadge)
         }
-        .task { HoleDrawingStore.pruneStale() }
+        .task {
+            HoleDrawingStore.pruneStale()
+            #if DEBUG
+            // `-MGGHole N` opens hole N (screenshots of the hole map).
+            let n = UserDefaults.standard.integer(forKey: "MGGHole")
+            if (1...18).contains(n) { model.currentHole = n }
+            #endif
+        }
         // While the satellite map is wanted, keep checking that its tiles load (MapConnectivity throttles this).
         .task(id: "\(hole.number)-\(connectivity.online)-\(show3D)-\(mapStyle.rawValue)") {
             guard !show3D, mapStyle == .satellite else { return }
