@@ -1,5 +1,5 @@
 import { CANONICAL_HOST, json, error, escapeHtml } from './util.js';
-import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized } from './auth.js';
+import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized, deleteAccount } from './auth.js';
 import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin } from './pins.js';
@@ -43,6 +43,8 @@ async function handleApi(request, env, ctx, url) {
   const user = await getSessionUser(request, env);
   if (p === '/api/me' && m === 'GET') return json({ user });
   if (!user) return unauthorized();
+
+  if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user);
