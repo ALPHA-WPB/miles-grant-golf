@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-08T18:03:18Z",
+  "updated": "2026-12-10T14:02:42Z",
   "branch": "ios-app",
-  "phase": "TestFlight prep",
-  "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
+  "phase": "Testing on Richard's iPhone and Watch",
+  "summary": "All planned features are built and in TestFlight (latest build 202612081803): iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. In-app sign-in and delete account are live on the server. Next: Richard installs from TestFlight and tries it on the course; an iPhone app rebuild is planned and on hold until Richard says go.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -34,8 +34,8 @@
     },
     {
       "title": "Worker change so the apps can sign in",
-      "state": "blocked",
-      "note": "written on this branch; needs Richard's OK to deploy"
+      "state": "done",
+      "note": "live since 2026-12-09 (PR 7); delete account live too (PR 8)"
     },
     {
       "title": "Wind lines on the hole map",
@@ -69,8 +69,8 @@
     },
     {
       "title": "Lightning push alerts when the app is closed",
-      "state": "doing",
-      "note": "app side done; server side PR 9 needs an APNs key from Richard"
+      "state": "blocked",
+      "note": "server side PR 9 waits for an APNs key and a database step"
     },
     {
       "title": "Siri and Shortcuts",
@@ -99,25 +99,20 @@
     },
     {
       "title": "TestFlight build",
-      "state": "in_progress",
-      "note": "build 202612010113 uploaded; Apple is processing it"
+      "state": "done",
+      "note": "builds upload automatically with the App Store Connect API key; latest 202612081803"
     }
   ],
   "blockers": [
     {
-      "title": "Approve deploying the Worker sign-in change",
+      "title": "Add Richard's Apple ID as a TestFlight tester and answer export compliance",
       "needs": "Richard",
-      "since": "2026-11-29T00:39:23Z"
+      "since": "2026-12-10T02:00:00Z"
     },
     {
-      "title": "Merge PR 7 then PR 8 (app sign-in and delete account on the server)",
+      "title": "APNs key for push lightning alerts (docs/apns.md)",
       "needs": "Richard",
-      "since": "2026-12-01T09:12:27Z"
-    },
-    {
-      "title": "Create an APNs key, add 2 Worker secrets, OK the push_devices migration, merge the push PR (docs/apns.md)",
-      "needs": "Richard",
-      "since": "2026-12-01T16:45:00Z"
+      "since": "2026-12-01T12:00:00Z"
     }
   ],
   "build": {
@@ -152,18 +147,18 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
+  "testflight": "Build 202612081803 uploaded 2026-12-08; uploads now automatic (API key)",
   "next": [
-    "Richard: publish the privacy policy page at www.milesgrant.golf/privacy (draft in docs/privacy-policy.md)",
-    "Richard: paste ios/AppStore/listing.md into App Store Connect and upload the screenshots",
-    "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
-    "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
-    "Deploy the Worker sign-in change",
-    "Plug in an iPhone to run the app on a real device",
-    "Check the lightning-alert permission prompt by hand",
-    "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
+    "Richard: install from TestFlight on his iPhone (tester group + compliance answer in App Store Connect)",
+    "iPhone app rebuild: planned, on hold until Richard says go",
+    "Push lightning alerts: APNs key, then PR 9",
+    "Privacy page and App Store listing before public release"
   ],
   "log": [
+    {
+      "at": "2026-12-10T14:02:42Z",
+      "text": "Server sign-in and delete account are live; TestFlight uploads now automatic; daily build at 8:30 AM"
+    },
     {
       "at": "2026-12-08T18:03:18Z",
       "text": "Course map works with no signal: the hole is drawn from the app's own course data when satellite imagery can't load"
@@ -301,5 +296,5 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 82
+  "percent": 90
 }
