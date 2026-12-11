@@ -9,7 +9,7 @@ struct ScorecardView: View {
     var body: some View {
         let summary = model.summary
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     HStack {
                         stat("Strokes", "\(summary.total.gross)")
@@ -70,6 +70,9 @@ struct ScorecardView: View {
                     }
                 }
             }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
             .navigationTitle("Scorecard")
             .sheet(item: $showLast) { RoundSummaryView(round: $0) }
             .confirmationDialog("Finish this round?", isPresented: $confirmFinish) {
@@ -99,7 +102,7 @@ struct ScorecardView: View {
             }
             if let s = model.scores[hole.number] {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(s)").font(.title3.bold()).foregroundStyle(s < hole.par ? .red : s == hole.par ? .primary : .secondary)
+                    Text("\(s)").font(.title3.bold()).foregroundStyle(MG.scoreColor(s - hole.par))
                     if let n = summary.net(hole: hole.number, strokes: s), n != s {
                         Text("net \(n)").font(.caption2).foregroundStyle(.secondary)
                     }

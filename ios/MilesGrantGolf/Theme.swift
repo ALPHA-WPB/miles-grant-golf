@@ -91,3 +91,13 @@ struct MGOutlineButtonStyle: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MG.line, lineWidth: 1))
     }
 }
+
+extension View {
+    /// Website look for the app's lists and forms (Scorecard, Me, Leaderboard, History, Round summary):
+    /// the dark green page behind rows drawn as `MG.panel`, gold accents.
+    func mgList() -> some View {
+        self.scrollContentBackground(.hidden)
+            .background(MG.deep.ignoresSafeArea())
+            .tint(MG.gold)
+    }
+}

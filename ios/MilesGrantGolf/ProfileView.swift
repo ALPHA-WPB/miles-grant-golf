@@ -16,7 +16,7 @@ struct ProfileView: View {
     var body: some View {
         @Bindable var model = model
         NavigationStack {
-            Form {
+            Form { Group {
                 if let user = model.user {
                     Section("Signed in") {
                         LabeledContent("Name", value: user.displayName)
@@ -93,6 +93,9 @@ struct ProfileView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
             .navigationTitle("Me")
             .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete account", role: .destructive) {

@@ -11,7 +11,7 @@ struct RoundSummaryView: View {
     var body: some View {
         let s = round.summary(course: model.course)
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     VStack(spacing: 14) {
                         Text(title(s)).font(.headline).foregroundStyle(.secondary)
@@ -79,6 +79,9 @@ struct RoundSummaryView: View {
                     Text("Strokes are saved to your account when signed in. Putts, shots and net scores are kept on this phone.")
                 }
             }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
             .navigationTitle("Round summary")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -90,7 +93,7 @@ struct RoundSummaryView: View {
         case .all18: "18 holes"
         case .front9: "Front 9"
         case .back9: "Back 9"
-        default: "\(s.total.holesPlayed) holes"
+        default: s.total.holesPlayed == 1 ? "1 hole" : "\(s.total.holesPlayed) holes"
         }
         return "\(kind) · \(round.finishedAt.formatted(.dateTime.month(.abbreviated).day()))"
     }

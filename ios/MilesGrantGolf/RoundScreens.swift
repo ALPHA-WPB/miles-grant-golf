@@ -176,7 +176,7 @@ struct HistoryList: View {
     var onShowLastRound: () -> Void
 
     var body: some View {
-        List {
+        List { Group {
             if model.lastFinishedRound != nil {
                 Button(action: onShowLastRound) { Label("Last round summary", systemImage: "chart.bar.doc.horizontal") }
                     .foregroundStyle(MG.gold)
@@ -198,6 +198,9 @@ struct HistoryList: View {
                 }
             }
         }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
         .scrollContentBackground(.hidden)
         .task {
             guard model.user != nil else { loading = false; return }
