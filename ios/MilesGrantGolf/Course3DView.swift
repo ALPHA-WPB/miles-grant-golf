@@ -220,10 +220,19 @@ struct HoleSceneBuilder {
     private func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
     private func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
 
-    private func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
+    func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
         let m = frame.meters(c)
         return SCNVector3(Float(m.x), Float(ground(c) + lift), Float(-m.y))
     }
+
+    /// Scene point (x east, y up, z south) back to latitude/longitude.
+    func coordinate(scene p: SCNVector3) -> Coordinate { frame.coordinate(x: Double(p.x), y: Double(-p.z)) }
+
+    /// Local meters (x east, y north) of a coordinate in this hole's frame.
+    func meters(_ c: Coordinate) -> (x: Double, y: Double) { let m = frame.meters(c); return (m.x, m.y) }
+
+    /// Ground height in meters at a coordinate (true scale).
+    func groundHeight(_ c: Coordinate) -> Double { ground(c) }
 
     /// Local-meter rectangle (x east, y north).
     struct Rect { var minX, minY, maxX, maxY: Double
@@ -368,7 +377,9 @@ struct HoleSceneBuilder {
         m.diffuse.wrapS = .clamp
         m.diffuse.wrapT = .clamp
         geo.firstMaterial = m
-        return (SCNNode(geometry: geo), idx.count / 3)
+        let node = SCNNode(geometry: geo)
+        node.name = "ground"
+        return (node, idx.count / 3)
     }
 
     /// Flat ground out to the horizon beyond the coarse ring, lost in the haze. It sits just under the lowest ground

@@ -98,6 +98,14 @@ public final class APIClient: Sendable {
         return try await send("/api/pins/\(hole)", method: "PUT", body: body, as: PinsResponse.self).pins
     }
 
+    /// Whether the signed-in golfer is an admin (the Worker's admin page answers only for admins).
+    /// The admin list itself lives only on the server.
+    public func isAdmin() async -> Bool {
+        struct Anything: Decodable { init(from decoder: Decoder) throws {} }
+        guard isSignedIn else { return false }
+        return (try? await send("/api/admin/users", as: Anything.self)) != nil
+    }
+
     // MARK: Plumbing
 
     struct Empty: Encodable {}
