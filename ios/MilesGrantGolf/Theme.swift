@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The website's look (www.milesgrant.golf): dark green panels with gold borders, cream text, gold accents.
-/// Every Play-screen control uses these so the app matches the website screen for screen.
+/// Website layout and colours (www.milesgrant.golf), drawn in Apple glass: cream text and gold accents over
+/// translucent glass panels. Every Play-screen control uses these so the app matches the website screen for screen.
 enum MG {
     static let gold = Color(red: 0.831, green: 0.686, blue: 0.216)        // #d4af37
     static let goldSoft = Color(red: 0.788, green: 0.659, blue: 0.298)    // #c9a84c
@@ -31,16 +31,37 @@ enum MG {
     }
 }
 
-/// The website's floating panel: translucent dark green, rounded, thin gold border.
+/// Floating panel in Apple's glass style, laid out like the website's boxes (owner's choice 2026-12-11:
+/// "Website layout, Apple-style glass"). iOS 26 draws Liquid Glass; iOS 18-25 falls back to a frosted material.
+/// A full gold `border` still marks a highlighted box (current hole, a toggle that is on); any other border
+/// becomes a thin glass edge. A non-default `fill` means a modal card, drawn a little darker so text stays readable.
 struct MGPanel: ViewModifier {
     var radius: CGFloat = 16
     var border: Color = MG.gold.opacity(0.55)
     var fill: Color = MG.deep.opacity(0.86)
+
+    private var highlighted: Bool { border == MG.gold }
+    private var modal: Bool { fill != MG.deep.opacity(0.86) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+
     func body(content: Content) -> some View {
-        content
-            .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(border, lineWidth: 1.5))
-            .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+        glass(content)
+            .overlay(
+                shape.strokeBorder(highlighted ? MG.gold : Color.white.opacity(0.22),
+                                   lineWidth: highlighted ? 1.5 : 0.75)
+            )
+            .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private func glass(_ content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.tint(.black.opacity(modal ? 0.45 : 0.22)), in: shape)
+        } else {
+            content
+                .background(modal ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.ultraThinMaterial), in: shape)
+                .background(Color.black.opacity(modal ? 0.35 : 0.18), in: shape)
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        }
     }
 }
 
@@ -75,10 +96,12 @@ struct MGGoldButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(MG.gold.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
     }
 }
 
-/// Outline button on a dark panel (website "Keep playing", "Pick a different hole").
+/// Secondary button ("Keep playing", "Pick a different hole"): website size and place, Apple glass surface.
 struct MGOutlineButtonStyle: ButtonStyle {
     var color: Color = MG.mist
     func makeBody(configuration: Configuration) -> some View {
@@ -87,8 +110,8 @@ struct MGOutlineButtonStyle: ButtonStyle {
             .foregroundStyle(color)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 13)
-            .background(Color.white.opacity(configuration.isPressed ? 0.10 : 0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MG.line, lineWidth: 1))
+            .mgPanel(radius: 14)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
