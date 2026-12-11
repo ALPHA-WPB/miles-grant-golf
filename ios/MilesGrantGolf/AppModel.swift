@@ -423,7 +423,7 @@ final class AppModel {
         shots = s.shots ?? [:]
         phoneShots = s.phoneShots ?? [:]
         skipped = Set(s.skipped ?? [])
-        holeComplete = s.holeComplete ?? false
+        holeComplete = (s.holeComplete ?? false) && (scores[currentHole] != nil || skipped.contains(currentHole))
         // A round in progress goes straight back to its hole, like the website after a reload.
         if playing { onHoleScreen = true }
     }

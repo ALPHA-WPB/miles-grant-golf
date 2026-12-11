@@ -42,6 +42,9 @@ struct SatelliteHoleMap: UIViewRepresentable {
     func updateUIView(_ map: MKMapView, context: Context) {
         let c = context.coordinator
         c.parent = self
+        // Keep the Apple Maps logo and Legal link above the score dock instead of hidden under it.
+        let legalBottom = max(0, padding.bottom - 40)
+        if map.layoutMargins.bottom != legalBottom { map.layoutMargins.bottom = legalBottom }
         let frameKey = "\(hole.number)-\(tee.rawValue)-\(recenter)-\(approach)-\(Int(padding.top))-\(Int(padding.bottom))"
         if c.frameKey != frameKey {
             let animated = c.frameKey != nil
@@ -54,6 +57,14 @@ struct SatelliteHoleMap: UIViewRepresentable {
 
     /// Tee at the bottom, green at the top; inside 100 yds, just you and the green.
     private func frame(_ map: MKMapView, animated: Bool) {
+        // The first update comes before the map has a size; framing then would shift the centre by
+        // (panel space / 0) and park the camera out over the ocean. Wait for layout instead.
+        guard map.bounds.height > 50 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak map] in
+                if let map { frame(map, animated: false) }
+            }
+            return
+        }
         let t = hole.tee(tee).coordinate
         let from = approach ? me! : t
         let heading = Geo.bearing(t, hole.green)

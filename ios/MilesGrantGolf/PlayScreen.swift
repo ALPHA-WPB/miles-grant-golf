@@ -145,8 +145,22 @@ struct PlayScreen: View {
 
     // MARK: Floating controls
 
+    /// Top block (hole bar, boxes, strip) pinned to the top and bottom block (3D pad, swing button, score dock)
+    /// pinned to the bottom as two layers, so on a short phone they can't push each other off the screen.
     private func overlays(_ hole: Hole) -> some View {
-        VStack(spacing: 0) {
+        ZStack {
+            VStack(spacing: 0) {
+                topBlock(hole)
+                Spacer(minLength: 0)
+            }
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                bottomBlock(hole)
+            }
+        }
+    }
+
+    @ViewBuilder private func topBlock(_ hole: Hole) -> some View {
             VStack(spacing: 8) {
                 HStack(alignment: .top, spacing: 8) {
                     HoleBar(hole: hole, onPick: { showPicker = true })
@@ -175,29 +189,36 @@ struct PlayScreen: View {
             }
             .padding(.horizontal, 10)
             .padding(.top, 8)
+    }
 
-            Spacer(minLength: 0)
-
-            HStack(alignment: .bottom) {
-                if is3D, view3D.scene != nil { Hole3DControls(controller: view3D) }
-                Spacer(minLength: 6)
-                VStack(alignment: .trailing, spacing: 12) {
-                    if !is3D {
-                        Button { recenter += 1 } label: {
-                            Image(systemName: "scope").font(.system(size: 20, weight: .bold)).foregroundStyle(MG.gold)
-                                .frame(width: 52, height: 52).mgPanel(radius: 26, border: MG.gold)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Recenter the hole")
+    @ViewBuilder private func bottomBlock(_ hole: Hole) -> some View {
+            Group {
+                if is3D, view3D.scene != nil {
+                    Hole3DControls(controller: view3D) {
+                        if !model.holeComplete { SwingButton() }
                     }
-                    if !model.holeComplete { SwingButton() }
+                } else {
+                    HStack(alignment: .bottom) {
+                        if !is3D { recenterButton }
+                        Spacer(minLength: 6)
+                        if !model.holeComplete { SwingButton() }
+                    }
                 }
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
 
             dock(hole)
-        }
+    }
+
+    /// Satellite map only: frame the hole again.
+    private var recenterButton: some View {
+                        Button { recenter += 1 } label: {
+                            Image(systemName: "scope").font(.system(size: 20, weight: .bold)).foregroundStyle(MG.gold)
+                                .frame(width: 52, height: 52).mgPanel(radius: 26, border: MG.gold)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Recenter the hole")
     }
 
     private func sideBoxes(_ hole: Hole) -> some View {
@@ -265,6 +286,14 @@ struct PlayScreen: View {
             .frame(width: 128)
             .mgPanel(radius: 16)
 
+            if model.scoring {
+                Button { showScorecard = true } label: {
+                    Label("Card", systemImage: "list.number").font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.cream)
+                        .frame(width: 128, height: 40).mgPanel(radius: 14)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Show the scorecard")
+            }
             if model.isAdmin {
                 Button { showPinSetter = true } label: {
                     Text("📍 Set pin").font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.gold)
@@ -277,7 +306,7 @@ struct PlayScreen: View {
     }
 
     private var edgeStrip: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             if let w = model.weather {
                 stripButton(label: "Temp", value: "\(w.tempF)°") { showForecast = true }
             }
@@ -300,12 +329,8 @@ struct PlayScreen: View {
                 .foregroundStyle(MG.cream)), on: !is3D) { model.radarOn = false; mapMode = "2d" }
             stripButton(label: "3D", value: nil, icon: AnyView(Image(systemName: "flag.fill").font(.system(size: 14))
                 .foregroundStyle(is3D ? .black : MG.cream)), on: is3D) { model.radarOn = false; mapMode = "3d" }
-            if model.scoring {
-                stripButton(label: "Card", value: nil, icon: AnyView(Image(systemName: "list.number").font(.system(size: 15))
-                    .foregroundStyle(MG.cream))) { showScorecard = true }
-            }
         }
-        .frame(width: 62)
+        .frame(width: 58)
     }
 
     private func rainText(_ m: Int?) -> String {
@@ -330,7 +355,7 @@ struct PlayScreen: View {
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
             }
-            .frame(width: 62, height: 54)
+            .frame(width: 58, height: 48)
             .mgPanel(radius: 14, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
         }
         .buttonStyle(.plain)
@@ -515,10 +540,10 @@ struct SwingButton: View {
         Button { model.markShot() } label: {
             Text(!hasGPS ? (model.location.coordinate == nil ? "Finding GPS…" : "GPS too rough")
                  : active ? "TAP AT\nBALL" : "TAP\nBEFORE\nSWING")
-                .font(.system(size: hasGPS ? 20 : 15, weight: .black))
+                .font(.system(size: hasGPS ? 18 : 14, weight: .black))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(hasGPS ? .black : MG.mist)
-                .frame(width: 128, height: 128)
+                .frame(width: 112, height: 112)
                 .background(Circle().fill(!hasGPS ? MG.panel : active ? MG.player : MG.gold))
                 .overlay(Circle().stroke(active ? .white : MG.gold, lineWidth: active ? 4 : 2))
                 .shadow(color: .black.opacity(0.4), radius: 8, y: 3)

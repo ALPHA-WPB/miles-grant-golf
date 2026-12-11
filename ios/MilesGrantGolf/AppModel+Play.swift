@@ -167,6 +167,7 @@ extension AppModel {
         holeComplete = scores[number] != nil || skipped.contains(number)
         holePrompt = nil
         teeCandidate = nil
+        saveRound()     // goToHole saved before holeComplete changed; save again so a relaunch matches
     }
 
     /// A hole picked by hand: don't then offer a tee you're standing next to (website `pickHole`).

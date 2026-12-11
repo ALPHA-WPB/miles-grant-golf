@@ -304,8 +304,11 @@ struct Hole3DSceneView: UIViewRepresentable {
 
 /// The website's 3D controls: fly-along slider with TEE and FLY on the left edge, and the button pad
 /// (ANGLE, tilt, RESET, raise/lower, look up/down; turn and forward/back) along the bottom left.
-struct Hole3DControls: View {
+/// `accessory` (the swing button) sits above the pad on the right, so slider + pad + swing button fit
+/// across even the narrowest iPhone instead of pushing the whole Play screen wider than the phone.
+struct Hole3DControls<Accessory: View>: View {
     let controller: Hole3DController
+    @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
@@ -317,7 +320,11 @@ struct Hole3DControls: View {
                 }
                 .accessibilityLabel("Replay the fly-over")
             }
-            pad
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 10) {
+                accessory()
+                pad
+            }
         }
     }
 
@@ -338,7 +345,7 @@ struct Hole3DControls: View {
                 controller.scrub(to: t)
             })
         }
-        .frame(width: 52, height: 220)
+        .frame(width: 52, height: 180)
         .mgPanel(radius: 14)
         .accessibilityElement()
         .accessibilityLabel("Fly along the hole")

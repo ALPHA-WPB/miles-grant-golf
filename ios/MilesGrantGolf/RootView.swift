@@ -105,7 +105,7 @@ struct RootView: View {
     private func tabButton(_ icon: String, _ label: String, active: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 22))
+                Image(systemName: icon).font(.system(size: 22)).frame(height: 26)
                 Text(label).font(.system(size: 14, weight: .semibold))
             }
             .foregroundStyle(active ? MG.gold : MG.mist)

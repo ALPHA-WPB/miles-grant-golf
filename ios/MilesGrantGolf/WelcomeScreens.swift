@@ -11,7 +11,12 @@ struct AuthScreen: View {
 
     var body: some View {
         ZStack {
-            Image("CourseBackground").resizable().scaledToFill().ignoresSafeArea().opacity(0.35)
+            // Fill behind everything without widening the layout (a bare scaledToFill image would push the
+            // buttons and the Help pill off the screen edges).
+            Color.clear
+                .overlay { Image("CourseBackground").resizable().scaledToFill().opacity(0.35) }
+                .clipped()
+                .ignoresSafeArea()
             LinearGradient(colors: [MG.deep.opacity(0.6), MG.deep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
             VStack(spacing: 16) {
                 HStack {
