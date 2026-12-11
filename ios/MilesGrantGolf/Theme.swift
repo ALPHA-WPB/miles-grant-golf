@@ -41,11 +41,14 @@ struct MGPanel: ViewModifier {
     var fill: Color = MG.deep.opacity(0.86)
 
     private var highlighted: Bool { border == MG.gold }
-    private var modal: Bool { fill != MG.deep.opacity(0.86) }
+    /// A gold fill marks a button that is on (the active Sat / 3D / Radar toggle): gold glass, black text.
+    private var accent: Bool { fill == MG.gold }
+    private var modal: Bool { !accent && fill != MG.deep.opacity(0.86) }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     func body(content: Content) -> some View {
         glass(content)
+            .contentShape(shape)        // the whole box takes taps, not just its text and icon
             .overlay(
                 shape.strokeBorder(highlighted ? MG.gold : Color.white.opacity(0.22),
                                    lineWidth: highlighted ? 1.5 : 0.75)
@@ -54,7 +57,13 @@ struct MGPanel: ViewModifier {
     }
 
     @ViewBuilder private func glass(_ content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if accent {
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.tint(MG.gold), in: shape)
+            } else {
+                content.background(MG.gold, in: shape).shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            }
+        } else if #available(iOS 26.0, *) {
             content.glassEffect(.regular.tint(.black.opacity(modal ? 0.45 : 0.22)), in: shape)
         } else {
             content
