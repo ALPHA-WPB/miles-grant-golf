@@ -38,7 +38,7 @@ export function PrivacyTerms({ onClose }) {
       style={{position:"fixed", inset:0, zIndex:4500, background:"#06140c", overflowY:"auto", fontFamily:"'Inter',sans-serif", color:"#f0ead6", textAlign:"left"}}>
       <div style={{maxWidth:560, margin:"0 auto", padding:"max(env(safe-area-inset-top),24px) 1.25rem 7rem"}}>
         <h2 style={{fontFamily:"'Playfair Display',serif", fontSize:30, color:"#d4af37", textAlign:"center", marginBottom:4}}>Privacy &amp; Terms</h2>
-        <p style={{textAlign:"center", fontSize:14, color:"#c8d8cc", marginBottom:18}}>The Unofficial Miles Grant Golf Companion App · Updated December 2026</p>
+        <p style={{textAlign:"center", fontSize:14, color:"#c8d8cc", marginBottom:18}}>MG GOLF · The unofficial Miles Grant golf companion app · Updated December 2026</p>
         <div style={{display:"flex", flexDirection:"column", gap:12}}>
           {SECTIONS.map(([t, b]) => (
             <div key={t} style={{background:"rgba(255,255,255,0.05)", border:"1px solid rgba(212,175,55,0.3)", borderRadius:14, padding:"14px 16px"}}>

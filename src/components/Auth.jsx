@@ -1,92 +1,250 @@
 import LegalFooter from "./PrivacyTerms";
+import ContactCreator from "./ContactCreator";
 import { APP_VERSION } from "../lib/version";
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authService } from '../services/authService';
+import { api } from '../lib/api';
+import './openingScene.js';
 
+// MG GOLF opening screen (same design as the iPhone app): course photo with the pond, fountain, ripples,
+// birds and drifting clouds; cup sound on open, driver sound on sign-in; Sound on/off pill.
 const css = `
-  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Inter:wght@400;500;600&display=swap');
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body, #root { height: 100%; }
-  .auth-bg { position: fixed; inset: 0; background-image: url('/course-bg.jpg'); background-size: cover; background-position: center 30%; }
-  .auth-overlay { position: fixed; inset: 0; background: linear-gradient(to bottom, rgba(5,16,10,0.2) 0%, rgba(5,16,10,0.97) 52%); }
-  .auth-card { background: rgba(255,255,255,0.05); border: 0.5px solid rgba(255,255,255,0.12); border-radius: 20px; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
-  .auth-input { width: 100%; background: rgba(10,28,18,0.8); border: 0.5px solid rgba(45,90,61,0.8); border-radius: 10px; color: #f0ead6; font-size: 15px; padding: 12px 14px; font-family: 'Inter',sans-serif; outline: none; }
-  .auth-input:focus { border-color: rgba(201,168,76,0.6); }
-  .auth-input::placeholder { color: #4a6a54; }
-  .auth-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; font-family: 'Inter',sans-serif; }
-  .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-  .auth-btn-primary { background: linear-gradient(135deg, #c9a84c, #b8952f); color: #0f2818; }
-  .auth-btn-guest { background: rgba(74,222,128,0.12); border: 1.5px solid rgba(74,222,128,0.5) !important; color: #4ade80; font-size: 18px; padding: 18px; }
-  .auth-btn-social { background: rgba(255,255,255,0.08); border: 0.5px solid rgba(255,255,255,0.2) !important; color: #f0ead6; display: flex; align-items: center; justify-content: center; gap: 10px; }
-  .auth-divider { display: flex; align-items: center; gap: 12px; color: #4a6a54; font-size: 11px; }
-  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 0.5px; background: rgba(255,255,255,0.12); }
-  .auth-help-btn { position: fixed; top: max(env(safe-area-inset-top),14px); right: 16px; z-index: 10; height: 36px; padding: 0 13px 0 11px; border-radius: 18px; display: flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.1); border: 0.5px solid rgba(255,255,255,0.25); color: #f0ead6; font: 700 14px Inter,sans-serif; cursor: pointer; }
-  .auth-help-btn .q { font: 700 18px 'Playfair Display',serif; line-height: 1; }
+  .mg-open { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(8rem,1fr) auto;
+    isolation: isolate; color: #fcf8ef; font-family: system-ui, -apple-system, 'Inter', sans-serif; overflow: hidden; }
+  .mg-open *, .mg-open *::before, .mg-open *::after { box-sizing: border-box; }
+  .mg-open p, .mg-open h1 { margin: 0; }
+  .mg-open button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .mg-open button:focus-visible, .mg-open input:focus-visible { outline: 2px solid #efd099; outline-offset: 3px; }
+  .mg-back, .mg-back > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mg-back { pointer-events: none; z-index: -1; background: #192016; }
+  .mg-back img { object-fit: cover; object-position: 64% center; }
+  .mg-shade { background: linear-gradient(180deg, #161a12ab 0%, #14180f26 24%, #1a1b0e12 52%, #10190fc9 80%, #10180ff5 100%); }
+  .mg-bar { padding: max(1.1rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) 0 max(1.1rem, env(safe-area-inset-left));
+    display: flex; justify-content: flex-end; gap: .5rem; }
+  .mg-pill { background: #171c15b8; border: 1px solid #fff4df42; border-radius: 999px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: #fcf8ef; min-height: 2.8rem; padding: .35rem .9rem; font-size: .8rem; font-weight: 650; white-space: nowrap; }
+  .mg-brand { display: grid; place-items: center; align-self: start; margin: clamp(2.2rem,9vh,6.85rem) 0 1.6rem; user-select: none; text-shadow: 0 3px 30px #17180f99; }
+  .mg-logo { margin: 0; text-align: center; font-weight: 900; letter-spacing: -.085em; line-height: .77; font-size: clamp(4.9rem,12vw,10rem); }
+  .mg-logo span { display: block; font-size: .35em; padding-left: .45em; letter-spacing: .46em; margin-top: .57em; }
+  .mg-access { width: min(100%,28rem); justify-self: center; padding: 0 1.45rem max(1.1rem,env(safe-area-inset-bottom)); text-align: center; }
+  .mg-actions { display: grid; gap: .45rem; }
+  .mg-actions button { position: relative; min-height: 2.9rem; border: 1px solid transparent; border-radius: .55rem; font-size: .95rem; font-weight: 730; padding-inline: 2.5rem; }
+  .mg-actions button:disabled { opacity: .6; cursor: default; }
+  .mg-google { background: #fff; color: #242424; }
+  .mg-apple { background: #171a16; color: #fff; border-color: #ffffff69 !important; }
+  .mg-second { background: #1d251ac9; color: #fcf8ef; border-color: #eae2cc66 !important; }
+  .mg-gold { background: #efd099; color: #1a1f14; }
+  .mg-link { background: none; border: none; color: #ede6d5; font-size: .8rem; text-decoration: underline; text-underline-offset: .17em; padding: .35rem; }
+  .mg-provider { position: absolute; width: 1.14rem; height: 1.14rem; left: .9rem; top: 50%; transform: translateY(-50%); }
+  .mg-status { font-size: .9rem; font-weight: 700; color: #efd099; margin: 0 0 .5rem; line-height: 1.3; min-height: 1em; text-shadow: 0 1px 3px #000, 0 0 14px #000c; }
+  .mg-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; }
+  .mg-input { width: 100%; min-height: 2.9rem; border-radius: .55rem; border: 1px solid #eae2cc66; background: #10170ee0; color: #fcf8ef; padding: 0 .9rem; font-size: 16px; }
+  .mg-input::placeholder { color: #a9b29c; }
+  .mg-ver { font-size: .7rem; color: #cfc8b6; margin-top: .35rem; }
+  @media (hover:hover) { .mg-open button:hover { filter: brightness(1.1); } }
+  @media (max-height:600px) { .mg-brand { margin: .8rem 0 .3rem; } .mg-logo { font-size: 3.6rem; } }
 `;
+
+function soundPref() {
+  try { return localStorage.getItem('mgg_sound') !== 'off'; } catch { return true; }
+}
+
+function useOpeningScene(canvasRef, imgRef) {
+  useEffect(() => {
+    const canvas = canvasRef.current, course = imgRef.current;
+    if (!canvas || !course || !globalThis.MGGolfMotion) return;
+    const ctx = canvas.getContext('2d');
+    const cloud = new Image();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let width = 0, height = 0, frame = 0, start;
+    const render = (t) => {
+      cancelAnimationFrame(frame);
+      if (course.naturalWidth && width) {
+        start ??= t;
+        const moving = !reduce.matches;
+        ctx.clearRect(0, 0, width, height);
+        globalThis.MGGolfMotion.render(ctx, width, height, {
+          course: { image: course, width: course.naturalWidth, height: course.naturalHeight },
+          cloud: cloud.naturalWidth ? cloud : null,
+        }, moving ? (t - start) / 1000 : 7, moving);
+      }
+      if (!reduce.matches && !document.hidden) frame = requestAnimationFrame(render);
+    };
+    const layout = () => {
+      width = canvas.clientWidth; height = canvas.clientHeight;
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = width * dpr; canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      render(performance.now());
+    };
+    const wake = () => render(performance.now());
+    course.addEventListener('load', layout);
+    cloud.addEventListener('load', layout);
+    cloud.src = '/opening/cloud.png';
+    addEventListener('resize', layout);
+    document.addEventListener('visibilitychange', wake);
+    reduce.addEventListener?.('change', wake);
+    layout();
+    return () => {
+      cancelAnimationFrame(frame);
+      course.removeEventListener('load', layout);
+      removeEventListener('resize', layout);
+      document.removeEventListener('visibilitychange', wake);
+      reduce.removeEventListener?.('change', wake);
+    };
+  }, [canvasRef, imgRef]);
+}
+
+function EmailSignIn({ onBack, onDone, playDriver }) {
+  const [mode, setMode] = useState('signin'); // signin | register | forgot | reset
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setMsg('');
+    try {
+      if (mode === 'forgot') {
+        await api('/api/auth/password/reset-request', { method: 'POST', body: { email } });
+        setMode('reset'); setMsg('If that email has an account, a 6-digit code is on its way.');
+      } else {
+        const path = mode === 'register' ? 'register' : mode === 'reset' ? 'reset' : 'login';
+        const body = mode === 'register' ? { email, password, name } : mode === 'reset' ? { email, code, password } : { email, password };
+        await api(`/api/auth/password/${path}`, { method: 'POST', body });
+        playDriver();
+        onDone();
+      }
+    } catch (err) {
+      setMsg(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title = { signin: 'Sign in with email', register: 'Create a free account', forgot: 'Reset your password', reset: 'Enter your code' }[mode];
+  return (
+    <form onSubmit={submit} className="mg-actions" aria-label={title}>
+      <p className="mg-status" role="status">{msg || title}</p>
+      {mode === 'register' && <input className="mg-input" placeholder="Your name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />}
+      <input className="mg-input" type="email" required placeholder="Email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} />
+      {mode === 'reset' && <input className="mg-input" inputMode="numeric" required placeholder="6-digit code" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} />}
+      {mode !== 'forgot' && <input className="mg-input" type="password" required minLength={mode === 'signin' ? undefined : 8}
+        placeholder={mode === 'signin' ? 'Password' : 'New password (8+ characters)'}
+        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} />}
+      <button className="mg-gold" type="submit" disabled={busy}>
+        {busy ? 'One moment…' : { signin: 'Sign in', register: 'Create account', forgot: 'Send code', reset: 'Set password and sign in' }[mode]}
+      </button>
+      <div className="mg-links">
+        {mode === 'signin' && <>
+          <button type="button" className="mg-link" onClick={() => { setMode('register'); setMsg(''); }}>Create an account</button>
+          <button type="button" className="mg-link" onClick={() => { setMode('forgot'); setMsg(''); }}>Forgot password?</button>
+        </>}
+        {mode !== 'signin' && <button type="button" className="mg-link" onClick={() => { setMode('signin'); setMsg(''); }}>I have a password</button>}
+        <button type="button" className="mg-link" onClick={onBack}>Back</button>
+      </div>
+    </form>
+  );
+}
 
 export default function Auth({ onGuest, onShowInstructions }) {
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState(false);
+  const [contact, setContact] = useState(false);
+  const [sound, setSound] = useState(soundPref);
+  const [blocked, setBlocked] = useState(false);
+  const canvasRef = useRef(null);
+  const imgRef = useRef(null);
+  const clips = useRef(null);
+  useOpeningScene(canvasRef, imgRef);
 
-  function handleGoogle() {
-    setLoading(true);
-    authService.signInWithGoogle();
+  const playCup = () => {
+    const c = clips.current;
+    if (!c || c.cupPlayed) return;
+    c.cup.currentTime = 0;
+    c.cup.play().then(() => { c.cupPlayed = true; setBlocked(false); }).catch(() => setBlocked(true));
+  };
+
+  // Cup on open. Browsers often block sound until the first tap; the pill then reads "Enable sound".
+  useEffect(() => {
+    const c = { cup: new Audio('/opening/cup.wav'), driver: new Audio('/opening/driver.wav'), cupPlayed: false };
+    c.cup.preload = c.driver.preload = 'auto';
+    clips.current = c;
+    if (soundPref()) playCup();
+    return () => { c.cup.pause(); };
+  }, []);
+
+  function toggleSound() {
+    const next = blocked ? true : !sound;
+    setSound(next); setBlocked(false);
+    try { localStorage.setItem('mgg_sound', next ? 'on' : 'off'); } catch { /* private mode */ }
+    const c = clips.current;
+    if (!c) return;
+    if (next) { c.cupPlayed = false; playCup(); } else { c.cup.pause(); c.driver.pause(); }
   }
 
-  function handleApple() {
-    setLoading(true);
-    authService.signInWithApple();
-  }
+  const playDriver = () => {
+    const c = clips.current;
+    if (!sound || !c) return;
+    c.cup.pause();
+    c.driver.currentTime = 0;
+    c.driver.play().catch(() => {});
+  };
+
+  // Let the driver sound start before the page leaves for Google or Apple.
+  const go = (fn) => { setLoading(true); playDriver(); setTimeout(fn, sound ? 450 : 0); };
 
   return (
-    <div style={{position:"relative", height:"100dvh", overflow:"hidden", fontFamily:"'Inter',sans-serif", color:"#f0ead6"}}>
+    <main className="mg-open">
       <style>{css}</style>
-      <div className="auth-bg" />
-      <div className="auth-overlay" />
-      {onShowInstructions && (
-        <button className="auth-help-btn" onClick={onShowInstructions} aria-label="How this app works"><span className="q">?</span>Help</button>
-      )}
-      <div style={{position:"relative", zIndex:2, height:"100dvh", display:"flex", flexDirection:"column", justifyContent:"flex-end", padding:"0 1.25rem", paddingBottom:"max(env(safe-area-inset-bottom),28px)"}}>
-        <div style={{textAlign:"center", marginBottom:"1rem"}}>
-          <h1 style={{fontFamily:"'Playfair Display',serif", fontSize:38, fontWeight:700, color:"#fff", lineHeight:1.05, marginBottom:6, textShadow:"0 2px 20px rgba(0,0,0,0.8)"}}>
-            Miles Grant<br/>Golf
-          </h1>
-          <p style={{fontSize:10, color:"rgba(201,168,76,0.95)", letterSpacing:"0.08em", textTransform:"uppercase"}}>The Unofficial Golf Companion App</p>
-        </div>
-
-        <div className="auth-card" style={{padding:"1.5rem"}}>
-          <p style={{fontSize:18, fontWeight:700, color:"#c9a84c", marginBottom:16, fontFamily:"'Playfair Display',serif"}}>
-            Sign in or create a free account
-          </p>
-          <div style={{display:"flex", gap:10, marginBottom:14}}>
-            <button className="auth-btn auth-btn-social" style={{flex:1, padding:"12px 0"}} onClick={handleGoogle} disabled={loading}>
-              <svg width="18" height="18" viewBox="0 0 18 18">
-                <path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.84-1.6 2.41v2h2.6c1.52-1.4 2.4-3.46 2.4-5.9 0-.57-.05-1.12-.17-1.51z"/>
-                <path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2c-.71.48-1.63.76-2.7.76-2.07 0-3.83-1.4-4.46-3.29H1.86v2.07C3.18 15.27 5.92 17 8.98 17z"/>
-                <path fill="#FBBC05" d="M4.52 10.53c-.16-.48-.25-.99-.25-1.53s.09-1.05.25-1.53V5.4H1.86A8.01 8.01 0 001 9c0 1.29.31 2.51.86 3.6l2.66-2.07z"/>
-                <path fill="#EA4335" d="M8.98 3.58c1.17 0 2.22.4 3.04 1.2l2.28-2.27C12.95 1.19 11.14.4 8.98.4 5.92.4 3.18 2.13 1.86 4.6L4.52 6.67c.63-1.89 2.39-3.09 4.46-3.09z"/>
-              </svg>
-              Google
-            </button>
-            <button className="auth-btn auth-btn-social" style={{flex:1, padding:"12px 0"}} onClick={handleApple} disabled={loading}>
-              <svg width="17" height="18" viewBox="0 0 814 1000" fill="#f0ead6">
-                <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105-57.8-155.5-127.4C46 376.6 0 290.3 0 208.3 0 84.9 68.7 19.3 135.2 19.3c65.4 0 108.2 43.5 159.3 43.5 47.9 0 97.8-45.7 166.8-45.7 65.5 0 137.8 38.1 188.4 120.3zm-214.3-97.9c-26 28.6-65.1 50.4-104.3 50.4-6.5 0-13-.6-18.4-1.9-.6-5.2-.6-10.4-.6-15.6 0-48.7 25.4-99.1 58.6-131.7 33.2-33.2 87.5-57.8 133.6-59.1 1.3 6.5 1.9 12.9 1.9 19.4 0 48-19.4 95.8-70.8 138.5z"/>
-              </svg>
-              Apple
-            </button>
-          </div>
-
-          <button className="auth-btn auth-btn-guest" onClick={onGuest} disabled={loading} style={{marginBottom:4}}>
-            ⛳ Continue as Guest
-          </button>
-          <p style={{fontSize:11, color:"#7a9e84", textAlign:"center", marginTop:8, lineHeight:1.5}}>
-            <b style={{color:"#c8d8cc"}}>Guest:</b> play free — nothing is saved.<br />
-            <b style={{color:"#c8d8cc"}}>Free account:</b> saves your rounds and puts you on the club leaderboard.
-          </p>
-
-          <LegalFooter style={{marginTop:14}} />
-          <p style={{fontSize:12, fontWeight:700, color:"#7a9e84", textAlign:"center", marginTop:8, letterSpacing:"0.04em"}}>Version {APP_VERSION}</p>
-        </div>
+      <div className="mg-back" aria-hidden="true">
+        <img ref={imgRef} src="/opening/course.jpg" alt="" />
+        <canvas ref={canvasRef} />
+        <div className="mg-shade" />
       </div>
-    </div>
+      <header className="mg-bar">
+        {onShowInstructions && <button type="button" className="mg-pill" onClick={onShowInstructions} aria-label="How this app works">? Help</button>}
+        <button type="button" className="mg-pill" onClick={toggleSound} aria-pressed={sound && !blocked}>
+          {!sound ? 'Sound off' : blocked ? 'Enable sound' : 'Sound on'}
+        </button>
+      </header>
+      <div className="mg-brand">
+        <h1 className="mg-logo" aria-label="MG GOLF">MG <span>GOLF</span></h1>
+      </div>
+      <section className="mg-access" aria-label="Account access">
+        {email ? (
+          <EmailSignIn onBack={() => setEmail(false)} playDriver={playDriver} onDone={() => window.location.replace('/')} />
+        ) : (
+          <div className="mg-actions">
+            <button className="mg-google" type="button" onClick={() => go(() => authService.signInWithGoogle())} disabled={loading}>
+              Continue with Google
+              <svg className="mg-provider" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.6 0 6.8 1.2 9.4 3.7l7-7C36.1 2.4 30.5 0 24 0 14.6 0 6.5 5.4 2.6 13.2l8.1 6.3C12.6 13.7 17.8 9.5 24 9.5Z"/>
+                <path fill="#4285F4" d="M46.9 24.5c0-1.6-.1-3.2-.4-4.9H24v9.2h12.9c-.6 3-2.2 5.5-4.8 7.2l7.8 6C44.5 37.8 46.9 31.8 46.9 24.5Z"/>
+                <path fill="#FBBC05" d="M10.7 28.5a14.4 14.4 0 0 1 0-9l-8.1-6.3a24 24 0 0 0 0 21.6l8.1-6.3Z"/>
+                <path fill="#34A853" d="M24 48c6.5 0 12-2.1 16-5.9l-7.9-6.1c-2.1 1.4-4.8 2.3-8.1 2.3-6.2 0-11.4-4.2-13.3-9.8l-8.1 6.3C6.5 42.6 14.6 48 24 48Z"/>
+              </svg>
+            </button>
+            <button className="mg-apple" type="button" onClick={() => go(() => authService.signInWithApple())} disabled={loading}>
+              Continue with Apple
+              <svg className="mg-provider" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path d="M17.1 12.3c0-2 1.7-3 1.8-3.1-.9-1.4-2.4-1.6-2.9-1.7-1.2-.1-2.4.8-3 .8-.7 0-1.7-.8-2.8-.8-1.4 0-2.7.8-3.4 2.1-1.4 2.4-.4 6 1 7.9.6.9 1.4 2 2.4 1.9 1 0 1.4-.6 2.8-.6 1.4 0 1.8.6 2.9.6 1.1 0 1.7-1 2.3-1.9.8-1 1-2.1 1.1-2.2-.1 0-2.2-.9-2.2-3Zm-1.9-6c.5-.7.9-1.6.8-2.5-.8 0-1.8.6-2.4 1.2-.5.5-1 1.4-.9 2.3.9.1 1.8-.4 2.5-1Z"/>
+              </svg>
+            </button>
+            <button className="mg-second" type="button" onClick={() => setEmail(true)} disabled={loading}>Continue with email</button>
+            <button className="mg-second" type="button" onClick={() => { playDriver(); onGuest(); }} disabled={loading}>Continue as guest</button>
+          </div>
+        )}
+        <LegalFooter style={{ marginTop: 12, fontSize: 11, color: '#ede6d5' }} />
+        <p className="mg-ver">
+          <button type="button" className="mg-link" onClick={() => setContact(true)}>Contact the creator</button>
+          {' · '}Version {APP_VERSION}
+        </p>
+        {contact && <ContactCreator onClose={() => setContact(false)} />}
+      </section>
+    </main>
   );
 }

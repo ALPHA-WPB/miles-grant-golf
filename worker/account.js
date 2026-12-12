@@ -1,7 +1,7 @@
 // Accounts beyond Google/Apple: email + password sign-in, per-account settings, friends, the
 // "Contact the creator" form and anonymous guest play counts. Tables: migrations/0004_recode.sql.
 import { now, json, error, readJson, sha256Hex, b64urlEncode, b64urlDecode, escapeHtml, missingSchema } from './util.js';
-import { startSession } from './auth.js';
+import { startSession, sessionJson } from './auth.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 const ITERATIONS = 100000; // the most PBKDF2 iterations Workers allow
@@ -56,7 +56,7 @@ export async function passwordRegister(request, env, ctx, onNewUser) {
       .bind(user.id, e, fullName, hash).run();
     ctx.waitUntil(onNewUser(user).catch(err => console.error('signup alert failed', err)));
   }
-  return json({ token: await startSession(env, user.id, 'password'), user: publicUser(user) });
+  { const token = await startSession(env, user.id, 'password'); return sessionJson(token, { token, user: publicUser(user) }); }
 }
 
 export async function passwordLogin(request, env) {
@@ -66,7 +66,7 @@ export async function passwordLogin(request, env) {
   if (!user || !user.password_hash || !(await verifyPassword(String(password || ''), user.password_hash))) {
     return error(401, "That email and password don't match.");
   }
-  return json({ token: await startSession(env, user.id, 'password'), user: publicUser(user) });
+  { const token = await startSession(env, user.id, 'password'); return sessionJson(token, { token, user: publicUser(user) }); }
 }
 
 /** Emails a 6-digit code. Always answers OK, so it can't be used to find out who has an account. */
@@ -110,7 +110,7 @@ export async function passwordReset(request, env) {
     env.DB.prepare(`DELETE FROM password_resets WHERE email = ?`).bind(e),
     env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
   ]);
-  return json({ token: await startSession(env, user.id, 'password'), user: publicUser(user) });
+  { const token = await startSession(env, user.id, 'password'); return sessionJson(token, { token, user: publicUser(user) }); }
 }
 
 // ---- Settings ----

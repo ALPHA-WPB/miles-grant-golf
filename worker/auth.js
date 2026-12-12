@@ -50,6 +50,11 @@ export async function startSession(env, userId, method = null) {
   return token;
 }
 
+/** JSON answer for a password sign-in: the token for the apps, plus the session cookie for the website. */
+export function sessionJson(token, body) {
+  return json(body, 200, { 'set-cookie': cookie(SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400 }) });
+}
+
 export async function signOut(request, env) {
   const token = sessionToken(request);
   if (token) await env.DB.prepare(`DELETE FROM sessions WHERE id = ?`).bind(await sha256Hex(token)).run();
