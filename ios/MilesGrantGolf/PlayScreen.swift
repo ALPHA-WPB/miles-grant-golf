@@ -109,6 +109,7 @@ struct PlayScreen: View {
                                     onTap: { p in
                                         // Like the website: a touch during the fly-over skips to the whole hole.
                                         if view3D.flying { view3D.skipFly(); return }
+                                        if view3D.gliding { return }
                                         if measure3D(at: p, hole: hole) { return }
                                         if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }
                                     })
@@ -121,15 +122,6 @@ struct PlayScreen: View {
                     .foregroundStyle(MG.deep)
                 } else {
                     HoleLoadingView(hole: hole)
-                }
-                if let r = view3D.rangefinder {
-                    VStack {
-                        RangefinderBadge(result: r,
-                                         onView: { view3D.lookFrom(r.spot, green: hole.green) },
-                                         onClose: { view3D.rangefinder = nil })
-                            .padding(.top, topHeight + 12)
-                        Spacer()
-                    }
                 }
             }
         } else if !MapConnectivity.shared.online || MapConnectivity.shared.tiles == .failed {
@@ -195,6 +187,12 @@ struct PlayScreen: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("How this app works")
+                }
+                // 3D tap-to-measure result, right under the hole bar where it can't be hidden behind the panels.
+                if is3D, let r = view3D.rangefinder {
+                    RangefinderBadge(result: r,
+                                     onView: { view3D.lookFrom(r.spot, green: hole.green) },
+                                     onClose: { view3D.rangefinder = nil })
                 }
                 if let alert = model.lightningAlert { LightningBanner(alert: alert) }
                 if model.longestToday > 0 { LongestPill(yards: model.longestToday) }

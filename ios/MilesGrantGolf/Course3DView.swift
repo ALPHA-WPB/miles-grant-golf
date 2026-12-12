@@ -149,6 +149,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
         keepCameraUpright(renderer)
         Self.scaleLabels(renderer)
+        Self.scaleMeasure(renderer)
         lock.lock(); defer { lock.unlock() }
         if last > 0 {
             let dt = time - last
@@ -201,6 +202,20 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             let d = simd_distance(eye, node.simdWorldPosition)
             let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
+        }
+    }
+
+    /// Keeps the tap-to-measure dot and lines readable from high above (where 1 m lines vanish) without turning
+    /// into a road when you stand at the spot (VIEW): everything scales with the camera's distance from the dot.
+    static func scaleMeasure(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let measure = renderer.scene?.rootNode.childNode(withName: "measure", recursively: false),
+              let dot = measure.childNode(withName: "dot", recursively: false)
+        else { return }
+        let k = min(6, max(0.25, simd_distance(cam.presentation.simdWorldPosition, dot.simdWorldPosition) / 120))
+        measure.enumerateHierarchy { node, _ in
+            guard let base = node.value(forKey: "mggThick") as? Float else { return }
+            let s = base * k
+            node.simdScale = node.geometry is SCNSphere ? SIMD3(repeating: s) : SIMD3(s, 1, s)
         }
     }
 
@@ -288,8 +303,8 @@ struct HoleSceneBuilder {
         let scene = SCNScene()
         scene.background.contents = Self.skyImage()
         scene.fogColor = UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1)
-        scene.fogStartDistance = 380
-        scene.fogEndDistance = 1500
+        scene.fogStartDistance = 650
+        scene.fogEndDistance = 1800
         scene.fogDensityExponent = 1.3
 
         let near = nearRect, far = farRect

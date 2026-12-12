@@ -48,7 +48,12 @@ final class Hole3DController {
     private var moveTask: Task<Void, Never>?
     let stats = FrameStats()
 
-    private var camera: SCNNode? { scene?.rootNode.childNode(withName: "camera", recursively: false) }
+    /// The camera being drawn. Once a finger touches the view, SceneKit's camera control may swap in its own copy of
+    /// the camera, so move whatever the view is looking through (moving the original then does nothing on screen).
+    private var camera: SCNNode? {
+        if let v = view, v.scene === scene, let pov = v.pointOfView, pov.camera != nil { return pov }
+        return scene?.rootNode.childNode(withName: "camera", recursively: false)
+    }
 
     // MARK: Loading
 
@@ -101,6 +106,7 @@ final class Hole3DController {
     /// Puts the camera on the fly-along path at `t` (the slider).
     func place(at t: Double) {
         guard let cam = camera, let path else { return }
+        glideTask?.cancel(); gliding = false
         progress = min(1, max(0, t))
         let pose = path.pose(at: progress)
         cam.removeAllActions()
@@ -154,10 +160,22 @@ final class Hole3DController {
         let view = angle == .ground && duration > 0 ? Angle.std : angle
         guard view != .ground else { place(at: 0); return }
         guard let cam = camera, let path else { return }
-        let mid = (path.tee + path.green) / 2
-        let dir = (path.green - path.tee) / path.length
+        // Frame from the back-most of the three tee boxes to the green, so blue, white and red all show.
+        var start = path.tee
+        if let b = builder {
+            for kind in TeeKind.allCases where b.hole.tees[kind.rawValue] != nil {
+                let m = b.meters(b.hole.tee(kind).coordinate)
+                let t = SIMD2(m.x, m.y)
+                if simd_length(path.green - t) > simd_length(path.green - start) { start = t }
+            }
+        }
+        let length = max(1, simd_length(path.green - start))
+        let dir = (path.green - start) / length
+        // Aim a little past halfway: the hole bar and yardage badge cover more of the top than the swing button covers below.
+        let mid = start + dir * length * 0.52
         let pitch = view.pitch * .pi / 180
-        let distance = max(180, path.length * 1.05)
+        // A little wider than tee-to-green: the floating panels cover the top and bottom of the screen.
+        let distance = max(180, length * 1.22)
         let midHeight = builder.map { b in b.groundHeight(b.coordinateFromLocal(x: mid.x, y: mid.y)) } ?? 0
         let back = SIMD2(-dir.x, -dir.y) * distance * sin(pitch)
         let eye = SIMD3(mid.x + back.x, mid.y + back.y, midHeight + distance * cos(pitch))
@@ -172,17 +190,33 @@ final class Hole3DController {
     /// Sets (or glides) the camera to a new position and aim.
     private func move(_ cam: SCNNode, to position: SCNVector3, duration: Double, aim: (SCNNode) -> Void) {
         cam.removeAllActions()
+        glideTask?.cancel(); gliding = false
         let probe = SCNNode()
         probe.position = position
         aim(probe)
         guard duration > 0 else { cam.position = position; cam.orientation = probe.orientation; return }
-        SCNTransaction.begin()
-        SCNTransaction.animationDuration = duration
-        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        cam.position = position
-        cam.orientation = probe.orientation
-        SCNTransaction.commit()
+        // Stepped on the main actor like the fly-over (an SCNTransaction animation started from a tap on the
+        // SCNView never redrew: the view only renders on change, so the camera froze mid fly-over).
+        let p0 = cam.simdPosition, q0 = cam.simdOrientation
+        let p1 = probe.simdPosition, q1 = probe.simdOrientation
+        glideTask?.cancel()
+        gliding = true
+        glideTask = Task { [weak self, weak cam] in
+            defer { if !Task.isCancelled { self?.gliding = false } }
+            let start = Date()
+            while !Task.isCancelled, let cam {
+                let t = min(1, Date().timeIntervalSince(start) / duration)
+                let e = Float(t * t * (3 - 2 * t))          // ease in and out
+                cam.simdPosition = simd_mix(p0, p1, SIMD3(repeating: e))
+                cam.simdOrientation = simd_slerp(q0, q1, e)
+                if t >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
     }
+    private var glideTask: Task<Void, Never>?
+    /// True while the camera glides to a new view (taps then wait, so a measure isn't taken from a moving camera).
+    private(set) var gliding = false
 
     /// VIEW on the rangefinder: stand at the measured spot at eye level (2 m, like the website) looking at the flag.
     func lookFrom(_ spot: Coordinate, green: Coordinate) {
@@ -267,7 +301,8 @@ final class Hole3DController {
     }
 
     /// A shot line laid along the ground, a little above it so it never sinks into a slope.
-    private func line(from a: Coordinate, to c: Coordinate, builder b: HoleSceneBuilder, color: UIColor) -> SCNNode {
+    private func line(from a: Coordinate, to c: Coordinate, builder b: HoleSceneBuilder, color: UIColor,
+                      thickness: Float? = nil) -> SCNNode {
         let node = SCNNode()
         let steps = max(1, Int(Geo.yards(a, c) / 8))
         var prev = b.point(a, lift: 0.6)
@@ -281,6 +316,7 @@ final class Hole3DController {
                 let seg = SCNNode(geometry: SCNCylinder(radius: 0.45, height: CGFloat(len)))
                 seg.geometry?.firstMaterial = m
                 seg.renderingOrder = 80
+                if let thickness { seg.setValue(thickness, forKey: "mggThick") }
                 seg.simdPosition = SIMD3((p.x + prev.x) / 2, (p.y + prev.y) / 2, (p.z + prev.z) / 2)
                 seg.simdOrientation = simd_quatf(from: SIMD3(0, 1, 0), to: v / len)
                 node.addChildNode(seg)
@@ -315,11 +351,11 @@ final class Hole3DController {
         clearMeasureMarks()
         guard let scene else { return }
         let node = SCNNode(); node.name = "measure"
-        node.addChildNode(line(from: from, to: spot, builder: b, color: UIColor(MG.gold)))
-        let on = line(from: spot, to: green, builder: b, color: UIColor(MG.gold).withAlphaComponent(0.6))
-        on.childNodes.forEach { $0.scale = SCNVector3(0.6, 1, 0.6) }
-        node.addChildNode(on)
+        node.addChildNode(line(from: from, to: spot, builder: b, color: UIColor(MG.gold), thickness: 1))
+        node.addChildNode(line(from: spot, to: green, builder: b, color: UIColor(MG.gold).withAlphaComponent(0.7), thickness: 0.65))
         let dot = SCNNode(geometry: SCNSphere(radius: 1.4))
+        dot.setValue(Float(1), forKey: "mggThick")
+        dot.name = "dot"
         let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = UIColor(MG.gold); m.readsFromDepthBuffer = false
         dot.geometry?.firstMaterial = m
         dot.renderingOrder = 95
@@ -362,6 +398,8 @@ struct Hole3DSceneView: UIViewRepresentable {
         v.defaultCameraController.interactionMode = .orbitTurntable
         // Calmer touch (owner, 2026-12-12: "too sensitive"): no flinging after the finger lifts.
         v.defaultCameraController.inertiaEnabled = false
+        // SceneKit's double tap snaps the camera back to where it started; two quick taps to measure would jump the view.
+        for g in v.gestureRecognizers ?? [] where (g as? UITapGestureRecognizer)?.numberOfTapsRequired == 2 { g.isEnabled = false }
         v.antialiasingMode = .multisampling4X
         v.preferredFramesPerSecond = 60
         v.delegate = controller.stats

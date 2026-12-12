@@ -80,9 +80,10 @@ struct SatelliteHoleMap: UIViewRepresentable {
                                             longitude: mid.longitude + shiftMeters * sin(back) / (111_320 * cos(mid.latitude * .pi / 180)))
         // Keep fingers on this hole: the view can't slide off to other holes or zoom far out (owner, 2026-12-12).
         let spots = TeeKind.allCases.map { hole.tee($0).coordinate } + [hole.green] + (me.map { Course.isOnCourse($0) ? [$0] : [] } ?? [])
-        let pts = spots.map { MKMapPoint($0.cl) }
+        let pts = spots.map { MKMapPoint($0.cl) } + [MKMapPoint(center)]   // the framed view itself must fit
         let perMeter = MKMapPointsPerMeterAtLatitude(hole.green.lat)
-        let pad = 250 * perMeter
+        // The camera centre may only wander 100 m past the tees, green and you, so the hole always stays on screen.
+        let pad = 100 * perMeter
         let box = MKMapRect(x: pts.map(\.x).min()! - pad, y: pts.map(\.y).min()! - pad,
                             width: pts.map(\.x).max()! - pts.map(\.x).min()! + 2 * pad,
                             height: pts.map(\.y).max()! - pts.map(\.y).min()! + 2 * pad)
