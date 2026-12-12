@@ -5,7 +5,9 @@ import {
 
 const SESSION_COOKIE = 'mgg_s';
 const STATE_COOKIE = 'mgg_oauth';
-const SESSION_DAYS = 90;
+const SESSION_DAYS = 365;
+// Each use renews a session that has less than this many days left, so regular players stay signed in for good.
+const RENEW_BELOW_DAYS = 300;
 
 const callbackUrl = provider => `https://${CANONICAL_HOST}/api/auth/${provider}/callback`;
 
@@ -20,17 +22,31 @@ function sessionToken(request) {
 export async function getSessionUser(request, env) {
   const token = sessionToken(request);
   if (!token) return null;
+  const id = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`
-  ).bind(await sha256Hex(token), now()).first();
-  return row || null;
+    `SELECT u.*, s.expires_at AS session_expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`
+  ).bind(id, now()).first();
+  if (!row) return null;
+  const { session_expires: exp, ...user } = row;
+  if (Date.parse(exp) - Date.now() < RENEW_BELOW_DAYS * 864e5) {
+    await env.DB.prepare(`UPDATE sessions SET expires_at = ? WHERE id = ?`)
+      .bind(new Date(Date.now() + SESSION_DAYS * 864e5).toISOString(), id).run();
+  }
+  return user;
 }
 
-async function startSession(env, userId) {
+export async function startSession(env, userId, method = null) {
   const token = randomToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
-  await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`)
-    .bind(await sha256Hex(token), userId, expires).run();
+  try {
+    await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at, method) VALUES (?, ?, ?, ?)`)
+      .bind(await sha256Hex(token), userId, expires, method).run();
+  } catch (e) {
+    // Before migrations/0004 adds sessions.method
+    if (!/no column|has no column/i.test(String(e?.message))) throw e;
+    await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`)
+      .bind(await sha256Hex(token), userId, expires).run();
+  }
   return token;
 }
 
@@ -159,7 +175,7 @@ export async function googleCallback(request, env, ctx, onNewUser) {
       provider: 'google', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name: p.name, avatar: p.picture,
     }, onNewUser);
-    return finish(await startSession(env, user.id), url.searchParams.get('state'));
+    return finish(await startSession(env, user.id, 'google'), url.searchParams.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }
@@ -227,7 +243,7 @@ export async function appleCallback(request, env, ctx, onNewUser) {
       provider: 'apple', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name,
     }, onNewUser);
-    return finish(await startSession(env, user.id), form.get('state'));
+    return finish(await startSession(env, user.id, 'apple'), form.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }

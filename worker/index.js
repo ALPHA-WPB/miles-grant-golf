@@ -2,8 +2,14 @@ import { CANONICAL_HOST, json, error, escapeHtml } from './util.js';
 import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized, deleteAccount } from './auth.js';
 import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
 import { lightning } from './lightning.js';
-import { getPins, setPin, resetPin } from './pins.js';
+import { getPins, setPin, resetPin, requestPin, reviewPinRequest } from './pins.js';
+import { registerDevice, unregisterDevice, scheduledPush } from './push.js';
 import { iosProgress } from './iosProgress.js';
+import {
+  passwordRegister, passwordLogin, passwordResetRequest, passwordReset, getSettings, putSettings,
+  listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing,
+} from './account.js';
+import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 
@@ -38,16 +44,42 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/leaderboard' && m === 'GET') return leaderboard(env);
   if (p === '/api/lightning' && m === 'GET') return lightning(ctx);
   if (p === '/api/pins' && m === 'GET') return getPins(env);
+  // Push alerts work signed in or not (a session links the device to the account).
+  if (p === '/api/push/register' && m === 'POST') return registerDevice(request, env);
+  if (p === '/api/push/register' && m === 'DELETE') return unregisterDevice(request, env);
   if (p === '/api/ios-progress' && m === 'GET') return iosProgress(request, env, ctx);
+  // Email + password accounts (no magic links)
+  if (p === '/api/auth/password/register' && m === 'POST') return passwordRegister(request, env, ctx, signupAlert(env));
+  if (p === '/api/auth/password/login' && m === 'POST') return passwordLogin(request, env);
+  if (p === '/api/auth/password/reset-request' && m === 'POST') return passwordResetRequest(request, env);
+  if (p === '/api/auth/password/reset' && m === 'POST') return passwordReset(request, env);
+  if (p === '/api/guest/ping' && m === 'POST') return guestPing(request, env);
 
   const user = await getSessionUser(request, env);
+  // Signed in or not: contact form and pin requests
+  if (p === '/api/contact' && m === 'POST') return contact(request, env, ctx, user);
+  const pinReq = p.match(/^\/api\/pins\/(\d{1,2})\/request$/);
+  if (pinReq && m === 'POST') return requestPin(request, env, ctx, user, Number(pinReq[1]), notifyAdmins);
   if (p === '/api/me' && m === 'GET') return json({ user });
   if (!user) return unauthorized();
 
   if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
-  if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user);
+  if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user, url);
+  if (p === '/api/me/settings' && m === 'GET') return getSettings(user);
+  if (p === '/api/me/settings' && m === 'PUT') return putSettings(request, env, user);
+  if (p === '/api/friends' && m === 'GET') return listFriends(env, user);
+  if (p === '/api/friends' && m === 'POST') return addFriend(request, env, user);
+  if (p === '/api/friends/scores' && m === 'GET') return friendScores(env, user);
+  const fr = p.match(/^\/api\/friends\/([0-9a-f-]{36})(\/accept)?$/);
+  if (fr && fr[2] && m === 'POST') return acceptFriend(env, user, fr[1]);
+  if (fr && !fr[2] && m === 'DELETE') return removeFriend(env, user, fr[1], url.searchParams.get('block') === '1');
+  if (p === '/api/admin/stats' && m === 'GET') return adminStats(env, user);
+  if (p === '/api/admin/messages' && m === 'GET') return adminMessages(env, user, url);
+  if (p === '/api/admin/pin-requests' && m === 'GET') return adminPinRequests(env, user);
+  const rev = p.match(/^\/api\/admin\/pin-requests\/([0-9a-f-]{36})\/(approve|reject)$/);
+  if (rev && m === 'POST') return reviewPinRequest(env, user, rev[1], rev[2] === 'approve');
   if (p === '/api/scores' && m === 'PUT') return upsertScore(request, env, user);
   const fin = p.match(/^\/api\/rounds\/([0-9a-f-]{36})\/finalize$/);
   if (fin && m === 'POST') return finalizeRound(request, env, user, fin[1]);
@@ -78,5 +110,19 @@ export default {
       }
     }
     return env.ASSETS.fetch(request);
+  },
+
+  // Cron (wrangler.jsonc "triggers"): lightning push alerts, see worker/push.js.
+  async scheduled(controller, env, ctx) {
+    try {
+      await scheduledPush(env, ctx);
+    } catch (e) {
+      console.error('scheduled push', e);
+    }
+    try {
+      await maybeSendDigest(env);
+    } catch (e) {
+      console.error('admin digest', e);
+    }
   },
 };

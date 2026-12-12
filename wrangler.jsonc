@@ -22,5 +22,7 @@
   "vars": {
     "GOOGLE_CLIENT_ID": "243215833408-f1hfevlpchriqp0ilgutnu82ifg26g32.apps.googleusercontent.com"
   },
-  "send_email": [{ "name": "EMAIL" }]
+  "send_email": [{ "name": "EMAIL" }],
+  // Every minute: lightning push alerts (worker/push.js, docs/apns.md)
+  "triggers": { "crons": ["* * * * *"] }
 }

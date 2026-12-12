@@ -1,0 +1,7 @@
+# Xcode / SwiftPM build output and per-user settings
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/

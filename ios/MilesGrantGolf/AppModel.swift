@@ -1,0 +1,531 @@
+import Foundation
+import Observation
+import UIKit
+import MGGKit
+
+/// Everything the iPhone screens share: course (with today's pins), the signed-in golfer, the round
+/// in progress, scores, lightning and GPS.
+@MainActor
+@Observable
+final class AppModel {
+    /// One model for the app and its Siri / Shortcuts intents (which can run with the app in the background).
+    static let shared = AppModel()
+
+    let api = APIClient()
+    let location = LocationTracker()
+    let sync = PhoneSync()
+    let lightningNotifier = LightningNotifier()
+    let liveActivity = LiveActivityController()
+    let widgets = WidgetBridge()
+
+    var course = Course.bundled()
+    var user: User?
+    var currentHole = 1 { didSet { pushToWatch(); refreshLiveActivity() } }
+    var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
+        didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
+    }
+
+    var round: CreateRoundResponse?
+    /// A round is on (with or without a card or an account): drives the Lock Screen Live Activity.
+    var playing = false
+    var scores: [Int: Int] = [:]
+    /// Optional putts per hole. The Worker has no putts column, so these stay on this phone.
+    var putts: [Int: Int] = [:]
+    /// Shots tracked by the Watch (auto-detected swings and marks), by hole. Kept on this phone only.
+    var shots: [Int: [TrackedShot]] = [:]
+    /// What the golfer started (all 18, a nine, or just play), for net strokes and the summary.
+    var roundType: RoundType = .all18
+    /// The round just finished, shown as a summary sheet; the last one is kept to reopen later.
+    var finishedRound: FinishedRound?
+    var lastFinishedRound: FinishedRound? = AppModel.loadLastFinished()
+    /// Handicap index typed in the Me tab (kept on this phone; the website profile has none yet).
+    var localHandicapIndex: Double? = UserDefaults.standard.object(forKey: "handicapIndex") as? Double {
+        didSet {
+            if let v = localHandicapIndex { UserDefaults.standard.set(v, forKey: "handicapIndex") }
+            else { UserDefaults.standard.removeObject(forKey: "handicapIndex") }
+        }
+    }
+    /// Holes whose score is saved on this phone but not yet accepted by the server (spotty coverage on
+    /// the course). Retried automatically; shown to the golfer so they know nothing is lost.
+    var unsyncedHoles: Set<Int> = []
+    var lightningAlert: LightningRule.Alert?
+    var lightningCheckedAt: Date?
+    /// Current wind at the course (drawn as moving lines on the hole map).
+    var wind: Wind?
+    var message: String?
+
+    // MARK: Play screen state (matches the website; logic in AppModel+Play.swift)
+
+    /// Past the "Which hole are you starting on?" screen (a restored round skips it).
+    var onHoleScreen = false
+    /// Where "Tap before swing" was pressed; nil when no shot is in progress.
+    var shotFrom: Coordinate?
+    /// Shots measured on the phone, by hole (tap before swing, tap at ball).
+    var phoneShots: [Int: [PhoneShot]] = [:]
+    /// The big distance card after a shot (closes itself after 7 s).
+    var shotFlash: ShotFlashInfo?
+    /// Longest measured shot today (kept per day on this phone).
+    var longestToday: Int = AppModel.loadLongestToday()
+    /// The current hole is holed out or picked up (shows the Next hole button).
+    var holeComplete = false
+    /// Holes picked up (skipped) this round.
+    var skipped: Set<Int> = []
+    /// "Moving to Hole N?" sheet; set when you walk onto another hole's tee.
+    var holePrompt: Int?
+    var holePromptFromTee = false
+    var dismissedTees: Set<Int> = []
+    var teeCandidate: (hole: Int, count: Int)?
+    /// Temperature, rain timing and forecast.
+    var weather: CourseWeather?
+    /// Admins can set today's pins (asked of the server; the list isn't in the app).
+    var isAdmin = false
+    /// Latest rain-radar frame while the Radar button is on.
+    var radar: RadarFrame?
+    var radarOn = false {
+        didSet { if radarOn { Task { radar = try? await RadarFrame.latest() } } }
+    }
+
+    var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
+
+    /// Front/middle/back from where you're standing when on the course, otherwise from your tee.
+    var yardages: GreenYardages {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return course.yardages(from: spot, to: hole)
+    }
+
+    /// The LiDAR ground, for the plays-like slope (loaded off the main thread at launch).
+    var terrain: TerrainGrid?
+
+    /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds.
+    var playsLike: PlaysLike? {
+        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        return PlaysLike.compute(from: spot, to: hole.green, terrain: terrain, wind: wind)
+    }
+
+    /// The profile's handicap if the website ever sends one, otherwise the one entered on this phone.
+    var handicapIndex: Double? { user?.handicap_index ?? localHandicapIndex }
+
+    /// Gross, net, putts and nines for the card in progress.
+    var summary: RoundSummary {
+        RoundSummary(course: course, type: roundType, strokes: scores, putts: putts, handicapIndex: handicapIndex)
+    }
+
+    var totalStrokes: Int { scores.values.reduce(0, +) }
+    var parForScoredHoles: Int { scores.keys.compactMap { course.hole($0)?.par }.reduce(0, +) }
+
+    func start() async {
+        location.start()
+        Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
+        sync.onWatchScore = { [weak self] s in
+            Task {
+                await self?.setScore(hole: s.hole, strokes: s.strokes)
+                if let p = s.putts { self?.setPutts(hole: s.hole, putts: p) }
+            }
+        }
+        sync.onWatchShots = { [weak self] s in self?.receiveShots(s) }
+        sync.activate()
+        restoreRoundOnce()
+        #if DEBUG
+        loadDemoRoundIfAsked()
+        #endif
+        async let pins: Void = refreshPins()
+        async let me: Void = refreshUser()
+        _ = await (pins, me)
+        pushToWatch()
+        await registerForPushIfAllowed()
+        async let wind: Void = windLoop()
+        async let weatherTask: Void = weatherLoop()
+        async let gpsTask: Void = gpsLoop()
+        async let live: Void = liveActivityLoop()
+        await lightningLoop()
+        _ = await (wind, live, weatherTask, gpsTask)
+    }
+
+    /// Wind every 10 minutes (Open-Meteo updates about every 15).
+    func windLoop() async {
+        while !Task.isCancelled {
+            if let w = try? await Wind.fetch() {
+                wind = w
+                if lightningCheckedAt != nil { widgets.publish(wind: w, lightning: lightningAlert) }
+            }
+            try? await Task.sleep(for: .seconds(600))
+        }
+    }
+
+    // MARK: Account
+
+    func refreshUser() async {
+        guard api.isSignedIn else { user = nil; isAdmin = false; return }
+        user = try? await api.me()
+        isAdmin = await api.isAdmin()
+    }
+
+    func signedIn(callback: URL) async {
+        if api.completeSignIn(callback: callback) {
+            await refreshUser()
+            pushToWatch()
+            await sendPushToken()
+        } else {
+            message = "Sign-in didn't finish. Please try again."
+        }
+    }
+
+    func signOut() async {
+        await api.signOut()
+        user = nil
+        isAdmin = false
+        pushToWatch()
+        await sendPushToken()   // keep lightning alerts, no longer linked to the account
+    }
+
+    /// Deletes the account and everything saved with it on the server, then signs out here and on the Watch.
+    /// Returns a plain-language problem if it couldn't be done (nothing is deleted in that case).
+    func deleteAccount() async -> String? {
+        do {
+            try await api.deleteAccount()
+            user = nil
+            pushToWatch()
+            await sendPushToken()
+            return nil
+        } catch {
+            return NetworkProblem(error).message
+        }
+    }
+
+    // MARK: Pins
+
+    func refreshPins() async {
+        if let pins = try? await api.pins() { course.apply(pins: pins) }
+    }
+
+    // MARK: Round & scoring
+
+    func startRound(type: RoundType, startingHole: Int? = nil) async {
+        scores = [:]
+        putts = [:]
+        shots = [:]
+        phoneShots = [:]
+        skipped = []
+        holeComplete = false
+        shotFrom = nil
+        roundType = type
+        unsyncedHoles = []
+        currentHole = startingHole ?? (type == .back9 ? 10 : 1)
+        onHoleScreen = true
+        liveActivity.end(final: nil)
+        playing = true
+        UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
+        if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
+        if user != nil {
+            do { round = try await api.createRound(tee: tee, type: type) } catch {
+                // Score on the phone anyway; the round just won't be saved to the account.
+                message = NetworkProblem(error) == .offline
+                    ? "You're offline, so this round is kept on this phone only. Yardages and scoring work as normal."
+                    : NetworkProblem(error).message
+            }
+        } else {
+            round = nil
+        }
+        saveRound()
+        pushToWatch()
+        refreshLiveActivity()
+        // Lightning alerts matter once you're playing, so this is when we ask to send them.
+        // Once allowed, the server can push lightning alerts even when the app is closed.
+        if await lightningNotifier.requestPermission() { await registerForPushIfAllowed() }
+    }
+
+    func setScore(hole: Int, strokes: Int) async {
+        scores[hole] = strokes
+        putts[hole] = Putts.clamp(putts[hole], strokes: strokes)
+        unsyncedHoles.insert(hole)
+        saveRound()
+        pushToWatch()
+        refreshLiveActivity()
+        guard let rp = round?.roundPlayer.id else { unsyncedHoles.remove(hole); return }
+        do {
+            _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+            unsyncedHoles.remove(hole)
+            saveRound()
+        } catch {
+            message = "Saved on this phone; will retry when back online."
+        }
+    }
+
+    /// Putts are optional and on-device only; `nil` clears them. Needs strokes on the hole first.
+    func setPutts(hole: Int, putts value: Int?) {
+        putts[hole] = Putts.clamp(value, strokes: scores[hole])
+        saveRound()
+    }
+
+    // MARK: Shots (from the Watch)
+
+    /// The Watch's latest shots for a hole. Clubs picked here more recently than on the Watch are kept.
+    func receiveShots(_ s: WatchShots) {
+        let merged = s.shots.mergingClubs(from: shots[s.hole] ?? [])
+        shots[s.hole] = merged.isEmpty ? nil : merged
+        saveRound()
+    }
+
+    /// Club picked (or cleared) for a shot on the scorecard; the Watch gets it with the next state.
+    func setClub(_ club: Club?, for shot: TrackedShot) {
+        guard let i = shots[shot.hole]?.firstIndex(where: { $0.id == shot.id }) else { return }
+        shots[shot.hole]![i].club = club
+        shots[shot.hole]![i].clubSetAt = .now
+        saveRound()
+        pushToWatch()
+    }
+
+    /// Re-sends any scores that didn't reach the server earlier. Safe to call often; it's a no-op when
+    /// everything is in sync or there's no account round to save into.
+    func syncPendingScores() async {
+        guard !unsyncedHoles.isEmpty, let rp = round?.roundPlayer.id else { return }
+        for hole in unsyncedHoles.sorted() {
+            guard let strokes = scores[hole] else { unsyncedHoles.remove(hole); continue }
+            do {
+                _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+                unsyncedHoles.remove(hole)
+            } catch {
+                break // still offline; try again on the next pass
+            }
+        }
+        saveRound()
+    }
+
+    func finishRound() async {
+        liveActivity.end(final: liveActivityState)
+        playing = false
+        location.keepRunningInBackground(false)
+        if !scores.isEmpty {
+            let all = roundShots
+            let d = UserDefaults.standard
+            let started = d.object(forKey: "roundStartedAt") as? Date
+            let weatherText = weather.map(Self.weatherLine) ?? d.string(forKey: "roundStartWeather")
+            var done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                     shots: all.isEmpty ? nil : all, startedAt: started, weather: weatherText)
+            // Personal best: a complete 18, front 9 or back 9 that beats this phone's best for that kind.
+            let s = done.summary(course: course)
+            let full = (roundType == .all18 && s.total.holesPlayed == 18) || ((roundType == .front9 || roundType == .back9) && s.total.holesPlayed == 9)
+            if full {
+                let key = "best-\(roundType.rawValue)"
+                let best = d.object(forKey: key) as? Int
+                if best.map({ s.total.gross < $0 }) ?? true {
+                    done.personalBest = best != nil
+                    d.set(s.total.gross, forKey: key)
+                }
+            }
+            finishedRound = done
+            lastFinishedRound = done
+            UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
+        }
+        if let r = round?.round {
+            let type = RoundType.classify(playedHoles: scores.keys)
+            // Upload anything that failed earlier before closing the round.
+            if let rp = round?.roundPlayer.id {
+                for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
+                unsyncedHoles = []
+            }
+            do { try await api.finalizeRound(id: r.id, type: type) } catch { message = NetworkProblem(error).message }
+        }
+        round = nil
+        scores = [:]
+        putts = [:]
+        shots = [:]
+        phoneShots = [:]
+        skipped = []
+        holeComplete = false
+        shotFrom = nil
+        unsyncedHoles = []
+        saveRound()
+        pushToWatch()
+    }
+
+    #if DEBUG
+    /// Test hook for unattended screenshot checks:
+    /// `simctl launch <device> golf.milesgrant.app -MGGDemoRound YES` fills a local card with putts
+    /// (add `-MGGDemoSummary YES` to open the round summary too, `-MGGDemoShot YES` for the shot card).
+    private func loadDemoRoundIfAsked() {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "MGGDemoRound") else { return }
+        if localHandicapIndex == nil { localHandicapIndex = 14.3 }
+        round = nil
+        roundType = .all18
+        unsyncedHoles = []
+        playing = true
+        let extra = [1, 0, 1, 2, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 2, 1, 1]
+        let puttList = [2, 2, 1, 3, 2, 2, 2, 2, 1, 2, 1, 2, 2, 3, 2, 2, 2, 2]
+        scores = [:]; putts = [:]
+        for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
+        shots = demoShots()
+        currentHole = 4
+        if d.bool(forKey: "MGGDemoShot") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(12))
+                shotFlash = ShotFlashInfo(shotNumber: 2, yards: 243, toPin: 128, callout: "Longest shot today!")
+            }
+        }
+        if d.bool(forKey: "MGGDemoSummary") {
+            finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                          shots: shots, startedAt: Date().addingTimeInterval(-4 * 3600 - 12 * 60),
+                                          weather: "82° · Partly cloudy · wind 9 mph", personalBest: true)
+        }
+    }
+
+    /// Watch-style shots on holes 1-3, made by the same ShotTracker the Watch uses.
+    private func demoShots() -> [Int: [TrackedShot]] {
+        var t = ShotTracker(course: course)
+        var time = Date.now.addingTimeInterval(-3600)
+        let plan: [(Int, [Double], [Club?])] = [(1, [0, 0.5, 0.86], [.driver, .wood5, .pw]), (2, [0], [.iron8]), (3, [0, 0.9], [.iron9, .lw])]
+        for (n, steps, clubs) in plan {
+            guard let h = course.hole(n) else { continue }
+            t.holeChanged(to: n)
+            let a = h.tee(tee).coordinate, g = h.green
+            for f in steps {
+                t.feed(swing: time, location: Coordinate(lat: a.lat + (g.lat - a.lat) * f, lng: a.lng + (g.lng - a.lng) * f + 0.00012 * (f > 0 ? 1 : 0)))
+                time += 180
+            }
+            // Two putts.
+            t.feed(swing: time, location: Coordinate(lat: g.lat + 0.00005, lng: g.lng)); time += 40
+            t.feed(swing: time, location: Coordinate(lat: g.lat + 0.000008, lng: g.lng)); time += 300
+            for (i, c) in clubs.enumerated() { t.setClub(c, shotId: t.shots[i].id) }
+        }
+        t.holeChanged(to: 4)
+        return t.log.holes
+    }
+    #endif
+
+    private static func loadLastFinished() -> FinishedRound? {
+        UserDefaults.standard.data(forKey: "lastFinishedRound").flatMap { try? JSONDecoder().decode(FinishedRound.self, from: $0) }
+    }
+
+    /// "82° · Partly cloudy · wind 9 mph"
+    static func weatherLine(_ w: CourseWeather) -> String {
+        "\(w.tempF)° · \(CourseWeather.words(code: w.code)) · wind \(w.windMph) mph"
+    }
+
+    private struct Saved: Codable {
+        var round: CreateRoundResponse?
+        var scores: [Int: Int]
+        var hole: Int
+        var unsynced: [Int]?
+        var putts: [Int: Int]?
+        var roundType: RoundType?
+        var playing: Bool?
+        var shots: [Int: [TrackedShot]]?
+        var phoneShots: [Int: [PhoneShot]]?
+        var skipped: [Int]?
+        var holeComplete: Bool?
+    }
+
+    func saveRound() {
+        let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
+                                                   unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
+                                                   playing: playing, shots: shots, phoneShots: phoneShots,
+                                                   skipped: Array(skipped), holeComplete: holeComplete))
+        UserDefaults.standard.set(data, forKey: "round")
+    }
+
+    private var restored = false
+
+    /// Loads the saved round once: at launch, or first from a Siri intent when the app was started in the
+    /// background (so a later launch doesn't overwrite what the intent changed).
+    func restoreRoundOnce() {
+        guard !restored else { return }
+        restored = true
+        restoreRound()
+    }
+
+    /// Moves to another hole and keeps it across launches (Siri "Next hole" may run with the app closed).
+    func goToHole(_ number: Int) {
+        currentHole = number
+        saveRound()
+    }
+
+    private func restoreRound() {
+        guard let data = UserDefaults.standard.data(forKey: "round"),
+              let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        round = s.round; scores = s.scores; currentHole = s.hole
+        unsyncedHoles = Set(s.unsynced ?? [])
+        putts = s.putts ?? [:]
+        roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
+        playing = s.playing ?? (s.round != nil || !s.scores.isEmpty)
+        shots = s.shots ?? [:]
+        phoneShots = s.phoneShots ?? [:]
+        skipped = Set(s.skipped ?? [])
+        holeComplete = (s.holeComplete ?? false) && (scores[currentHole] != nil || skipped.contains(currentHole))
+        // A round in progress goes straight back to its hole, like the website after a reload.
+        if playing { onHoleScreen = true }
+    }
+
+    // MARK: Live Activity
+
+    /// What the Lock Screen shows right now: hole, par, yardages, score against par, lightning.
+    var liveActivityState: RoundActivityAttributes.ContentState {
+        RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.isOnCourse,
+                                             toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
+                                             lightning: lightningAlert)
+    }
+
+    /// Sends the current state to the Live Activity while a round is on (throttled inside the controller),
+    /// and keeps GPS running behind the Lock Screen only for as long as the round lasts.
+    func refreshLiveActivity() {
+        guard playing else { return }
+        location.keepRunningInBackground(true)
+        liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))
+    }
+
+    /// Yardage changes as you walk; check every 5 s (the controller sends ~every 10 yds or 15 s).
+    func liveActivityLoop() async {
+        while !Task.isCancelled {
+            refreshLiveActivity()
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    // MARK: Lightning
+
+    func lightningLoop() async {
+        // No permission prompt here: it is asked when a round starts (see startRound).
+        lightningNotifier.attach()
+        while !Task.isCancelled {
+            // The course has patchy coverage; every tick is a chance to flush scores that didn't send.
+            await syncPendingScores()
+            if let r = try? await api.lightning(), r.ok {
+                lightningAlert = LightningRule.alert(from: r.strikes ?? [])
+                lightningCheckedAt = .now
+                if let event = lightningNotifier.update(lightningAlert) { buzz(event) }
+                widgets.publish(wind: wind, lightning: lightningAlert)
+                refreshLiveActivity()
+            }
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
+    private func buzz(_ event: LightningWatcher.Event) {
+        let haptic = UINotificationFeedbackGenerator()
+        haptic.notificationOccurred(event == .allClear ? .success : .warning)
+    }
+
+    // MARK: Watch
+
+    func pushToWatch() {
+        sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
+                            roundId: round?.round.id, currentHole: currentHole, scores: scores,
+                            clubPicks: shots.isEmpty ? nil : shots.values.flatMap(\.clubPicks)))
+        // Everything the Watch hears about (hole, scores, round start/finish, sign-in) the widgets show too.
+        publishWidgets()
+    }
+
+    // MARK: Widgets
+
+    /// The round in progress, last round and account for the Home / Lock Screen widgets (reloads only on change).
+    func publishWidgets() {
+        let r: WidgetRound? = playing
+            ? WidgetRound(hole: hole.number, par: hole.par, label: RoundActivityAttributes.label(for: roundType),
+                          strokes: totalStrokes, toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
+                          holeBearing: Geo.bearing(hole.tee(tee).coordinate, hole.green), updated: .now)
+            : nil
+        widgets.publish(round: r, last: lastFinishedRound.flatMap { WidgetLastRound($0, course: course) },
+                        account: user.map { WidgetAccount(userId: $0.id, name: $0.displayName) },
+                        keepAccount: api.isSignedIn)
+    }
+}
