@@ -87,6 +87,13 @@ public final class APIClient: Sendable {
                                                body: Body(token: token, env: environment.rawValue, platform: "ios", alertsEnabled: alertsEnabled))
     }
 
+    /// "Contact the creator": the server stores the message and forwards it; no address is in the app.
+    public func contact(message: String, replyTo: String?) async throws {
+        struct Body: Encodable { let message: String; let replyTo: String? }
+        let r = replyTo?.isEmpty == false ? replyTo : nil
+        let _: [String: Bool] = try await send("/api/contact", method: "POST", body: Body(message: message, replyTo: r))
+    }
+
     public func unregisterPush(token: String) async throws {
         let _: [String: Bool] = try await send("/api/push/register", method: "DELETE", body: ["token": token])
     }

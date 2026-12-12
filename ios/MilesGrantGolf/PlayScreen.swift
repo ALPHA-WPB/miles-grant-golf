@@ -179,6 +179,8 @@ struct PlayScreen: View {
     /// pinned to the bottom as two layers, so on a short phone they can't push each other off the screen.
     private func overlays(_ hole: Hole) -> some View {
         ZStack {
+            // Where the tour points for "tap to measure": the open middle of the hole.
+            Color.clear.frame(width: 220, height: 150).tourTarget("map").allowsHitTesting(false)
             VStack(spacing: 0) {
                 topBlock(hole)
                 Spacer(minLength: 0)
@@ -195,6 +197,7 @@ struct PlayScreen: View {
     @ViewBuilder private func topBlock(_ hole: Hole) -> some View {
         VStack(spacing: 8) {
             HoleBar(hole: hole, onPick: { showPicker = true })
+                .tourTarget("holebar")
                 .background(GeometryReader { g in Color.clear.onAppear { barBottom = g.frame(in: .global).maxY }
                     .onChange(of: g.frame(in: .global).maxY) { _, y in barBottom = y } })
             if let alert = model.lightningAlert { LightningBanner(alert: alert) }
@@ -223,13 +226,13 @@ struct PlayScreen: View {
             Group {
                 if is3D, view3D.scene != nil {
                     Hole3DControls(controller: view3D) {
-                        if !model.holeComplete { SwingButton() }
+                        if !model.holeComplete { SwingButton().tourTarget("swing") }
                     }
                 } else {
                     HStack(alignment: .bottom) {
                         if !is3D { recenterButton }
                         Spacer(minLength: 6)
-                        if !model.holeComplete { SwingButton() }
+                        if !model.holeComplete { SwingButton().tourTarget("swing") }
                     }
                 }
             }
@@ -465,6 +468,7 @@ struct PlayScreen: View {
                     .background(MG.gold, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
+                .tourTarget("inhole")
                 .accessibilityLabel("In the hole, score \(model.scores[hole.number] ?? model.shotBasedScore)")
             }
             if confirmPickUp {

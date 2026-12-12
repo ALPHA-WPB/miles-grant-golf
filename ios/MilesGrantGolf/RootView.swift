@@ -10,6 +10,8 @@ struct RootView: View {
     @State private var tab: Tab = .play
     @State private var playPage: PlayPage = .hole
     @State private var showHelp = false
+    @State private var tourAsk = false
+    @State private var touring = false
 
     enum Tab { case play, weather, more, me }
     enum PlayPage { case hole, complete, grid, scorecard }
@@ -27,6 +29,27 @@ struct RootView: View {
                     tabBar
                 }
                 .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
+                .overlayPreferenceValue(TourTargetKey.self) { anchors in
+                    if touring {
+                        TourOverlay(anchors: anchors) { touring = false }.transition(.opacity)
+                    } else if tourAsk {
+                        TourAsk(onYes: { Tour.markAsked(never: false); tourAsk = false; touring = true },
+                                onNo: { never in Tour.markAsked(never: never); tourAsk = false })
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: touring)
+                .animation(.easeInOut(duration: 0.25), value: tourAsk)
+                // Offer the tour once a day, a moment after the Play screen opens.
+                .task(id: model.onHoleScreen && tab == .play) {
+                    guard model.onHoleScreen, tab == .play, Tour.shouldAsk else { return }
+                    try? await Task.sleep(for: .seconds(2.5))
+                    if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil { tourAsk = true }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .mggStartTour)) { _ in
+                    tab = .play; playPage = .hole
+                    Task { try? await Task.sleep(for: .seconds(0.6)); touring = true }
+                }
             }
         }
         .fullScreenCover(isPresented: $showHelp) { HelpScreen { showHelp = false } }
@@ -95,8 +118,9 @@ struct RootView: View {
                     if model.playing { tab = .play; playPage = .scorecard }
                     else { Task { await model.startScoring() }; tab = .play; playPage = .hole }
                 }
+                .tourTarget("scorecard")
             }
-            tabButton("cloud.sun.fill", "Weather", active: tab == .weather) { tab = .weather }
+            tabButton("cloud.sun.fill", "Weather", active: tab == .weather) { tab = .weather }.tourTarget("weather")
             tabButton("line.3.horizontal", "More", active: tab == .more) { tab = .more }
             tabButton("person.fill", "Me", active: tab == .me) { tab = .me }
         }

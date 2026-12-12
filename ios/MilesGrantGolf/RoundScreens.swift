@@ -110,6 +110,7 @@ struct MoreScreen: View {
                 if model.onHoleScreen { seg("This round", "round", current) }
                 seg("History", "history", current)
                 seg("Leaders", "leaders", current)
+                seg("Learn", "learn", current)
                 seg("About", "about", current)
             }
             .padding(10)
@@ -117,6 +118,7 @@ struct MoreScreen: View {
             case "round": thisRound
             case "history": HistoryList(onShowLastRound: onShowLastRound)
             case "leaders": LeaderboardView()
+            case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
             default: AboutView()
             }
         }
@@ -125,7 +127,7 @@ struct MoreScreen: View {
 
     private func seg(_ title: String, _ key: String, _ current: String) -> some View {
         Button { section = key } label: {
-            Text(title).font(.system(size: 15, weight: .bold))
+            Text(title).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(current == key ? .black : MG.mist)
                 .frame(maxWidth: .infinity).padding(.vertical, 9)
                 .background(current == key ? MG.gold : MG.panel, in: RoundedRectangle(cornerRadius: 10))
@@ -233,9 +235,9 @@ struct AboutView: View {
                 MGLabel(text: "You are on", size: 14)
                 Text("Version \(v)").font(MG.title(38)).foregroundStyle(MG.gold)
                 Text("Build \(b)").foregroundStyle(MG.muted)
-                Text("Same course, same accounts and same leaderboard as www.milesgrant.golf, built natively for iPhone.")
+                Text("MG GOLF: same course, same accounts and same leaderboard as www.milesgrant.golf, built natively for iPhone.")
                     .font(.system(size: 17)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
-                Text("Free for Miles Grant members. Unofficial: not made by Miles Grant Country Club.")
+                Text("Free for Miles Grant golfers. Independent app. No affiliation with Miles Grant Country Club.")
                     .font(.system(size: 14)).foregroundStyle(MG.muted).multilineTextAlignment(.center).padding(.top, 8)
             }
             .padding(20)
