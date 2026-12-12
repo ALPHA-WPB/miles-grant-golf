@@ -20,7 +20,7 @@ final class AppModel {
 
     var course = Course.bundled()
     var user: User?
-    var currentHole = 1 { didSet { pushToWatch(); refreshLiveActivity() } }
+    var currentHole = 1 { didSet { watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity() } }
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
         didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
     }
@@ -131,6 +131,7 @@ final class AppModel {
             }
         }
         sync.onWatchShots = { [weak self] s in self?.receiveShots(s) }
+        connectWatch()
         sync.activate()
         restoreRoundOnce()
         #if DEBUG
@@ -239,6 +240,7 @@ final class AppModel {
         } else {
             round = nil
         }
+        watch.phoneStartedRound(hole: currentHole, roundPlayerId: round?.roundPlayer.id)
         saveRound()
         pushToWatch()
         refreshLiveActivity()
@@ -256,14 +258,18 @@ final class AppModel {
             askSaveRound = true
         }
         putts[hole] = Putts.clamp(putts[hole], strokes: strokes)
+        watch.phoneScore(hole: hole, strokes: strokes, putts: putts[hole])
         unsyncedHoles.insert(hole)
         saveRound()
         pushToWatch()
         refreshLiveActivity()
         guard let rp = round?.roundPlayer.id else { if user == nil { unsyncedHoles.remove(hole) }; return }
+        // The Watch already posted these strokes (it scores on its own when the phone is away).
+        if watchPosted(hole: hole, roundPlayerId: rp) { unsyncedHoles.remove(hole); saveRound(); return }
         do {
             try await uploadHole(hole, roundPlayerId: rp, strokes: strokes)
             unsyncedHoles.remove(hole)
+            watch.phonePosted(roundPlayerId: rp, hole: hole, strokes: strokes)
             saveRound()
         } catch {
             message = "Saved on this phone; will retry when back online."
@@ -303,9 +309,11 @@ final class AppModel {
         guard !unsyncedHoles.isEmpty, let rp = round?.roundPlayer.id else { return }
         for hole in unsyncedHoles.sorted() {
             guard let strokes = scores[hole] else { unsyncedHoles.remove(hole); continue }
+            if watchPosted(hole: hole, roundPlayerId: rp) { unsyncedHoles.remove(hole); continue }
             do {
                 try await uploadHole(hole, roundPlayerId: rp, strokes: strokes)
                 unsyncedHoles.remove(hole)
+                watch.phonePosted(roundPlayerId: rp, hole: hole, strokes: strokes)
             } catch {
                 break // still offline; try again on the next pass
             }
@@ -316,6 +324,7 @@ final class AppModel {
     func finishRound() async {
         liveActivity.end(final: liveActivityState)
         playing = false
+        watch.phoneEndedRound()
         if user == nil { Task { await guestPing("round_end", hole: nil) } }
         pushPlaying = false
         Task { await sendPushToken() }
@@ -346,7 +355,11 @@ final class AppModel {
             let type = RoundType.classify(playedHoles: scores.keys)
             // Upload anything that failed earlier before closing the round.
             if let rp = round?.roundPlayer.id {
-                for (h, s) in scores { try? await uploadHole(h, roundPlayerId: rp, strokes: s) }
+                for (h, s) in scores where !watchPosted(hole: h, roundPlayerId: rp) {
+                    if (try? await uploadHole(h, roundPlayerId: rp, strokes: s)) != nil {
+                        watch.phonePosted(roundPlayerId: rp, hole: h, strokes: s)
+                    }
+                }
                 unsyncedHoles = []
             }
             do { try await api.finalizeRound(id: r.id, type: type) } catch { message = NetworkProblem(error).message }
@@ -545,6 +558,7 @@ final class AppModel {
         sync.send(SyncState(token: api.tokens.read(), tee: tee, roundPlayerId: round?.roundPlayer.id,
                             roundId: round?.round.id, currentHole: currentHole, scores: scores,
                             clubPicks: shots.isEmpty ? nil : shots.values.flatMap(\.clubPicks)))
+        sendWatchAccount()
         // Everything the Watch hears about (hole, scores, round start/finish, sign-in) the widgets show too.
         publishWidgets()
     }

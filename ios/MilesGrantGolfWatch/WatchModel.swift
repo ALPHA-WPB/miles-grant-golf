@@ -16,7 +16,7 @@ final class WatchModel {
 
     // MARK: Data
 
-    var course = Course.bundled()
+    var course: Course
     let geometry: [Int: HoleGeometry]
     let terrain: [Int: HoleTerrain.Pair]
     private(set) var sync: SyncedState
@@ -70,20 +70,26 @@ final class WatchModel {
     }
 
     private init() {
-        geometry = HoleGeometry.bundled(course: course)
+        let c = Course.bundled()
+        let geo = HoleGeometry.bundled(course: c)
+        var saved = SyncedState.load()
+        if let token = TokenStore().read() { saved.token = token }
+        var p = PlayStateMachine(geometry: geo, hole: saved.currentHole, settings: saved.settings)
+        p.roundActive = saved.round?.isActive == true
+        var t = ShotTracker(course: c, log: saved.shots)
+        t.rules.practiceWindow = 45
+        t.rules.measureToNextSwing = saved.settings.autoMarkOnNextSwing
+        p.shotSpot = t.shots.last?.location
+        let log = Self.loadSwingLog()
+        course = c
+        geometry = geo
         terrain = HoleTerrain.bundled()
-        let saved = SyncedState.load()
         sync = saved
-        play = PlayStateMachine(geometry: geometry, hole: saved.currentHole, settings: saved.settings)
-        play.roundActive = saved.round?.isActive == true
-        tracker = ShotTracker(course: course, log: saved.shots)
+        play = p
+        tracker = t
         penalties = Self.loadPenalties()
-        swingLog = Self.loadSwingLog()
-        tracker.rules.practiceWindow = 45
-        tracker.rules.measureToNextSwing = saved.settings.autoMarkOnNextSwing
-        sensors.setThresholds(swingLog.tuned())
-        if let token = TokenStore().read() { sync.token = token }
-        play.shotSpot = tracker.shots.last?.location
+        swingLog = log
+        sensors.setThresholds(log.tuned())
     }
 
     // MARK: Derived

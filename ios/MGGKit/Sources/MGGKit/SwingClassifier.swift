@@ -260,6 +260,8 @@ public enum SwingAnalyzer {
         }
         // Putt: slow pendulum, back and through about the same length, very little acceleration.
         guard peakRot <= th.puttMaxRotation else { return nil }
+        // A putt is a take-back and a stroke through of similar length: a jolt (cart bump) has neither.
+        guard backswingSeconds >= th.puttStrokeMin, downswingSeconds >= th.puttStrokeMin * 0.6, hasBackswing >= 0.5 else { return nil }
         let stroke = within(backswingSeconds, th.puttStrokeMin, th.puttStrokeMax, soft: 0.2)
         let through = within(downswingSeconds, th.puttStrokeMin * 0.6, th.puttStrokeMax, soft: 0.2)
         let gentle = peakUser < 0.6 ? 1.0 : max(0, 1 - (peakUser - 0.6))
@@ -320,6 +322,10 @@ public struct SwingStream: Sendable {
         while let c = candidates.first, now - c >= lookAhead {
             candidates.removeFirst()
             guard c - lastSwingTime >= refractory, let pi = motion.lastIndex(where: { $0.t == c }) else { continue }
+            // A faster turn coming right after this peak means this was the backswing (or a putt's take-back) of that
+            // swing: let the bigger peak be judged instead, or the refractory time would swallow the real swing.
+            let speed = motion[pi].rotationSpeed
+            if motion[(pi + 1)...].contains(where: { $0.t - c <= lookAhead && $0.rotationSpeed > speed * 1.2 }) { continue }
             if let d = SwingAnalyzer.analyze(motion: motion, accel: accel, peakIndex: pi, thresholds: thresholds) {
                 found.append(d)
                 lastSwingTime = c

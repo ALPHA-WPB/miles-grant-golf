@@ -23,7 +23,7 @@ final class WatchBridge {
     /// A hole's card changed on the Watch.
     var onCard: ((HoleCard) -> Void)?
     /// The Watch's shots changed.
-    var onShots: ((ShotLog) -> Void)?
+    var onShots: ((MGGKit.ShotLog) -> Void)?
 
     private static let key = "phoneWatchState.v1"
 

@@ -129,11 +129,11 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
 
     @Test func movementNeedsThreeSeconds() {
         var d = MovementDetector()
-        #expect(!d.update(speed: 1.2, at: t0))
-        #expect(!d.update(speed: 1.2, at: t0 + 2))
-        #expect(d.update(speed: 1.2, at: t0 + 3))
-        #expect(d.update(speed: 0.1, at: t0 + 4))   // still moving: not stopped for 3 s yet
-        #expect(!d.update(speed: 0.1, at: t0 + 7))
+        #expect(d.update(speed: 1.2, at: t0) == false)
+        #expect(d.update(speed: 1.2, at: t0 + 2) == false)
+        #expect(d.update(speed: 1.2, at: t0 + 3) == true)
+        #expect(d.update(speed: 0.1, at: t0 + 4) == true)   // still moving: not stopped for 3 s yet
+        #expect(d.update(speed: 0.1, at: t0 + 7) == false)
         #expect(!d.inCart)
         d.update(speed: 4, at: t0 + 8); d.update(speed: 4, at: t0 + 10.5)
         #expect(d.inCart)
@@ -330,7 +330,8 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         phone.set(HoleCard(hole: 2, strokes: 3, editedAt: t0 + 20))
         watch.set(HoleCard(hole: 1, strokes: 6, editedAt: t0 - 5))   // older edit ignored
         #expect(watch.cards[1]?.strokes == 5)
-        #expect(watch.merge(phone))
+        let changed = watch.merge(phone)
+        #expect(changed)
         #expect(watch.cards[1]?.strokes == 4)
         #expect(watch.cards[2]?.strokes == 3)
         // The phone posts both; the Watch learns it and has nothing left to post.
@@ -344,7 +345,8 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         #expect(watch.toPost(roundPlayerId: "rp1").map(\.hole) == [2])
         #expect(watch.toPost(roundPlayerId: nil).isEmpty)
         // Merging the same thing twice changes nothing.
-        #expect(!watch.merge(phone) || watch.cards[2]?.strokes == 4)
+        let changedAgain = watch.merge(phone)
+        #expect(!changedAgain || watch.cards[2]?.strokes == 4)
     }
 
     @Test func pendingChipCountsAndCanBeConfirmed() {
@@ -448,7 +450,8 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         #expect(watch.round?.roundPlayerId == "rp9" && watch.cards.roundKey == "rp9")
         // The phone ends it.
         phone.endRound(at: t0 + 3600)
-        #expect(watch.merge(phone.message(from: .phone, now: t0 + 3600)).contains(.roundEnded))
+        let ended = watch.merge(phone.message(from: .phone, now: t0 + 3600))
+        #expect(ended.contains(.roundEnded))
         #expect(watch.round?.isActive == false)
     }
 
@@ -479,9 +482,11 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         var a = SyncedState(), b = SyncedState()
         a.setHole(7, at: t0 + 10)
         b.setHole(6, at: t0 + 5)
-        #expect(b.merge(a.message(from: .watch)).contains(.hole))
+        let toPhone = b.merge(a.message(from: .watch))
+        #expect(toPhone.contains(.hole))
         #expect(b.currentHole == 7)
-        #expect(!a.merge(b.message(from: .phone)).contains(.hole))
+        let back = a.merge(b.message(from: .phone))
+        #expect(!back.contains(.hole))
         var s = WatchSettings(editedAt: t0 + 100); s.stripSpeed = .slow
         b.settings = s
         a.merge(b.message(from: .phone))

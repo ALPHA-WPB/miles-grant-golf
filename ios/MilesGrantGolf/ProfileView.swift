@@ -70,6 +70,11 @@ struct ProfileView: View {
                 } footer: {
                     Text("Used for net scores, with each hole's handicap rating. Kept on this phone. For a plus handicap, type a minus sign (e.g. -1.2).")
                 }
+                Section {
+                    NavigationLink { WatchSettingsView() } label: { Label("Apple Watch", systemImage: "applewatch") }
+                } footer: {
+                    Text("Main screen, at-ball reminders, swing detection, sound check, voice and club distances for the Watch app.")
+                }
                 Section("Tees") {
                     Picker("Your tees", selection: $model.tee) {
                         ForEach(TeeKind.allCases) { Text($0.label).tag($0) }
