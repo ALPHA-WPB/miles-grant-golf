@@ -67,7 +67,7 @@ export default function LegalFooter({ style }) {
   return (
     <>
       <p style={{textAlign:"center", fontSize:10, color:"#7a9e84", lineHeight:1.45, ...style}}>
-        Unofficial app. Not affiliated with Miles Grant Country Club. Your location is used only on your phone to show distances and is never stored, shared, or sold. By using this app you agree to the{" "}
+        Unofficial app. Not affiliated with Miles Grant Country Club. Your location is used to show distances and is never shared or sold. By using this app you confirm you are 13 or older and agree to the{" "}
         <button onClick={() => setOpen(true)}
           style={{background:"none", border:"none", padding:0, color:"#d4af37", fontSize:11, fontWeight:700, textDecoration:"underline", cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>
           Privacy &amp; Terms
