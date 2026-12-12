@@ -8,6 +8,6 @@ let package = Package(
     products: [.library(name: "MGGKit", targets: ["MGGKit"])],
     targets: [
         .target(name: "MGGKit", resources: [.process("Resources")]),
-        .testTarget(name: "MGGKitTests", dependencies: ["MGGKit"]),
+        .testTarget(name: "MGGKitTests", dependencies: ["MGGKit"], resources: [.copy("Traces")]),
     ]
 )

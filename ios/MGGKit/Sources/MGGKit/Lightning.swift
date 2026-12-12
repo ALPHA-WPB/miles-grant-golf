@@ -80,3 +80,73 @@ public struct LightningWatcher: Sendable {
         return nil
     }
 }
+
+/// The Watch's lightning display: a small bolt within 20 mi (with one haptic tap when it first appears), and within
+/// 10 mi a soft red glow pulsing round the screen edge plus a bolt button. Tapping the bolt dismisses the glow (the
+/// small bolt stays while lightning is within 20 mi); it comes back if a strike lands 3+ mi closer than at dismissal,
+/// or within 5 mi. Clearing follows LightningRule (30 minutes with no strike within 20 mi), quietly.
+public struct LightningDisplay: Equatable, Sendable {
+    public static let nearMiles = 10.0
+    public static let closeMiles = 5.0
+    public static let closerByMiles = 3.0
+
+    public enum Tier: Int, Equatable, Sendable, Comparable {
+        case none = 0, within20, within10
+        public static func < (a: Tier, b: Tier) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    public enum Event: Equatable, Sendable {
+        /// Lightning appeared within 20 mi: one haptic tap.
+        case tap
+        /// The glow started (or came back): the standard alert haptic.
+        case glow
+        /// All clear (no sound, no speech).
+        case cleared
+    }
+
+    public private(set) var alert: LightningRule.Alert?
+    public private(set) var glowDismissedAt: Double?
+    public private(set) var glowing = false
+
+    public init() {}
+
+    public var tier: Tier {
+        guard let a = alert else { return .none }
+        return a.miles <= Self.nearMiles ? .within10 : .within20
+    }
+
+    /// "8 mi SW".
+    public var label: String? { alert.map { "\(Int($0.miles.rounded())) mi \($0.direction)" } }
+
+    public mutating func update(_ new: LightningRule.Alert?) -> [Event] {
+        var events: [Event] = []
+        let oldTier = tier
+        alert = new
+        guard let a = new else {
+            glowing = false; glowDismissedAt = nil
+            if oldTier != .none { events.append(.cleared) }
+            return events
+        }
+        if oldTier == .none { events.append(.tap) }
+        if a.miles <= Self.nearMiles {
+            if let d = glowDismissedAt {
+                let comeBack = a.miles <= d - Self.closerByMiles || (a.miles <= Self.closeMiles && d > Self.closeMiles)
+                if comeBack { glowDismissedAt = nil }
+            }
+            if glowDismissedAt == nil, !glowing {
+                glowing = true
+                events.append(.glow)
+            }
+        } else {
+            glowing = false
+        }
+        return events
+    }
+
+    /// The golfer tapped the bolt: stop the glow (the small bolt stays).
+    public mutating func dismissGlow() {
+        guard glowing, let a = alert else { return }
+        glowing = false
+        glowDismissedAt = a.miles
+    }
+}
