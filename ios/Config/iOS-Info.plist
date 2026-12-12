@@ -17,6 +17,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID signs you back in to MG GOLF after you sign out.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

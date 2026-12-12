@@ -21,6 +21,7 @@ struct PlayScreen: View {
     @State private var showForecast = false
     @State private var showRadar = false
     @State private var askClubs = false
+    @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @State private var slopeOn = false
     @State private var slopeHiddenHole: Int?
@@ -95,6 +96,8 @@ struct PlayScreen: View {
         .sheet(isPresented: $showPinSetter) { PinSetterView() }
         .sheet(isPresented: $showRadar) { RadarSheet() }
         .animation(.snappy, value: model.clubPickIndex)
+        .sheet(isPresented: Binding(get: { model.askSaveRound }, set: { model.askSaveRound = $0 })) { SaveRoundSheet() }
+        .sheet(isPresented: $showPinRequest) { PinRequestSheet() }
         .task(id: "\(model.currentHole)-\(slopeShown)-\(model.terrain != nil)") {
             let n = model.currentHole
             guard slopeShown, slopeMaps[n] == nil, let t = model.terrain, let g = Self.greens[n] else { return }
@@ -255,6 +258,15 @@ struct PlayScreen: View {
                         }
                     }
                     if model.longestToday > 0 { LongestPill(yards: model.longestToday) }
+                    // On the green: anyone can ask for the pin to be moved to where they stand.
+                    if model.location.isOnCourse, let toPin = model.yardsToPin, toPin <= 25, !model.isAdmin {
+                        Button { showPinRequest = true } label: {
+                            Label("Pin moved? Request new pin", systemImage: "flag.badge.ellipsis")
+                                .font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
+                                .padding(.horizontal, 10).padding(.vertical, 6).mgPanel(radius: 12)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     if let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
                         Text("Your \(c.club.label) ≈ \(Dist.text(c.typical))").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
                             .padding(.horizontal, 10).padding(.vertical, 5).mgPanel(radius: 12)

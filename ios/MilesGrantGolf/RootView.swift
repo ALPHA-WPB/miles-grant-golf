@@ -21,6 +21,9 @@ struct RootView: View {
         Group {
             if model.user == nil && !guest && !model.api.isSignedIn {
                 AuthScreen(onGuest: { guest = true }, onHelp: { showHelp = true })
+                    #if DEBUG
+                    .modifier(DemoSheetHost())
+                    #endif
             } else if !seenHelp {
                 HelpScreen { seenHelp = true }
             } else {

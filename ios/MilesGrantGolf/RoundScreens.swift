@@ -116,7 +116,7 @@ struct MoreScreen: View {
             .padding(10)
             switch current {
             case "round": thisRound
-            case "history": HistoryList(onShowLastRound: onShowLastRound)
+            case "history": NavigationStack { HistoryList(onShowLastRound: onShowLastRound).toolbar(.hidden, for: .navigationBar) }
             case "leaders": LeaderboardView()
             case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
             default: AboutView()
@@ -172,7 +172,7 @@ struct MoreScreen: View {
 /// Round history from the account (same list as the website's History), plus the last round's summary.
 struct HistoryList: View {
     @Environment(AppModel.self) private var model
-    @State private var rounds: [Round] = []
+    @State private var rounds: [HistoryRound] = []
     @State private var loading = true
     @State private var problem: String?
     var onShowLastRound: () -> Void
@@ -193,9 +193,15 @@ struct HistoryList: View {
                 Text("No completed rounds yet.").foregroundStyle(MG.mist)
             } else {
                 ForEach(rounds) { r in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.typeLabel(r.round_type)).font(.headline).foregroundStyle(MG.cream)
-                        Text(Self.date(r.end_time ?? r.start_time)).font(.subheadline).foregroundStyle(MG.mist)
+                    NavigationLink { RoundDetailView(round: r) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Self.typeLabel(r.round_type)).font(.headline).foregroundStyle(MG.cream)
+                                Text(Self.date(r.end_time ?? r.start_time)).font(.subheadline).foregroundStyle(MG.mist)
+                            }
+                            Spacer()
+                            Text("\(r.total)").font(.title3.bold()).foregroundStyle(MG.gold).monospacedDigit()
+                        }
                     }
                 }
             }
@@ -206,7 +212,7 @@ struct HistoryList: View {
         .scrollContentBackground(.hidden)
         .task {
             guard model.user != nil else { loading = false; return }
-            do { rounds = try await model.api.roundHistory() } catch { problem = NetworkProblem(error).message }
+            do { rounds = try await model.api.roundHistoryDetail() } catch { problem = NetworkProblem(error).message }
             loading = false
         }
     }

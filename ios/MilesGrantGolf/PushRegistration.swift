@@ -54,7 +54,8 @@ extension AppModel {
     func sendPushToken(_ token: String? = PushCenter.shared.token) async {
         guard let token else { return }
         // A failed re-send (offline) leaves the earlier answer alone: the server still has the token.
-        if (try? await api.registerPush(token: token, environment: Self.pushEnvironment)) != nil {
+        if (try? await api.registerPush(token: token, environment: Self.pushEnvironment, playing: pushPlaying,
+                                        appVersion: Self.appVersion, osVersion: Self.osVersion)) != nil {
             lightningNotifier.serverPushActive = true
         }
     }

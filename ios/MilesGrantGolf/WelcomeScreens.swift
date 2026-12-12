@@ -10,6 +10,7 @@ struct AuthScreen: View {
     @AppStorage("soundOn") private var soundOn = true
     @State private var showTerms = false
     @State private var showContact = false
+    @State private var showEmail = false
     @State private var appeared = false
     var onGuest: () -> Void
     var onHelp: () -> Void
@@ -47,8 +48,19 @@ struct AuthScreen: View {
                         .buttonStyle(OpeningButtonStyle(gold: true))
                     Button { signIn("apple") } label: { Label("Continue with Apple", systemImage: "apple.logo") }
                         .buttonStyle(OpeningButtonStyle(gold: true))
-                    Button { OpeningSound.play("driver"); onGuest() } label: { Text("Continue as guest") }
-                        .buttonStyle(OpeningButtonStyle(gold: false))
+                    HStack(spacing: 9) {
+                        Button { showEmail = true } label: { Label("Email", systemImage: "envelope.fill") }
+                            .buttonStyle(OpeningButtonStyle(gold: false))
+                        Button { OpeningSound.play("driver"); onGuest() } label: { Text("Guest") }
+                            .buttonStyle(OpeningButtonStyle(gold: false))
+                            .accessibilityLabel("Continue as guest")
+                    }
+                    if let bio = PasswordVault.biometryName, PasswordVault.savedEmail != nil {
+                        Button { Task { await faceID() } } label: {
+                            Label("Sign in with \(bio)", systemImage: bio == "Touch ID" ? "touchid" : "faceid")
+                                .font(.system(size: 15, weight: .bold)).foregroundStyle(MG.gold)
+                        }
+                    }
                     (Text("By continuing you confirm you're 13 or older and agree to the ") + Text("Terms").underline().foregroundStyle(MG.gold) + Text("."))
                         .font(.system(size: 13)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
                         .onTapGesture { showTerms = true }
@@ -66,6 +78,7 @@ struct AuthScreen: View {
         }
         .sheet(isPresented: $showTerms) { PrivacyTermsView() }
         .sheet(isPresented: $showContact) { ContactView() }
+        .sheet(isPresented: $showEmail) { EmailSignInView { showEmail = false } }
         .onAppear {
             withAnimation(.easeOut(duration: 0.9)) { appeared = true }
             OpeningSound.play("cup")
@@ -80,6 +93,17 @@ struct AuthScreen: View {
                 .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+    }
+
+    private func faceID() async {
+        guard let c = await PasswordVault.read() else { return }
+        OpeningSound.play("driver")
+        do {
+            _ = try await model.api.passwordLogin(email: c.email, password: c.password)
+            await model.passwordSignedIn(email: c.email, password: c.password)
+        } catch {
+            model.message = (error as? APIError)?.message ?? NetworkProblem(error).message
+        }
     }
 
     private func signIn(_ provider: String) {
