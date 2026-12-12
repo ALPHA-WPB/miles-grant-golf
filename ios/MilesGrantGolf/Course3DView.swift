@@ -150,6 +150,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         keepCameraUpright(renderer)
         Self.scaleLabels(renderer)
         Self.scaleMeasure(renderer)
+        Self.scaleTees(renderer)
+        Self.fitFog(renderer)
+        Self.scaleMe(renderer)
         lock.lock(); defer { lock.unlock() }
         if last > 0 {
             let dt = time - last
@@ -211,11 +214,42 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         guard let cam = renderer.pointOfView, let measure = renderer.scene?.rootNode.childNode(withName: "measure", recursively: false),
               let dot = measure.childNode(withName: "dot", recursively: false)
         else { return }
-        let k = min(6, max(0.25, simd_distance(cam.presentation.simdWorldPosition, dot.simdWorldPosition) / 120))
+        let k = min(6, max(0.12, simd_distance(cam.presentation.simdWorldPosition, dot.simdWorldPosition) / 120))
         measure.enumerateHierarchy { node, _ in
             guard let base = node.value(forKey: "mggThick") as? Float else { return }
             let s = base * k
             node.simdScale = node.geometry is SCNSphere ? SIMD3(repeating: s) : SIMD3(s, 1, s)
+        }
+    }
+
+    /// Your position marker: readable from above, small when you stand near it (View from here, ground level).
+    static func scaleMe(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let overlays = renderer.scene?.rootNode.childNode(withName: "overlays", recursively: false)
+        else { return }
+        let eye = cam.presentation.simdWorldPosition
+        for n in overlays.childNodes where n.value(forKey: "mggMe") != nil {
+            n.simdScale = SIMD3(repeating: min(3, max(0.15, simd_distance(eye, n.simdWorldPosition) / 150)))
+        }
+    }
+
+    /// Haze starts further out the higher the camera is, so the whole-hole view from above stays clear while the
+    /// low fly-over still fades the far houses into the distance.
+    static func fitFog(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let scene = renderer.scene else { return }
+        let start = CGFloat(max(650, cam.presentation.simdWorldPosition.y * 1.8 + 450))
+        if abs(scene.fogStartDistance - start) > 5 { scene.fogStartDistance = start; scene.fogEndDistance = start + 1200 }
+    }
+
+    /// Tee balls: true size (15 cm) up close, about 0.45 % of the distance further away (so a pair still shows from
+    /// the whole-hole view), never bigger than the cap set for the hole (pairs never overlap).
+    static func scaleTees(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let balls = renderer.scene?.rootNode.childNode(withName: "teeballs", recursively: false),
+              let cap = balls.value(forKey: "mggCap") as? Float else { return }
+        let eye = cam.presentation.simdWorldPosition
+        for b in balls.childNodes {
+            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.0045))
+            b.simdScale = SIMD3(repeating: r / 0.15)
+            if let y = b.value(forKey: "mggY") as? Float { b.simdPosition.y = y + r }   // sits on the grass at any size
         }
     }
 
@@ -261,12 +295,12 @@ struct HoleSceneBuilder {
     static let farMargin = 450.0
     static let farStep = 5.0
 
-    private var teeSpot: Coordinate { hole.tee(tee).coordinate }
-    private var frame: LocalFrame {
+    var teeSpot: Coordinate { hole.tee(tee).coordinate }
+    var frame: LocalFrame {
         LocalFrame(origin: Coordinate(lat: (teeSpot.lat + hole.green.lat) / 2, lng: (teeSpot.lng + hole.green.lng) / 2))
     }
 
-    private func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
+    func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
     private func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
 
     func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
@@ -346,7 +380,7 @@ struct HoleSceneBuilder {
         tris += forest.tris
         scene.rootNode.addChildNode(forest.node)
         scene.rootNode.addChildNode(flagNode())
-        for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil { scene.rootNode.addChildNode(teeMarker(kind)) }
+        scene.rootNode.addChildNode(teeBalls())
         let labels = SCNNode()
         labels.name = "labels"
         let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.18)
@@ -356,7 +390,6 @@ struct HoleSceneBuilder {
         flagLabel.pivot = SCNMatrix4MakeTranslation(0, -labelHeight / 2, 0)   // grows upward from just over the flag
         labels.addChildNode(flagLabel)
         for arc in arcs { labels.addChildNode(arcLabel(meters: arc.meters)) }
-        for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil { labels.addChildNode(teeDot(kind)) }
         scene.rootNode.addChildNode(labels)
         addLights(scene)
         scene.rootNode.addChildNode(cameraNode())
@@ -646,38 +679,36 @@ struct HoleSceneBuilder {
         }
     }
 
-    /// The pair of tee markers on one tee box, true size, side by side across the line to the green.
-    private func teeMarker(_ kind: TeeKind) -> SCNNode {
-        let spot = hole.tee(kind).coordinate
-        let base = point(spot, lift: 0.15)
+    /// Every tee box as a pair of balls in its colour (blue champ, white mens, red womens), 10 ft apart (1.52 m each
+    /// side of the tee's GPS point) across the line to the hole, like real tee markers. True size up close; they grow
+    /// a little with distance (FrameStats.scaleTees) so they stay visible from above, capped so pairs never touch.
+    private func teeBalls() -> SCNNode {
         let node = SCNNode()
-        let t = frame.meters(spot), g = frame.meters(hole.green)
-        let len = max(1, hypot(g.x - t.x, g.y - t.y))
-        let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 2.5
-        for s in [-1.0, 1.0] {
-            let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
-            ball.geometry?.firstMaterial = material(Self.teeColor(kind).fill)
-            ball.position = SCNVector3(base.x + Float(side.x * s), base.y, base.z - Float(side.y * s))
-            node.addChildNode(ball)
+        node.name = "teeballs"
+        let kinds = TeeKind.allCases.filter { hole.tees[$0.rawValue] != nil }
+        var closest = 10.0
+        for i in kinds.indices { for j in kinds.indices where j > i {
+            closest = min(closest, Geo.yards(hole.tee(kinds[i]).coordinate, hole.tee(kinds[j]).coordinate) * 0.9144)
+        } }
+        node.setValue(Float(min(0.9, closest / 2.6)), forKey: "mggCap")
+        let g = frame.meters(hole.green)
+        for kind in kinds {
+            let spot = hole.tee(kind).coordinate
+            let t = frame.meters(spot)
+            let len = max(1, hypot(g.x - t.x, g.y - t.y))
+            let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 1.52
+            let m = SCNMaterial()
+            m.lightingModel = .constant
+            m.diffuse.contents = Self.teeColor(kind).fill
+            for s in [-1.0, 1.0] {
+                let c = frame.coordinate(x: t.x + side.x * s, y: t.y + side.y * s)
+                let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
+                ball.geometry?.firstMaterial = m
+                ball.position = point(c, lift: 0.15)
+                ball.setValue(ball.position.y - 0.15, forKey: "mggY")
+                node.addChildNode(ball)
+            }
         }
-        return node
-    }
-
-    /// The website's tee dot (14 px with a 2 px ring), kept about the same size on screen at any distance so all
-    /// three tee boxes show from the whole-hole view.
-    private func teeDot(_ kind: TeeKind) -> SCNNode {
-        let node = SCNNode()
-        node.position = point(hole.tee(kind).coordinate, lift: 1)
-        let colors = Self.teeColor(kind)
-        for (radius, color, order) in [(1.3, colors.ring, 72), (1.0, colors.fill, 73)] {
-            let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = color; m.readsFromDepthBuffer = false
-            let disc = SCNNode(geometry: SCNSphere(radius: radius))
-            disc.geometry?.firstMaterial = m
-            disc.renderingOrder = order
-            node.addChildNode(disc)
-        }
-        node.setValue(Float(0.04), forKey: "mggAngle")
-        node.setValue(Float(2.6), forKey: "mggWidth")
         return node
     }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 import MGGKit
 
 /// The Play screen, laid out like the website's: the hole fills the whole phone (3D first, or the satellite
@@ -22,6 +23,12 @@ struct PlayScreen: View {
     @State private var showPlaysLike = false
     @State private var showPinSetter = false
     @State private var confirmPickUp = false
+    /// Press and hold on the map: every panel hides until the finger lifts.
+    @State private var holding = false
+    @State private var barBottom: CGFloat = 130
+    @State private var bottomTop: CGFloat = 600
+    @State private var compass = Compass()
+    @AppStorage("soundOn") private var soundOn = true
     var onFinish: () -> Void = {}
     var onHelp: () -> Void = {}
 
@@ -34,9 +41,9 @@ struct PlayScreen: View {
                 .ignoresSafeArea()
 
             overlays(hole)
-                .opacity(focused ? 0 : 1)
-                .allowsHitTesting(!focused)
-                .animation(.easeInOut(duration: 0.35), value: focused)
+                .opacity(focused || holding ? 0 : 1)
+                .allowsHitTesting(!focused && !holding)
+                .animation(.easeInOut(duration: holding ? 0.15 : 0.3), value: focused || holding)
 
             if let flash = model.shotFlash {
                 ShotFlashView(info: flash) { model.shotFlash = nil }
@@ -88,8 +95,16 @@ struct PlayScreen: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }       // website keeps the screen awake too
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; compass.start() }   // website keeps the screen awake too
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; compass.stop() }
+        .onChange(of: barBottom) { _, _ in updateCover() }
+        .onChange(of: bottomTop) { _, _ in updateCover() }
+    }
+
+    /// Tells the 3D view how much of the screen the panels cover, so the whole-hole view fits between them.
+    private func updateCover() {
+        let h = UIScreen.main.bounds.height
+        view3D.cover = UIEdgeInsets(top: barBottom + 8, left: 0, bottom: max(120, h - bottomTop + 8), right: 0)
     }
 
     private var overlayKey: String {
@@ -105,11 +120,11 @@ struct PlayScreen: View {
                 Color(red: 0.62, green: 0.79, blue: 0.92)
                 if view3D.scene != nil {
                     Hole3DSceneView(controller: view3D,
-                                    onLongPress: { p in measure3D(at: p, hole: hole) },
+                                    onHold: { holding = $0 },
                                     onTap: { p in
                                         // Like the website: a touch during the fly-over skips to the whole hole.
                                         if view3D.flying { view3D.skipFly(); return }
-                                        if view3D.gliding { return }
+                                        if view3D.gliding || view3D.viewing { return }
                                         if measure3D(at: p, hole: hole) { return }
                                         if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }
                                     })
@@ -134,7 +149,7 @@ struct PlayScreen: View {
             SatelliteHoleMap(hole: hole, tee: model.tee, me: model.gps, shots: model.holeShots, shotFrom: model.shotFrom,
                              radar: model.radarOn ? model.radar : nil,
                              padding: UIEdgeInsets(top: topHeight + 20, left: 24, bottom: dockHeight + 40, right: 24),
-                             recenter: recenter, onTap: tapMap)
+                             recenter: recenter, onTap: tapMap, onHold: { holding = $0 })
         }
     }
 
@@ -173,41 +188,33 @@ struct PlayScreen: View {
         }
     }
 
+    /// Hole bar across the top; under it, To pin and Shots on the left, the button strip (Help first) on the right,
+    /// and the measure readout between them, so nothing overlaps on any 6.1-6.9" phone.
     @ViewBuilder private func topBlock(_ hole: Hole) -> some View {
-            VStack(spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    HoleBar(hole: hole, onPick: { showPicker = true })
-                    Button(action: onHelp) {
-                        VStack(spacing: 0) {
-                            Text("?").font(MG.title(22)).foregroundStyle(MG.gold)
-                            MGLabel(text: "Help", color: MG.cream, size: 10)
-                        }
-                        .frame(width: 58, height: 62)
-                        .mgPanel(radius: 18, border: MG.gold)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("How this app works")
-                }
-                // 3D tap-to-measure result, right under the hole bar where it can't be hidden behind the panels.
-                if is3D, let r = view3D.rangefinder {
-                    RangefinderBadge(result: r,
-                                     onView: { view3D.lookFrom(r.spot, green: hole.green) },
-                                     onClose: { view3D.rangefinder = nil })
-                }
-                if let alert = model.lightningAlert { LightningBanner(alert: alert) }
-                if model.longestToday > 0 { LongestPill(yards: model.longestToday) }
-            }
-            .padding(.horizontal, 10)
-            .background(GeometryReader { g in Color.clear.onAppear { topHeight = g.size.height }
-                .onChange(of: g.size.height) { _, h in topHeight = h } })
-
-            HStack(alignment: .top, spacing: 0) {
+        VStack(spacing: 8) {
+            HoleBar(hole: hole, onPick: { showPicker = true })
+                .background(GeometryReader { g in Color.clear.onAppear { barBottom = g.frame(in: .global).maxY }
+                    .onChange(of: g.frame(in: .global).maxY) { _, y in barBottom = y } })
+            if let alert = model.lightningAlert { LightningBanner(alert: alert) }
+            HStack(alignment: .top, spacing: 8) {
                 sideBoxes(hole)
-                Spacer(minLength: 8)
+                VStack(spacing: 8) {
+                    // 3D tap-to-measure result, between the panels where it can't be covered.
+                    if is3D, let r = view3D.rangefinder {
+                        RangefinderBadge(result: r, viewing: view3D.viewing,
+                                         onView: { view3D.lookFrom(r.spot, green: hole.green) },
+                                         onCloseView: { view3D.endView() },
+                                         onClose: { view3D.rangefinder = nil })
+                    }
+                    if model.longestToday > 0 { LongestPill(yards: model.longestToday) }
+                }
+                .frame(maxWidth: .infinity)
                 edgeStrip
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 8)
+        }
+        .padding(.horizontal, 10)
+        .background(GeometryReader { g in Color.clear.onAppear { topHeight = g.size.height }
+            .onChange(of: g.size.height) { _, h in topHeight = h } })
     }
 
     @ViewBuilder private func bottomBlock(_ hole: Hole) -> some View {
@@ -226,6 +233,8 @@ struct PlayScreen: View {
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
+            .background(GeometryReader { g in Color.clear.onAppear { bottomTop = g.frame(in: .global).minY }
+                .onChange(of: g.frame(in: .global).minY) { _, y in bottomTop = y } })
 
             dock(hole)
     }
@@ -246,12 +255,14 @@ struct PlayScreen: View {
             VStack(spacing: 2) {
                 MGLabel(text: "⛳ To pin")
                 if let d = model.yardsToPin {
-                    Text("\(d)").font(.system(size: 48, weight: .heavy, design: .rounded)).foregroundStyle(MG.gold)
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                    Text("yards").font(.system(size: 15, weight: .semibold)).foregroundStyle(MG.cream)
+                    let t = Dist.parts(d)
+                    Text(t.value).font(.system(size: 44, weight: .heavy, design: .rounded)).foregroundStyle(MG.gold)
+                        .minimumScaleFactor(0.6).lineLimit(1).contentTransition(.numericText()).animation(.snappy, value: d)
+                    Text(t.unit).font(.system(size: 14, weight: .semibold)).foregroundStyle(MG.cream)
                 } else {
-                    Text("—").font(.system(size: 40, weight: .heavy)).foregroundStyle(MG.muted)
-                    Text(model.location.coordinate == nil ? "No GPS" : "off hole").font(.system(size: 13, weight: .semibold))
+                    Text("—").font(.system(size: 36, weight: .heavy)).foregroundStyle(MG.muted)
+                    Text(model.location.coordinate == nil ? "No GPS" : model.location.isOnCourse ? "off this hole" : "Not on the course")
+                        .font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
                         .foregroundStyle(MG.mist)
                 }
                 if model.yardsToFront != nil || model.yardsToBack != nil {
@@ -274,8 +285,8 @@ struct PlayScreen: View {
                     Text("Pin \(age)").font(.system(size: 10, weight: .bold)).foregroundStyle(MG.mist.opacity(0.7))
                 }
             }
-            .padding(.vertical, 8).padding(.horizontal, 6)
-            .frame(width: 128)
+            .padding(.vertical, 7).padding(.horizontal, 6)
+            .frame(width: 118)
             .mgPanel(radius: 16)
             .accessibilityElement(children: .combine)
 
@@ -291,32 +302,24 @@ struct PlayScreen: View {
                                 HStack {
                                     Text("#\(i + 1)").font(.system(size: 11, weight: .bold)).foregroundStyle(MG.mist.opacity(0.6))
                                     Spacer()
-                                    Text("\(s.yards)").font(.system(size: 17, weight: .heavy)).foregroundStyle(MG.player)
-                                    Text("yds").font(.system(size: 10)).foregroundStyle(MG.mist.opacity(0.5))
+                                    Text(Dist.parts(s.yards).value).font(.system(size: 17, weight: .heavy)).foregroundStyle(MG.player)
+                                    Text(Dist.parts(s.yards).short).font(.system(size: 10)).foregroundStyle(MG.mist.opacity(0.5))
                                 }
                                 .padding(.vertical, 2)
                             }
                         }
                     }
-                    .frame(maxHeight: 120)
+                    .frame(maxHeight: 96)
                 }
             }
-            .padding(.vertical, 8).padding(.horizontal, 8)
-            .frame(width: 128)
+            .padding(.vertical, 7).padding(.horizontal, 8)
+            .frame(width: 118)
             .mgPanel(radius: 16)
 
-            if model.scoring {
-                Button { showScorecard = true } label: {
-                    Label("Card", systemImage: "list.number").font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.cream)
-                        .frame(width: 128, height: 40).mgPanel(radius: 14)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Show the scorecard")
-            }
             if model.isAdmin {
                 Button { showPinSetter = true } label: {
                     Text("📍 Set pin").font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.gold)
-                        .frame(width: 128, height: 44).mgPanel(radius: 14)
+                        .frame(width: 118, height: 40).mgPanel(radius: 14)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Set today's pin on hole \(hole.number)")
@@ -325,31 +328,45 @@ struct PlayScreen: View {
     }
 
     private var edgeStrip: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
+            stripButton(label: "Help", value: "?", valueColor: MG.gold, action: onHelp)
+                .accessibilityLabel("How this app works")
             if let w = model.weather {
-                stripButton(label: "Temp", value: "\(w.tempF)°") { showForecast = true }
+                let t = w.feelsLikeF ?? w.tempF
+                TempButton(temp: t) { showForecast = true }
             }
             if let wind = model.wind {
-                let heading = Geo.bearing(model.hole.tee(model.tee).coordinate, model.hole.green)
+                // The arrow points where the wind really blows as the phone turns (compass); the hole's line without one.
+                let heading = compass.heading ?? Geo.bearing(model.hole.tee(model.tee).coordinate, model.hole.green)
                 stripButton(label: nil, value: "\(Int(wind.mph.rounded()))", icon: AnyView(
                     Image(systemName: "location.north.fill").font(.system(size: 13))
                         .rotationEffect(.degrees(wind.arrowDegrees(heading: heading)))
+                        .animation(.easeOut(duration: 0.25), value: heading)
                         .foregroundStyle(MG.blue))) { showForecast = true }
-                    .accessibilityLabel("Wind \(Int(wind.mph.rounded())) miles per hour, \(wind.relativeDescription(holeBearing: heading).lowercased())")
+                    .accessibilityLabel("Wind \(Int(wind.mph.rounded())) miles per hour")
             }
             if let w = model.weather {
                 stripButton(label: "Rain", value: rainText(w.rainMinutes), valueColor: rainColor(w.rainMinutes)) { showForecast = true }
             }
             stripButton(label: "Radar", value: nil, icon: AnyView(Image(systemName: model.radarOn ? "cloud.rain.fill" : "dot.radiowaves.left.and.right")
-                .font(.system(size: 16)).foregroundStyle(model.radarOn ? MG.blue : MG.cream)), on: model.radarOn) {
+                .font(.system(size: 15)).foregroundStyle(model.radarOn ? MG.blue : MG.cream)), on: model.radarOn) {
                 model.radarOn.toggle()
             }
-            stripButton(label: "Sat", value: nil, icon: AnyView(Image(systemName: "globe.americas.fill").font(.system(size: 15))
-                .foregroundStyle(MG.cream)), on: !is3D) { model.radarOn = false; mapMode = "2d" }
-            stripButton(label: "3D", value: nil, icon: AnyView(Image(systemName: "flag.fill").font(.system(size: 14))
-                .foregroundStyle(is3D ? .black : MG.cream)), on: is3D) { model.radarOn = false; mapMode = "3d" }
+            // One map button: shows the view you'd switch to.
+            stripButton(label: is3D ? "Sat" : "3D", value: nil, icon: AnyView(Image(systemName: is3D ? "globe.americas.fill" : "cube.fill")
+                .font(.system(size: 15)).foregroundStyle(MG.cream))) {
+                model.radarOn = false
+                mapMode = is3D ? "2d" : "3d"
+            }
+            .accessibilityLabel(is3D ? "Show the satellite map" : "Show the 3D hole")
+            stripButton(label: "Sound", value: nil, icon: AnyView(Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 14)).foregroundStyle(soundOn ? MG.cream : MG.muted))) {
+                soundOn.toggle()
+                if !soundOn { Speech.shared.stop() }
+            }
+            .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
         }
-        .frame(width: 58)
+        .frame(width: 54)
     }
 
     private func rainText(_ m: Int?) -> String {
@@ -374,8 +391,8 @@ struct PlayScreen: View {
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
             }
-            .frame(width: 58, height: 48)
-            .mgPanel(radius: 14, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
+            .frame(width: 54, height: 44)
+            .mgPanel(radius: 13, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
         }
         .buttonStyle(.plain)
     }
@@ -431,15 +448,21 @@ struct PlayScreen: View {
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(MG.line, lineWidth: 0.5))
                         stepButton("plus") { model.adjustScore(1) }.accessibilityLabel("Add a stroke")
                     }
-                    Button { model.cupIn() } label: {
-                        Text("🏆 In \(model.scores[hole.number] ?? model.shotBasedScore)")
-                            .font(.system(size: 15, weight: .heavy)).foregroundStyle(.black)
-                            .padding(.horizontal, 10).frame(height: 38)
-                            .background(MG.gold, in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("In the cup, score \(model.scores[hole.number] ?? model.shotBasedScore)")
                 }
+            }
+            if !skipped {
+                Button { model.cupIn() } label: {
+                    HStack(spacing: 6) {
+                        Text("⛳ In the hole").font(.system(size: 16, weight: .heavy))
+                        Text("\(model.scores[hole.number] ?? model.shotBasedScore)").font(.system(size: 20, weight: .black))
+                            .padding(.horizontal, 7).background(.black.opacity(0.15), in: Capsule())
+                    }
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 48)
+                    .background(MG.gold, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("In the hole, score \(model.scores[hole.number] ?? model.shotBasedScore)")
             }
             if confirmPickUp {
                 HStack(spacing: 8) {
@@ -492,47 +515,112 @@ struct PuttsRow: View {
     }
 }
 
-/// "‹  Hole 1 · Par 5 / 491 yds · Change ▾  ›" across the top.
+/// "‹  Hole 1 · Par 5 / 491 yds · Change ▾  ›" across the top. The arrows flash gently in turn every 1.5 s
+/// (inverse colours) so it's clear you can step between holes.
 struct HoleBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let hole: Hole
     var onPick: () -> Void
     var body: some View {
-        HStack(spacing: 0) {
-            arrow("chevron.left", enabled: model.currentHole > model.roundHoles.lowerBound) { model.previousHole() }
-                .accessibilityLabel("Previous hole")
-            Divider().frame(height: 46).overlay(MG.gold.opacity(0.4))
-            Button(action: onPick) {
-                VStack(spacing: 0) {
-                    HStack(spacing: 6) {
-                        Text("Hole \(hole.number)").foregroundStyle(MG.gold)
-                        Text("· Par \(hole.par)").foregroundStyle(MG.cream).font(MG.title(20))
+        TimelineView(.periodic(from: .now, by: 1.5)) { t in
+            let tick = Int(t.date.timeIntervalSinceReferenceDate / 1.5) % 2
+            HStack(spacing: 0) {
+                arrow("chevron.left", enabled: model.currentHole > model.roundHoles.lowerBound, lit: !reduceMotion && tick == 0) { model.previousHole() }
+                    .accessibilityLabel("Previous hole")
+                Button(action: onPick) {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 6) {
+                            Text("Hole \(hole.number)").foregroundStyle(MG.gold)
+                            Text("· Par \(hole.par)").foregroundStyle(MG.cream).font(MG.title(17))
+                        }
+                        .font(MG.title(21))
+                        Text("\(hole.tee(model.tee).yards) yds · Change ▾").font(.system(size: 13, weight: .semibold)).foregroundStyle(MG.cream)
                     }
-                    .font(MG.title(26))
-                    Text("\(hole.tee(model.tee).yards) yds · Change ▾").font(.system(size: 16, weight: .semibold)).foregroundStyle(MG.cream)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards. Change hole")
+                arrow("chevron.right", enabled: model.currentHole < model.roundHoles.upperBound, lit: !reduceMotion && tick == 1) { model.nextHole() }
+                    .accessibilityLabel("Next hole")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards. Change hole")
-            Divider().frame(height: 46).overlay(MG.gold.opacity(0.4))
-            arrow("chevron.right", enabled: model.currentHole < model.roundHoles.upperBound) { model.nextHole() }
-                .accessibilityLabel("Next hole")
+            .padding(4)
+            .frame(height: 54)
+            .mgPanel(radius: 18, border: MG.gold)
         }
-        .frame(height: 62)
-        .mgPanel(radius: 22, border: MG.gold)
     }
 
-    private func arrow(_ icon: String, enabled: Bool, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 24, weight: .bold))
-                .foregroundStyle(enabled ? MG.cream : MG.muted.opacity(0.5))
-                .frame(width: 52, height: 62)
+    private func arrow(_ icon: String, enabled: Bool, lit: Bool, _ action: @escaping () -> Void) -> some View {
+        let on = enabled && lit
+        return Button(action: action) {
+            Image(systemName: icon).font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(!enabled ? MG.muted.opacity(0.5) : on ? MG.deep : MG.cream)
+                .frame(width: 46, height: 46)
+                .background(on ? MG.cream : MG.deep.opacity(0.0), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(MG.gold.opacity(enabled ? 0.5 : 0.15), lineWidth: 1))
+                .animation(.easeInOut(duration: 0.5), value: on)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+    }
+}
+
+/// Feels-like temperature on the strip: below 70 blue, 70-79 normal, 80-89 orange, 90+ red with a slow flash and a
+/// "Stay hydrated" hint.
+struct TempButton: View {
+    let temp: Int
+    var action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    static func color(_ t: Int) -> Color {
+        t >= 90 ? Color(red: 1, green: 0.32, blue: 0.29) : t >= 80 ? Color(red: 1, green: 0.62, blue: 0.2)
+            : t < 70 ? MG.blue : MG.cream
+    }
+    var body: some View {
+        Button(action: action) {
+            TimelineView(.periodic(from: .now, by: 0.9)) { tl in
+                let dim = temp >= 90 && !reduceMotion && Int(tl.date.timeIntervalSinceReferenceDate / 0.9) % 2 == 1
+                VStack(spacing: 0) {
+                    MGLabel(text: "Feels", color: MG.mist, size: 9)
+                    Text("\(temp)°").font(.system(size: 17, weight: .heavy)).foregroundStyle(Self.color(temp))
+                        .opacity(dim ? 0.35 : 1).animation(.easeInOut(duration: 0.8), value: dim)
+                    if temp >= 90 { Text("Stay hydrated").font(.system(size: 6.5, weight: .heavy)).foregroundStyle(MG.cream).lineLimit(1) }
+                }
+                .frame(width: 54, height: 44)
+                .mgPanel(radius: 13, border: temp >= 90 ? Self.color(temp) : MG.gold.opacity(0.55))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Feels like \(temp) degrees" + (temp >= 90 ? ". Very hot, stay hydrated" : ""))
+    }
+}
+
+/// Distances: yards up to 0.999 mile, then miles with one decimal ("1.4 mi").
+enum Dist {
+    static func parts(_ yards: Int) -> (value: String, unit: String, short: String) {
+        if yards < 1760 { return ("\(yards)", "yards", "yds") }
+        return (String(format: "%.1f", Double(yards) / 1760), "miles", "mi")
+    }
+    static func text(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.short)" }
+}
+
+/// Compass heading for the wind arrow (true north when available).
+@MainActor
+@Observable
+final class Compass: NSObject, CLLocationManagerDelegate {
+    private(set) var heading: Double?
+    private let manager = CLLocationManager()
+    func start() {
+        guard CLLocationManager.headingAvailable() else { return }
+        manager.delegate = self
+        manager.headingFilter = 3
+        manager.startUpdatingHeading()
+    }
+    func stop() { manager.stopUpdatingHeading() }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading h: CLHeading) {
+        let v = h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading
+        Task { @MainActor in self.heading = v }
     }
 }
 
@@ -540,12 +628,12 @@ struct HoleBar: View {
 struct LongestPill: View {
     let yards: Int
     var body: some View {
-        HStack(spacing: 8) {
-            Text("🏆 LONGEST TODAY").font(.system(size: 12, weight: .heavy)).foregroundStyle(MG.cream)
-            Text("\(yards)").font(.system(size: 22, weight: .black)).foregroundStyle(MG.gold)
-            + Text(" yds").font(.system(size: 13)).foregroundStyle(MG.cream)
+        VStack(spacing: 0) {
+            Text("🏆 LONGEST TODAY").font(.system(size: 10, weight: .heavy)).foregroundStyle(MG.cream)
+            Text(Dist.parts(yards).value).font(.system(size: 20, weight: .black)).foregroundStyle(MG.gold)
+            + Text(" " + Dist.parts(yards).short).font(.system(size: 12)).foregroundStyle(MG.cream)
         }
-        .padding(.horizontal, 12).padding(.vertical, 4)
+        .padding(.horizontal, 10).padding(.vertical, 4)
         .mgPanel(radius: 14)
     }
 }
@@ -576,8 +664,21 @@ struct SwingButton: View {
                         }
                     }
                 } else if active {
-                    Circle().fill(MG.player)
-                    Text("TAP AT\nBALL").font(.system(size: 18, weight: .black)).foregroundStyle(.black).multilineTextAlignment(.center)
+                    // After the first tap it keeps flashing: TAP AT BALL, then the ball, every 0.6 s.
+                    TimelineView(.periodic(from: .now, by: 0.6)) { t in
+                        let ball = Int(t.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 1
+                        ZStack {
+                            Circle().fill(MG.player)
+                            Text("TAP AT\nBALL").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
+                                .multilineTextAlignment(.center)
+                            if ball {
+                                Circle().fill(RadialGradient(colors: [Color(red: 0.114, green: 0.353, blue: 0.196),
+                                                                      Color(red: 0.043, green: 0.141, blue: 0.078)],
+                                                             center: .center, startRadius: 0, endRadius: 56))
+                                GolfBallView(logo: true).frame(width: 96, height: 96)
+                            }
+                        }
+                    }
                 } else {
                     Circle().fill(MG.deep)
                     GolfBallView(logo: false).frame(width: 96, height: 96)
@@ -664,10 +765,14 @@ struct ShotFlashView: View {
             Color.black.opacity(0.45).ignoresSafeArea().onTapGesture(perform: onClose)
             VStack(spacing: 6) {
                 MGLabel(text: "Shot \(info.shotNumber)", color: MG.mist, size: 15)
-                Text("\(info.yards)").font(.system(size: 96, weight: .black, design: .rounded)).foregroundStyle(MG.player)
-                Text("yards").font(.system(size: 22, weight: .bold)).foregroundStyle(MG.cream)
-                Divider().overlay(MG.gold.opacity(0.4)).padding(.vertical, 6)
-                Text("\(info.toPin) yds to the pin").font(.system(size: 24, weight: .heavy)).foregroundStyle(MG.gold)
+                if let toPin = info.toPin {
+                    Text(Dist.parts(info.yards).value).font(.system(size: 96, weight: .black, design: .rounded)).foregroundStyle(MG.player)
+                    Text(Dist.parts(info.yards).unit).font(.system(size: 22, weight: .bold)).foregroundStyle(MG.cream)
+                    Divider().overlay(MG.gold.opacity(0.4)).padding(.vertical, 6)
+                    Text("\(Dist.text(toPin)) to the pin").font(.system(size: 24, weight: .heavy)).foregroundStyle(MG.gold)
+                } else {
+                    Text("Not on the course").font(.system(size: 30, weight: .black)).foregroundStyle(MG.cream)
+                }
                 Text("Tap anywhere to close").font(.system(size: 13)).foregroundStyle(MG.muted).padding(.top, 4)
             }
             .padding(28)
@@ -695,43 +800,66 @@ struct PlaysLikeDetail: View {
     }
 }
 
-/// The 3D rangefinder readout, like the website's label: "152 from you · 148 to pin · plays 155" and a View
-/// button that stands you on that spot looking at the flag. Tap ✕ (or the sky) to clear it.
+/// The 3D tap-to-measure readout, stacked to fit between the side panels: "152 from you", "148 to pin · plays 155",
+/// and a "View from here" button that flashes every 1.25 s. While viewing, the button becomes ✕ to close the view.
 struct RangefinderBadge: View {
     let result: Hole3DController.Rangefinder
+    var viewing: Bool
     var onView: () -> Void
+    var onCloseView: () -> Void
     var onClose: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(result.fromYou)").font(.system(size: 22, weight: .heavy)).foregroundStyle(MG.amber)
-                    Text(result.fromTee ? "from tee" : "from you").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(result.toPin)").font(.system(size: 18, weight: .heavy)).foregroundStyle(MG.player)
-                    Text("to pin").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
+        VStack(spacing: 4) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text(Dist.parts(result.fromYou).value).font(.system(size: 22, weight: .heavy)).foregroundStyle(MG.amber)
+                        Text(result.fromTee ? "from tee" : "from you").font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.mist)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 3) {
+                        Text("\(result.toPin)").font(.system(size: 17, weight: .heavy)).foregroundStyle(MG.player)
+                        Text("to pin").font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.mist)
+                    }
                     if let p = result.playsLike {
-                        Text("· plays").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
-                        Text("\(p)").font(.system(size: 14, weight: .heavy)).foregroundStyle(MG.amber)
+                        Text("plays \(p)").font(.system(size: 12, weight: .heavy)).foregroundStyle(MG.amber)
                     }
                 }
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(MG.mist)
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear the measurement")
             }
-            Button(action: onView) {
-                Label("View", systemImage: "eye.fill").font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 8)
-                    .background(MG.goldSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if viewing {
+                Button(action: onCloseView) {
+                    Label("Close view", systemImage: "xmark.circle.fill").font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(MG.cream).frame(maxWidth: .infinity).padding(.vertical, 7)
+                        .background(MG.deep, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(MG.gold, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close the view and go back above the hole")
+            } else {
+                Button(action: onView) {
+                    TimelineView(.periodic(from: .now, by: 1.25)) { t in
+                        let off = !reduceMotion && Int(t.date.timeIntervalSinceReferenceDate / 1.25) % 2 == 1
+                        Label("View from here", systemImage: "eye.fill").font(.system(size: 13, weight: .heavy))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(off ? MG.goldSoft : .black).frame(maxWidth: .infinity).padding(.vertical, 7)
+                            .background(off ? MG.deep : MG.goldSoft, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(MG.goldSoft, lineWidth: 1))
+                            .animation(.easeInOut(duration: 0.3), value: off)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("View from this spot toward the flag")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("View from this spot toward the flag")
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(MG.mist)
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Clear the measurement")
         }
-        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 7)
+        .padding(.leading, 10).padding(.trailing, 4).padding(.top, 6).padding(.bottom, 8)
+        .frame(maxWidth: 190)
         .mgPanel(radius: 14, border: MG.gold)
         .accessibilityElement(children: .contain)
     }

@@ -15,7 +15,8 @@ struct PhoneShot: Codable, Hashable, Sendable {
 struct ShotFlashInfo: Equatable, Identifiable {
     var shotNumber: Int
     var yards: Int
-    var toPin: Int
+    /// Nil when you're not on the course (no "36,731 yards to the pin").
+    var toPin: Int?
     var id = UUID()
 }
 
@@ -79,17 +80,22 @@ extension AppModel {
         guard let here = gps else { return }
         if let from = shotFrom {
             let yards = Int(Geo.yards(from, here).rounded())
-            let toPin = Int(Geo.yards(here, hole.green).rounded())
+            let onCourse = Course.isOnCourse(here) && Course.isOnCourse(from)
+            let toPin: Int? = Course.isOnCourse(here) ? Int(Geo.yards(here, hole.green).rounded()) : nil
             var list = phoneShots[currentHole] ?? []
             list.append(PhoneShot(from: from, to: here, yards: yards))
             phoneShots[currentHole] = list
             shotFlash = ShotFlashInfo(shotNumber: list.count, yards: yards, toPin: toPin)
-            if yards <= 1000 && yards > longestToday {
+            if onCourse && yards <= 1000 && yards > longestToday {
                 longestToday = yards
                 UserDefaults.standard.set(yards, forKey: Self.longestKey())
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            speak("Shot \(list.count), \(yards) yards. You are \(toPin) yards from the pin.")
+            if let toPin, onCourse {
+                speak("Shot \(list.count), \(yards) yards. You are \(toPin) yards from the pin.")
+            } else {
+                speak("Not on the course.")
+            }
         } else {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
@@ -283,7 +289,11 @@ extension AppModel {
 final class Speech {
     static let shared = Speech()
     private let synth = AVSpeechSynthesizer()
+    /// Sound on/off (the Play screen's Sound button), remembered.
+    var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
+    func stop() { synth.stopSpeaking(at: .immediate) }
     func say(_ text: String) {
+        guard enabled else { return }
         synth.stopSpeaking(at: .immediate)
         let u = AVSpeechUtterance(string: text)
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95

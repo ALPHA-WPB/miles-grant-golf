@@ -18,6 +18,8 @@ struct SatelliteHoleMap: UIViewRepresentable {
     /// Bump to re-frame the hole (the recenter button).
     let recenter: Int
     var onTap: () -> Void = {}
+    /// Press and hold: true while the finger is down (the Play screen hides its panels).
+    var onHold: (Bool) -> Void = { _ in }
 
     private var onHole: Bool { me.map { Course.isOnCourse($0) && Geo.yards($0, hole.green) < 700 } ?? false }
     private var approach: Bool { onHole && (me.map { Geo.yards($0, hole.green) <= 100 } ?? false) }
@@ -31,7 +33,9 @@ struct SatelliteHoleMap: UIViewRepresentable {
         map.isPitchEnabled = false
         map.delegate = context.coordinator
         let press = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed(_:)))
-        press.minimumPressDuration = 0.45
+        press.minimumPressDuration = 0.35
+        press.allowableMovement = 14
+        press.delegate = context.coordinator
         map.addGestureRecognizer(press)
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         tap.require(toFail: press)
@@ -96,7 +100,7 @@ struct SatelliteHoleMap: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
+    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var parent: SatelliteHoleMap
         var frameKey: String?
         var holeKey: String?
@@ -106,17 +110,25 @@ struct SatelliteHoleMap: UIViewRepresentable {
 
         init(parent: SatelliteHoleMap) { self.parent = parent }
 
+        /// Press and hold hides the panels until the finger lifts (owner, 2026-12-12), so you see only the map.
         @MainActor @objc func pressed(_ g: UILongPressGestureRecognizer) {
-            guard g.state == .began, let map = g.view as? MKMapView else { return }
+            switch g.state {
+            case .began: parent.onHold(true)
+            case .ended, .cancelled, .failed: parent.onHold(false)
+            default: break
+            }
+        }
+
+        nonisolated func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        /// A tap measures to that spot (distance from you or the tee, and on to the pin); a second tap clears it.
+        @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
+            guard let map = g.view as? MKMapView else { return }
+            if rangefinder != nil { rangefinder = nil; drawnKey = nil; redraw(map); return }
             rangefinder = map.convert(g.location(in: map), toCoordinateFrom: map)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             drawnKey = nil
             redraw(map)
-        }
-
-        @MainActor @objc func tapped(_ g: UITapGestureRecognizer) {
-            if rangefinder != nil, let map = g.view as? MKMapView { rangefinder = nil; drawnKey = nil; redraw(map); return }
-            parent.onTap()
         }
 
         @MainActor func redraw(_ map: MKMapView) {
@@ -247,9 +259,15 @@ struct SatelliteHoleMap: UIViewRepresentable {
                 v.centerOffset = CGPoint(x: 8, y: -12)
             case let k where k.hasPrefix("tee-"):
                 let colors = HoleSceneBuilder.teeColor(TeeKind(rawValue: String(k.dropFirst(4))) ?? .mens)
-                host = UIHostingController(rootView: Circle().fill(Color(colors.fill)).frame(width: 14, height: 14)
-                    .overlay(Circle().stroke(Color(colors.ring), lineWidth: 2))
-                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1)).view
+                // A pair of small tee balls across the line (the map is turned so the hole runs up the screen),
+                // small enough that neighbouring tee boxes never overlap.
+                host = UIHostingController(rootView: HStack(spacing: 7) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        Circle().fill(Color(colors.fill)).frame(width: 7, height: 7)
+                            .overlay(Circle().stroke(Color(colors.ring).opacity(0.8), lineWidth: 1))
+                    }
+                }
+                .shadow(color: .black.opacity(0.7), radius: 1.5, y: 0.5)).view
             default:
                 let text = (annotation.title ?? nil) ?? ""
                 let color: Color = kind == "shot" ? MG.player : kind == "range" ? MG.gold : MG.cream
