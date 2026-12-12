@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12T21:55:00Z",
+  "updated": "2026-12-12T22:20:00Z",
   "branch": "main",
   "phase": "iPhone recode on TestFlight; Watch redo next",
   "summary": "The December 12 iPhone recode is mostly built and merged to main: 3D touch and fly-over, grass look, shot card, round summary and report, Weather tab with radar, MG GOLF opening screen, tour, glossary, Lock Screen swing button, club tracking and green slope. Left: account screens, then the final TestFlight upload. The Watch app is being redone in parallel and builds on the Mac after the iPhone upload.",
@@ -56,12 +56,13 @@
     },
     {
       "title": "Watch redo: new Watch app code",
-      "state": "doing",
-      "note": "written in the cloud; builds on the Mac after the iPhone upload"
+      "state": "done",
+      "note": "built and tested on the Mac mini; iPhone side wired (Me > Apple Watch)"
     },
     {
       "title": "Watch redo: build, tests and screenshots on the Mac",
-      "state": "todo"
+      "state": "doing",
+      "note": "162/162 MGGKit tests pass; Watch + iPhone build with 0 warnings; screenshot matrix and 3D memory check wait on a Simulator restart"
     },
     {
       "title": "Watch redo TestFlight build uploaded",
@@ -87,13 +88,13 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-12T13:44:15Z",
-      "detail": "iPhone 13 Pro Max simulator"
+      "at": "2026-12-12T22:05:00Z",
+      "detail": "iOS simulator, Watch app embedded, 0 warnings"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-12T13:44:15Z",
-      "detail": "Apple Watch Ultra 3 simulator"
+      "at": "2026-12-12T22:05:00Z",
+      "detail": "watchOS simulator, 0 warnings (Swift 6)"
     },
     "device": {
       "result": "pass",
@@ -102,21 +103,21 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-01T01:17:12Z",
-      "detail": "Release archive, Apple Distribution signed at export, uploaded to App Store Connect"
+      "at": "2026-12-12T22:17:00Z",
+      "detail": "Release archive 202612122206 (iPhone + Watch), exported for App Store Connect, not uploaded"
     }
   },
   "tests": {
-    "passed": 111,
+    "passed": 162,
     "failed": 0,
-    "at": "2026-12-12T13:44:15Z"
+    "at": "2026-12-12T22:00:00Z"
   },
   "xcode": "26.6",
   "minimumOS": {
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612121828 uploaded 2026-12-12",
+  "testflight": "Build 202612121828 uploaded 2026-12-12; Watch redo build 202612122206 exported, waiting for Richard to say upload",
   "next": [
     "Finish iPhone account screens and upload the TestFlight build",
     "Build, test and upload the redone Watch app",
@@ -124,6 +125,10 @@
     "App Store listing and privacy page"
   ],
   "log": [
+    {
+      "at": "2026-12-12T22:20:00Z",
+      "text": "Watch redo built on the Mac mini: 162 tests pass (fixed full swings read as putts, cart bumps read as putts, At ball flashing while walking), Watch and iPhone build with 0 warnings, iPhone wired to the Watch. Build 202612122206 exported, not uploaded. Screenshots and 3D memory check wait on a Simulator restart."
+    },
     {
       "at": "2026-12-12T16:20:00Z",
       "text": "Recode parts 1-4 and 6 merged to main; website MG GOLF opening screen live. Account screens in progress, then TestFlight."

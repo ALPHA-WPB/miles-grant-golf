@@ -15,6 +15,8 @@ public struct MovementDetector: Sendable, Equatable {
     public var tuning = Tuning()
     public private(set) var isMoving = false
     public private(set) var inCart = false
+    /// Slower than the stopped speed for the hold time (not just "not yet seen moving", as at the start of a walk).
+    public private(set) var isStopped = false
     private var aboveSince: Date?
     private var belowSince: Date?
     private var fastSince: Date?
@@ -31,6 +33,7 @@ public struct MovementDetector: Sendable, Equatable {
         if stoppedNow { belowSince = belowSince ?? now } else { belowSince = nil }
         if !isMoving, let a = aboveSince, now.timeIntervalSince(a) >= tuning.holdSeconds { isMoving = true }
         if isMoving, let b = belowSince, now.timeIntervalSince(b) >= tuning.holdSeconds { isMoving = false }
+        isStopped = !isMoving && belowSince.map { now.timeIntervalSince($0) >= tuning.holdSeconds } == true
         if speed > tuning.cartSpeed { fastSince = fastSince ?? now } else { fastSince = nil; if speed < tuning.movingSpeed { inCart = false } }
         if let f = fastSince, now.timeIntervalSince(f) >= 2 { inCart = true }
         return isMoving
@@ -202,7 +205,7 @@ public struct PlayStateMachine: Sendable {
         }
         if movement.isMoving {
             screen = .moving
-        } else if let spot = shotSpot, Geo.yards(spot, c) >= tuning.stoppedAwayYards {
+        } else if movement.isStopped, let spot = shotSpot, Geo.yards(spot, c) >= tuning.stoppedAwayYards {
             if screen != .stopped {
                 screen = .stopped
                 if settings.flashWhenStopped, !atBallTapped, !(settings.flashOncePerShot && flashedForShot) {

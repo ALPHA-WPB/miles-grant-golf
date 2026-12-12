@@ -36,6 +36,7 @@ extension AppModel {
         guard user != nil, playing, round == nil else { return }
         do {
             round = try await api.createRound(tee: tee, type: roundType)
+            watch.phoneStartedRound(hole: currentHole, roundPlayerId: round?.roundPlayer.id)
             unsyncedHoles = Set(scores.keys)
             saveRound()
             await syncPendingScores()

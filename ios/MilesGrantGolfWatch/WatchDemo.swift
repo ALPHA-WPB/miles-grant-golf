@@ -83,6 +83,21 @@ extension WatchModel {
             forcedScreen = .tee
         }
 
+        // `-watchMapWalk YES` (with -watchScreen map-3d): step through all 18 holes, 6 s each, and log the 3D map's
+        // memory per hole (footprint, and what is left before the system limit: 0 in the simulator).
+        if d.bool(forKey: "watchMapWalk") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                for n in 1...18 {
+                    setHole(n)
+                    try? await Task.sleep(for: .seconds(6))
+                    print(String(format: "MGG3D hole %d footprint %.1f MB available %.1f MB", n,
+                                 MemoryProbe.footprintMB(), MemoryProbe.availableMB()))
+                }
+                print("MGG3D walk done")
+            }
+        }
+
         let miles = d.double(forKey: "watchLightning")
         if miles > 0 {
             updateLightning(LightningRule.Alert(lastStrike: .now, miles: miles, bearing: 225, count: 3))

@@ -20,7 +20,7 @@ struct GroundPainter {
     }
 
     /// Fill colours, from the website's map style.
-    nonisolated(unsafe) static let fills: [String: UIColor] = [
+    static let fills: [String: UIColor] = [
         "course": hex(0x4d9a45), "lawn": hex(0x56a04a), "water": hex(0x2c5a66), "bridge": hex(0x9a7b55),
         "roadcase": hex(0xa9a79f), "road": hex(0x8a8b8d), "roadline": hex(0xf2c81e),
         "fairway": hex(0x79c552), "stripe": hex(0x86d05e), "collar": hex(0x6fbd4f), "fringe": hex(0x62b348),
@@ -36,7 +36,7 @@ struct GroundPainter {
         "green": (0x6cba4d, 0.7, 0.8), "bunker": (0xa7835a, 0.35, 0.75),
     ]
     /// Ground outside the course (gardens and verges between the houses).
-    nonisolated(unsafe) static let base = hex(0x5d9a4c)
+    static let base = hex(0x5d9a4c)
 
     func paint(features: [Course3D.Feature], trees: [Course3D.Feature], arcs: [(center: Coordinate, meters: Double)],
                line: (Coordinate, Coordinate)) -> UIImage {
@@ -225,7 +225,7 @@ struct GroundPainter {
     }
 
     /// 128 x 128 grey value-noise tile (two octaves), made once.
-    nonisolated(unsafe) static let grainTile: CGImage? = {
+    static let grainTile: CGImage? = {
         let n = 128
         func hash(_ x: Int, _ y: Int, _ s: Int) -> Double {
             var h = UInt32(truncatingIfNeeded: x &* 374_761_393 &+ y &* 668_265_263 &+ s &* 1_442_695_041)
