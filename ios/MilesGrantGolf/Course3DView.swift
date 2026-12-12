@@ -139,7 +139,12 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
 
     /// Ground height (scene y) under a scene x/z point, for the camera guard. Nil = no guard.
     private var ground: (@Sendable (Float, Float) -> Float)?
-    func setGround(_ g: (@Sendable (Float, Float) -> Float)?) { lock.lock(); ground = g; lock.unlock() }
+    /// Where the camera may be: scene x/z box around this hole, and the highest it may go above the ground.
+    struct Bounds: Sendable { var minX, maxX, minZ, maxZ, maxAbove: Float }
+    private var bounds: Bounds?
+    func setGround(_ g: (@Sendable (Float, Float) -> Float)?, bounds: Bounds? = nil) {
+        lock.lock(); ground = g; self.bounds = bounds; lock.unlock()
+    }
 
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
         keepCameraUpright(renderer)
@@ -161,14 +166,22 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
                       frames, secs, Double(frames) / secs, slow, worst * 1000)
     }
 
-    /// Whatever the fingers do, the camera stays at least 2 m above the ground, never rolls upside down and never
+    /// Whatever the fingers do, the camera stays over this hole, at least 2 m above the ground, never rolls upside down and never
     /// tips up past a little above the horizon (from under the ground you'd only see the buildings' insides).
     private func keepCameraUpright(_ renderer: any SCNSceneRenderer) {
-        lock.lock(); let ground = self.ground; lock.unlock()
+        lock.lock(); let ground = self.ground, bounds = self.bounds; lock.unlock()
         guard let ground, let cam = renderer.pointOfView else { return }
         var p = cam.simdWorldPosition
-        let floor = ground(p.x, p.z) + 2
-        if p.y < floor { p.y = floor; cam.simdWorldPosition = p }
+        let q = p
+        // Stay over this hole: a quick swipe or pinch can't send the camera off to other holes or kilometers away.
+        if let b = bounds {
+            p.x = min(max(p.x, b.minX), b.maxX)
+            p.z = min(max(p.z, b.minZ), b.maxZ)
+        }
+        let g = ground(p.x, p.z)
+        p.y = max(p.y, g + 2)
+        if let b = bounds { p.y = min(p.y, g + b.maxAbove) }
+        if p != q { cam.simdWorldPosition = p }
         let f = cam.simdWorldFront, u = cam.simdWorldUp
         guard u.y < -0.05 || f.y > 0.35 || f.y < -0.9995 else { return }
         var nf = f

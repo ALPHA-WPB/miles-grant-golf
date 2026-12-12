@@ -77,7 +77,15 @@ final class Hole3DController {
             guard let b = b.value else { return -1000 }
             return Float(b.groundHeight(b.coordinate(scene: SCNVector3(x, 0, z))))
         }
-        stats.setGround(ground)
+        // The camera may roam the hole plus 250 m all round, up to a little above the highest whole-hole view.
+        var bounds: FrameStats.Bounds?
+        if let path {
+            let m = 250.0
+            bounds = FrameStats.Bounds(minX: Float(min(path.tee.x, path.green.x) - m), maxX: Float(max(path.tee.x, path.green.x) + m),
+                                       minZ: Float(-max(path.tee.y, path.green.y) - m), maxZ: Float(-min(path.tee.y, path.green.y) + m),
+                                       maxAbove: Float(max(400, path.length * 1.3)))
+        }
+        stats.setGround(ground, bounds: bounds)
         if reduceMotion { holeView() } else { fly() }
     }
 
@@ -352,6 +360,8 @@ struct Hole3DSceneView: UIViewRepresentable {
         v.backgroundColor = UIColor(red: 0.62, green: 0.79, blue: 0.92, alpha: 1)
         v.allowsCameraControl = true
         v.defaultCameraController.interactionMode = .orbitTurntable
+        // Calmer touch (owner, 2026-12-12: "too sensitive"): no flinging after the finger lifts.
+        v.defaultCameraController.inertiaEnabled = false
         v.antialiasingMode = .multisampling4X
         v.preferredFramesPerSecond = 60
         v.delegate = controller.stats
