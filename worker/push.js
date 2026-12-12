@@ -6,7 +6,7 @@
 // - scheduled(): every minute, checks lightning the same way /api/lightning does and, when the alert state
 //   changes (started, closer under 10 / 5 mi, all clear: the app's LightningWatcher rule), sends one push
 //   to every registered device. Secrets: APNS_KEY_P8, APNS_KEY_ID, APPLE_TEAM_ID (see docs/apns.md).
-import { now, json, error, b64urlEncode } from './util.js';
+import { now, json, error, b64urlEncode, missingSchema } from './util.js';
 import { getSessionUser } from './auth.js';
 import { nearbyStrikes } from './lightning.js';
 
@@ -21,6 +21,7 @@ const STALE_MS = 10 * 60 * 1000;    // don't call "all clear" from satellite dat
 const EVENT_TTL_MS = 30 * 60 * 1000; // stop delivering an event this old
 const JWT_REUSE_S = 50 * 60;         // Apple: refresh the provider token no more than every 20 min, at least every 60
 const MAX_SENDS = 30;                // per run (Workers subrequest limit); the rest go next minute
+const PLAYING_MS = 6 * 3600 * 1000;  // a round start counts as "on the course" for 6 hours unless it ends sooner
 
 // ---------- pure helpers (no I/O) ----------
 
@@ -33,7 +34,10 @@ export function parseRegistration(body) {
   const platform = body?.platform ?? 'ios';
   if (platform !== 'ios') return { error: "platform must be 'ios'" };
   const alertsEnabled = body?.alertsEnabled === undefined ? true : !!body.alertsEnabled;
-  return { token, env, platform, alertsEnabled };
+  // playing: true at round start, false at the end; weather alerts only go to phones on the course in a round
+  const playing = typeof body?.playing === 'boolean' ? body.playing : undefined;
+  const ver = v => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 20) : null);
+  return { token, env, platform, alertsEnabled, playing, appVersion: ver(body?.appVersion), osVersion: ver(body?.osVersion) };
 }
 
 /** LightningRule.alert: closest recent strike within 20 mi, or null if none in the last 30 minutes. */
@@ -176,6 +180,26 @@ async function sendOne(device, payload, jwt, event) {
   return { status: res.status, reason };
 }
 
+/** A plain alert (admin digest, pin requests) to a few devices. Returns how many were sent. */
+export async function sendPlain(env, devices, { title, body, collapseId }) {
+  if (!devices.length || !env.APNS_KEY_P8 || !env.APNS_KEY_ID || !env.APPLE_TEAM_ID) return 0;
+  const jwt = await apnsJwt(env);
+  let sent = 0;
+  for (const d of devices) {
+    try {
+      const res = await fetch(`${HOSTS[d.env]}/3/device/${d.token}`, {
+        method: 'POST',
+        headers: { authorization: `bearer ${jwt}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '5',
+          ...(collapseId ? { 'apns-collapse-id': collapseId } : {}), 'content-type': 'application/json' },
+        body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default' } }),
+      });
+      if (res.status === 200) sent++;
+      else if (res.status === 410) await env.DB.prepare(`DELETE FROM push_devices WHERE token = ?`).bind(d.token).run();
+    } catch (e) { console.warn('push: plain send failed', e.message); }
+  }
+  return sent;
+}
+
 // ---------- D1 ----------
 
 async function getState(env, key) {
@@ -207,6 +231,15 @@ export async function registerDevice(request, env) {
      ON CONFLICT(token) DO UPDATE SET platform = excluded.platform, env = excluded.env, user_id = excluded.user_id,
        alerts_enabled = excluded.alerts_enabled, last_seen = excluded.last_seen`
   ).bind(r.token, r.platform, r.env, user?.id ?? null, r.alertsEnabled ? 1 : 0, seq, t, t).run();
+  try {
+    await env.DB.prepare(
+      `UPDATE push_devices SET app_version = COALESCE(?, app_version), os_version = COALESCE(?, os_version),
+         playing_until = CASE WHEN ? IS NULL THEN playing_until WHEN ? = 1 THEN ? ELSE NULL END WHERE token = ?`
+    ).bind(r.appVersion, r.osVersion, r.playing === undefined ? null : 1, r.playing ? 1 : 0,
+      new Date(Date.now() + PLAYING_MS).toISOString(), r.token).run();
+  } catch (e) {
+    if (!missingSchema(e)) throw e;
+  }
   return json({ ok: true });
 }
 
@@ -249,10 +282,22 @@ async function deliver(env, state, nowMs) {
     console.warn('push: APNs secrets not set; skipping send');
     return;
   }
-  const { results: devices } = await env.DB.prepare(
-    `SELECT token, env FROM push_devices WHERE alerts_enabled = 1 AND (last_event IS NULL OR last_event < ?)
-     ORDER BY last_seen DESC LIMIT ?`
-  ).bind(state.seq, MAX_SENDS).all();
+  // Only phones on the course in a round, whose owner hasn't switched weather alerts off (owner, 2026-12-12).
+  let devices;
+  try {
+    ({ results: devices } = await env.DB.prepare(
+      `SELECT d.token, d.env FROM push_devices d LEFT JOIN users u ON u.id = d.user_id
+       WHERE d.alerts_enabled = 1 AND (d.last_event IS NULL OR d.last_event < ?) AND d.playing_until > ?
+         AND COALESCE(json_extract(u.settings, '$.notify_weather'), 1) = 1
+       ORDER BY d.last_seen DESC LIMIT ?`
+    ).bind(state.seq, new Date(nowMs).toISOString(), MAX_SENDS).all());
+  } catch (e) {
+    if (!missingSchema(e)) throw e;
+    ({ results: devices } = await env.DB.prepare(
+      `SELECT token, env FROM push_devices WHERE alerts_enabled = 1 AND (last_event IS NULL OR last_event < ?)
+       ORDER BY last_seen DESC LIMIT ?`
+    ).bind(state.seq, MAX_SENDS).all());
+  }
   if (!devices.length) return;
 
   const jwt = await apnsJwt(env);

@@ -18,7 +18,9 @@ const T = 1_800_000_000_000, MIN = 60_000;
 
 // parseRegistration
 const tok = 'ab'.repeat(32);
-eq(parseRegistration({ token: tok.toUpperCase(), env: 'sandbox' }), { token: tok, env: 'sandbox', platform: 'ios', alertsEnabled: true }, 'register ok, lowercased');
+eq(parseRegistration({ token: tok.toUpperCase(), env: 'sandbox' }), { token: tok, env: 'sandbox', platform: 'ios', alertsEnabled: true, appVersion: null, osVersion: null }, 'register ok, lowercased');
+eq(parseRegistration({ token: tok, env: 'sandbox', playing: true, appVersion: '2.0' }).playing, true, 'playing flag');
+eq(parseRegistration({ token: tok, env: 'sandbox', appVersion: '2.0' }).appVersion, '2.0', 'app version kept');
 eq(parseRegistration({ token: tok, env: 'production', alertsEnabled: false }).alertsEnabled, false, 'alerts off');
 eq(!!parseRegistration({ token: 'xyz', env: 'sandbox' }).error, true, 'bad token');
 eq(!!parseRegistration({ token: tok, env: 'prod' }).error, true, 'bad env');

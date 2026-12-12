@@ -1,4 +1,4 @@
-import { ADMIN_EMAILS, now, json, error } from './util.js';
+import { ADMIN_EMAILS, now, json, error, missingSchema } from './util.js';
 
 const NINE = ['front9', 'back9', 'nine'];
 const ROUND_TYPES = ['open', 'all18', 'front9', 'back9', 'nine', 'partial'];
@@ -33,17 +33,45 @@ export async function createRound(request, env, user) {
   });
 }
 
+// Shots as sent by the app: [{from:{lat,lng}, to:{lat,lng}, yards, club?}], cleaned and capped.
+export function cleanShots(shots) {
+  if (!Array.isArray(shots)) return null;
+  const pt = p => p && isFinite(p.lat) && isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180
+    ? { lat: +Number(p.lat).toFixed(7), lng: +Number(p.lng).toFixed(7) } : null;
+  const out = [];
+  for (const s of shots.slice(0, 30)) {
+    const from = pt(s?.from), to = pt(s?.to);
+    if (!from || !to) continue;
+    const shot = { from, to, yards: Math.max(0, Math.min(800, Math.round(Number(s.yards) || 0))) };
+    if (typeof s.club === 'string' && s.club.trim()) shot.club = s.club.trim().slice(0, 12);
+    out.push(shot);
+  }
+  return out;
+}
+
 export async function upsertScore(request, env, user) {
-  const { roundPlayerId, holeNumber, strokes } = await readJson(request);
+  const { roundPlayerId, holeNumber, strokes, putts, shots } = await readJson(request);
   const hole = Number(holeNumber), s = Number(strokes);
   if (!Number.isInteger(hole) || hole < 1 || hole > 18 || !Number.isInteger(s) || s < 0 || s > 30) return error(400, 'Invalid score');
   const owns = await env.DB.prepare(`SELECT 1 FROM round_players WHERE id = ? AND user_id = ?`).bind(roundPlayerId, user.id).first();
   if (!owns) return error(403, 'Not your round');
   const t = now();
-  await env.DB.prepare(
-    `INSERT INTO scores (id, round_player_id, hole_number, strokes, updated_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (round_player_id, hole_number) DO UPDATE SET strokes = excluded.strokes, updated_at = excluded.updated_at`
-  ).bind(crypto.randomUUID(), roundPlayerId, hole, s, t).run();
+  const p = Number(putts), puttsValue = Number.isInteger(p) && p >= 0 && p <= s ? p : null;
+  const shotList = cleanShots(shots);
+  try {
+    // putts/shots only overwrite when sent, so an older app that sends strokes alone doesn't wipe them
+    await env.DB.prepare(
+      `INSERT INTO scores (id, round_player_id, hole_number, strokes, putts, shots, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (round_player_id, hole_number) DO UPDATE SET strokes = excluded.strokes,
+         putts = COALESCE(excluded.putts, scores.putts), shots = COALESCE(excluded.shots, scores.shots), updated_at = excluded.updated_at`
+    ).bind(crypto.randomUUID(), roundPlayerId, hole, s, puttsValue, shotList ? JSON.stringify(shotList) : null, t).run();
+  } catch (e) {
+    if (!missingSchema(e)) throw e;
+    await env.DB.prepare(
+      `INSERT INTO scores (id, round_player_id, hole_number, strokes, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (round_player_id, hole_number) DO UPDATE SET strokes = excluded.strokes, updated_at = excluded.updated_at`
+    ).bind(crypto.randomUUID(), roundPlayerId, hole, s, t).run();
+  }
   return json(await env.DB.prepare(`SELECT * FROM scores WHERE round_player_id = ? AND hole_number = ?`).bind(roundPlayerId, hole).first());
 }
 
@@ -59,12 +87,37 @@ export async function finalizeRound(request, env, user, roundId) {
   return json({ ok: true });
 }
 
-export async function roundHistory(env, user) {
-  const { results } = await env.DB.prepare(
-    `SELECT r.* FROM rounds r JOIN round_players rp ON rp.round_id = r.id
-     WHERE rp.user_id = ? AND r.status = 'completed' ORDER BY r.end_time DESC LIMIT 20`
-  ).bind(user.id).all();
-  return json(results);
+// Every completed round (newest first), each with its holes: strokes, putts and shots.
+export async function roundHistory(env, user, url) {
+  const limit = Math.max(1, Math.min(500, Number(url?.searchParams.get('limit')) || 100));
+  const { results: rounds } = await env.DB.prepare(
+    `SELECT r.*, rp.id AS round_player_id, rp.tee_selection FROM rounds r JOIN round_players rp ON rp.round_id = r.id
+     WHERE rp.user_id = ? AND r.status = 'completed' ORDER BY r.end_time DESC LIMIT ?`
+  ).bind(user.id, limit).all();
+  if (!rounds.length) return json([]);
+  let holes;
+  try {
+    ({ results: holes } = await env.DB.prepare(
+      `SELECT s.round_player_id, s.hole_number, s.strokes, s.putts, s.shots FROM scores s
+       JOIN round_players rp ON rp.id = s.round_player_id WHERE rp.user_id = ?`
+    ).bind(user.id).all());
+  } catch (e) {
+    if (!missingSchema(e)) throw e;
+    ({ results: holes } = await env.DB.prepare(
+      `SELECT s.round_player_id, s.hole_number, s.strokes FROM scores s
+       JOIN round_players rp ON rp.id = s.round_player_id WHERE rp.user_id = ?`
+    ).bind(user.id).all());
+  }
+  const byRound = {};
+  for (const h of holes) {
+    let shots = null;
+    try { shots = h.shots ? JSON.parse(h.shots) : null; } catch { /* ignore */ }
+    (byRound[h.round_player_id] ||= []).push({ hole: h.hole_number, strokes: h.strokes, putts: h.putts ?? null, shots });
+  }
+  return json(rounds.map(r => {
+    const hs = (byRound[r.round_player_id] || []).sort((a, b) => a.hole - b.hole);
+    return { ...r, holes: hs, total: hs.reduce((t, h) => t + (h.strokes || 0), 0) };
+  }));
 }
 
 // Completed 18- and 9-hole rounds ranked separately; partial rounds are excluded so averages compare fairly.
