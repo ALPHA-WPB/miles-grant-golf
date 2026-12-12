@@ -1,119 +1,82 @@
 {
-  "updated": "2026-12-12T15:40:00Z",
-  "branch": "ios-app",
-  "phase": "Testing on Richard's iPhone and Watch",
-  "summary": "All planned features are built: iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. The iPhone recode (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules) is merged into ios-app. Next: Richard tries it from TestFlight on the course.",
+  "updated": "2026-12-12T16:20:00Z",
+  "branch": "main",
+  "phase": "iPhone recode: account screens, then TestFlight",
+  "summary": "The December 12 iPhone recode is mostly built and merged to main: 3D touch and fly-over, grass look, shot card, round summary and report, Weather tab with radar, MG GOLF opening screen, tour, glossary, Lock Screen swing button, club tracking and green slope. Left: account screens, then the final TestFlight upload. The Watch app is being redone in parallel and builds on the Mac after the iPhone upload.",
   "milestones": [
     {
-      "title": "Xcode project with iPhone + Watch apps",
+      "title": "Original iPhone + Watch app (Nov 30 to Dec 10 plan)",
+      "state": "done",
+      "note": "yardages, scoring, Watch workout, Live Activity, widgets, Siri, offline map; on TestFlight"
+    },
+    {
+      "title": "Server for the recode: password sign-in, settings, friends, pin requests, contact, admin stats and daily digest",
+      "state": "done",
+      "note": "live since Dec 12 (PR 10)"
+    },
+    {
+      "title": "Database additions (putts, shots, guest stats, pin requests, messages, settings, passwords)",
+      "state": "done",
+      "note": "approved by Richard; applied Dec 12"
+    },
+    {
+      "title": "Website: MG GOLF opening screen, email sign-in, Contact the creator, new Privacy & Terms",
+      "state": "done",
+      "note": "live (PR 11)"
+    },
+    {
+      "title": "iPhone part 1: 3D touch, fly-over, whole-hole overhead, View from here, tee balls, Play layout",
       "state": "done"
     },
     {
-      "title": "Shared library: course data, yardages, pins, lightning, API client",
-      "state": "done",
-      "note": "111 tests pass"
-    },
-    {
-      "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
+      "title": "iPhone part 2: grass look, shot card, round summary, text/email round report",
       "state": "done"
     },
     {
-      "title": "Putts, net scores and round summary on iPhone",
-      "state": "done",
-      "note": "putts and handicap index are kept on the phone: the Worker API and D1 store strokes only (no putts or handicap columns)"
+      "title": "iPhone part 3: Weather tab with animated radar",
+      "state": "done"
     },
     {
-      "title": "Watch app: yardages, scoring, tap-to-mark shots, swing counting",
-      "state": "done",
-      "note": "Ultra 3 and 42mm layouts, putts, offline score queue, watch face complication"
+      "title": "iPhone part 4: MG GOLF name, opening screen, guided tour, glossary and rules",
+      "state": "done"
     },
     {
-      "title": "Watch: round as a golf workout, Action button marks a shot",
-      "state": "done",
-      "note": "saved to Health (heart rate, calories, steps); Action button needs a real Ultra to try"
+      "title": "iPhone part 6: Lock Screen swing button, club tracking, green slope map",
+      "state": "done"
     },
     {
-      "title": "Worker change so the apps can sign in",
-      "state": "done",
-      "note": "live since 2026-12-09 (PR 7); delete account live too (PR 8)"
+      "title": "iPhone part 5: accounts (password, Face ID, settings, friends, pin request, admin screen, history)",
+      "state": "doing"
     },
     {
-      "title": "Wind lines on the hole map",
-      "state": "done",
-      "note": "on the hole map, in the 3D view, and as an arrow + mph on the Watch"
+      "title": "iPhone recode TestFlight build uploaded",
+      "state": "todo",
+      "note": "upload when Richard types upload <build>"
     },
     {
-      "title": "3D course view on iPhone (from the website's 3D course data)",
-      "state": "done",
-      "note": "1 m LiDAR ground at true scale, painted surfaces, real roofs, trees, 3D yardage arcs, 60 fps flyover, memory steady over 18 holes"
+      "title": "Watch redo: new Watch app code",
+      "state": "doing",
+      "note": "written in the cloud; builds on the Mac after the iPhone upload"
     },
     {
-      "title": "Signing with the Apple Developer team, run on a real iPhone and Watch",
-      "state": "in_progress",
-      "note": "signed with the developer team for distribution; running on a real iPhone still needs one plugged in"
+      "title": "Watch redo: build, tests and screenshots on the Mac",
+      "state": "todo"
     },
     {
-      "title": "Lightning push alerts",
-      "state": "in_progress",
-      "note": "on-device alerts done; server push (APNs) written: app side on ios-app, Worker side waits for an APNs key and a server PR"
-    },
-    {
-      "title": "Round as a Watch workout + Action Button marks a shot",
-      "state": "done",
-      "note": "HealthKit golf workout keeps GPS and swing counting alive; Ultra Action Button marks shots"
-    },
-    {
-      "title": "Lock Screen Live Activity",
-      "state": "done",
-      "note": "hole, yardage, score vs par, lightning; also in the Watch Smart Stack"
+      "title": "Watch redo TestFlight build uploaded",
+      "state": "todo"
     },
     {
       "title": "Lightning push alerts when the app is closed",
       "state": "blocked",
-      "note": "server side PR 9 waits for an APNs key and a database step"
+      "note": "server code is live; needs an APNs key (docs/apns.md)"
     },
     {
-      "title": "Siri and Shortcuts",
-      "state": "done",
-      "note": "yardage, record a score, my score, change hole, lightning; iPhone and Watch; first real run on a signed build"
-    },
-    {
-      "title": "\"Plays like\" yardage",
-      "state": "done",
-      "note": "LiDAR slope + wind + temperature, 30-250 yds, iPhone and Watch"
-    },
-    {
-      "title": "Automatic shot tracking",
-      "state": "done",
-      "note": "Watch swings become shots with distances; optional club per shot on Watch or iPhone; stays on the devices"
-    },
-    {
-      "title": "Home Screen and Lock Screen widgets",
-      "state": "done",
-      "note": "Course conditions (wind, temperature, lightning) and Your round (score, last round, leaderboard spot)"
-    },
-    {
-      "title": "Course map with no signal",
-      "state": "done",
-      "note": "drawn hole from bundled course data replaces satellite when offline; manual Satellite / Course drawing choice"
-    },
-    {
-      "title": "TestFlight build",
-      "state": "done",
-      "note": "builds upload automatically with the App Store Connect API key; latest 202612081803"
-    },
-    {
-      "title": "Apple Watch app redo (Richard's spec of 2026-12-12)",
-      "state": "in progress",
-      "note": "New screens, swing + sound check, green view, map, scoring card and sync written on branch claude/project-thread-xf8xvx; first Mac build, tests and screenshot matrix after the iPhone TestFlight build"
+      "title": "App Store listing and public privacy page",
+      "state": "todo"
     }
   ],
   "blockers": [
-    {
-      "title": "Add Richard's Apple ID as a TestFlight tester and answer export compliance",
-      "needs": "Richard",
-      "since": "2026-12-10T02:00:00Z"
-    },
     {
       "title": "APNs key for push lightning alerts (docs/apns.md)",
       "needs": "Richard",
@@ -152,13 +115,18 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612081803 uploaded 2026-12-08; uploads now automatic (API key)",
+  "testflight": "Build 202612120155 on TestFlight (Dec 12); recode build pending",
   "next": [
-    "Richard: install from TestFlight on his iPhone (tester group + compliance answer in App Store Connect)",
-    "Push lightning alerts: APNs key, then PR 9",
-    "Privacy page and App Store listing before public release"
+    "Finish iPhone account screens and upload the TestFlight build",
+    "Build, test and upload the redone Watch app",
+    "APNs key, then push lightning alerts",
+    "App Store listing and privacy page"
   ],
   "log": [
+    {
+      "at": "2026-12-12T16:20:00Z",
+      "text": "Recode parts 1-4 and 6 merged to main; website MG GOLF opening screen live. Account screens in progress, then TestFlight."
+    },
     {
       "at": "2026-12-12T15:40:00Z",
       "text": "Watch redo: new Watch app written (smart main screen, auto swing marking with sound check, green slope view, Crown map with Apple satellite and low-detail 3D, scoring card, lightning glow) plus iPhone Watch settings and club distances. Not built yet: the Mac is busy with the iPhone build."
@@ -312,9 +280,8 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 90,
   "watchTryOnCourse": [
-    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked · Undo'. Practice swings next to the ball should not add shots.",
+    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked \u00b7 Undo'. Practice swings next to the ball should not add shots.",
     "At ball: walk to your ball and stop; the At ball button flashes gold. Tap it (or just swing) and the Watch shows and says the last shot's distance, e.g. 'Drive, 247 yards'.",
     "Green view: walk onto a green; the slope map (3-inch bands, true scale), arrows and the estimated break line to the pin appear by themselves.",
     "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
