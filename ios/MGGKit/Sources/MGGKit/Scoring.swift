@@ -129,11 +129,19 @@ public struct FinishedRound: Codable, Hashable, Sendable, Identifiable {
     public var handicapIndex: Double?
     /// Shots tracked by the Watch, by hole (kept on this phone only; nil for rounds saved before shot tracking).
     public var shots: [Int: [TrackedShot]]?
+    /// When the round started (nil for rounds saved before this was kept).
+    public var startedAt: Date?
+    /// Weather during the round, e.g. "82° · Partly cloudy · wind 9 mph".
+    public var weather: String?
+    /// True when this round set a new best score for its kind (18 holes, front 9, back 9) on this phone.
+    public var personalBest: Bool?
 
     public init(id: UUID = UUID(), finishedAt: Date = .now, type: RoundType, tee: TeeKind,
-                strokes: [Int: Int], putts: [Int: Int], handicapIndex: Double?, shots: [Int: [TrackedShot]]? = nil) {
+                strokes: [Int: Int], putts: [Int: Int], handicapIndex: Double?, shots: [Int: [TrackedShot]]? = nil,
+                startedAt: Date? = nil, weather: String? = nil, personalBest: Bool? = nil) {
         self.id = id; self.finishedAt = finishedAt; self.type = type; self.tee = tee
         self.strokes = strokes; self.putts = putts; self.handicapIndex = handicapIndex; self.shots = shots
+        self.startedAt = startedAt; self.weather = weather; self.personalBest = personalBest
     }
 
     public func summary(course: Course) -> RoundSummary {

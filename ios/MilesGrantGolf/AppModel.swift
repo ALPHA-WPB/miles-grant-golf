@@ -214,6 +214,8 @@ final class AppModel {
         onHoleScreen = true
         liveActivity.end(final: nil)
         playing = true
+        UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
+        if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
         if user != nil {
             do { round = try await api.createRound(tee: tee, type: type) } catch {
                 // Score on the phone anyway; the round just won't be saved to the account.
@@ -295,8 +297,22 @@ final class AppModel {
         location.keepRunningInBackground(false)
         if !scores.isEmpty {
             let all = roundShots
-            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
-                                     shots: all.isEmpty ? nil : all)
+            let d = UserDefaults.standard
+            let started = d.object(forKey: "roundStartedAt") as? Date
+            let weatherText = weather.map(Self.weatherLine) ?? d.string(forKey: "roundStartWeather")
+            var done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                     shots: all.isEmpty ? nil : all, startedAt: started, weather: weatherText)
+            // Personal best: a complete 18, front 9 or back 9 that beats this phone's best for that kind.
+            let s = done.summary(course: course)
+            let full = (roundType == .all18 && s.total.holesPlayed == 18) || ((roundType == .front9 || roundType == .back9) && s.total.holesPlayed == 9)
+            if full {
+                let key = "best-\(roundType.rawValue)"
+                let best = d.object(forKey: key) as? Int
+                if best.map({ s.total.gross < $0 }) ?? true {
+                    done.personalBest = best != nil
+                    d.set(s.total.gross, forKey: key)
+                }
+            }
             finishedRound = done
             lastFinishedRound = done
             UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
@@ -326,7 +342,7 @@ final class AppModel {
     #if DEBUG
     /// Test hook for unattended screenshot checks:
     /// `simctl launch <device> golf.milesgrant.app -MGGDemoRound YES` fills a local card with putts
-    /// (add `-MGGDemoSummary YES` to open the round summary too).
+    /// (add `-MGGDemoSummary YES` to open the round summary too, `-MGGDemoShot YES` for the shot card).
     private func loadDemoRoundIfAsked() {
         let d = UserDefaults.standard
         guard d.bool(forKey: "MGGDemoRound") else { return }
@@ -341,9 +357,16 @@ final class AppModel {
         for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
         shots = demoShots()
         currentHole = 4
+        if d.bool(forKey: "MGGDemoShot") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(12))
+                shotFlash = ShotFlashInfo(shotNumber: 2, yards: 243, toPin: 128, callout: "Longest shot today!")
+            }
+        }
         if d.bool(forKey: "MGGDemoSummary") {
             finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
-                                          shots: shots)
+                                          shots: shots, startedAt: Date().addingTimeInterval(-4 * 3600 - 12 * 60),
+                                          weather: "82° · Partly cloudy · wind 9 mph", personalBest: true)
         }
     }
 
@@ -372,6 +395,11 @@ final class AppModel {
 
     private static func loadLastFinished() -> FinishedRound? {
         UserDefaults.standard.data(forKey: "lastFinishedRound").flatMap { try? JSONDecoder().decode(FinishedRound.self, from: $0) }
+    }
+
+    /// "82° · Partly cloudy · wind 9 mph"
+    static func weatherLine(_ w: CourseWeather) -> String {
+        "\(w.tempF)° · \(CourseWeather.words(code: w.code)) · wind \(w.windMph) mph"
     }
 
     private struct Saved: Codable {

@@ -26,7 +26,7 @@ struct RootView: View {
                     content.frame(maxHeight: .infinity)
                     tabBar
                 }
-                .background(MG.deep.ignoresSafeArea())
+                .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
             }
         }
         .fullScreenCover(isPresented: $showHelp) { HelpScreen { showHelp = false } }

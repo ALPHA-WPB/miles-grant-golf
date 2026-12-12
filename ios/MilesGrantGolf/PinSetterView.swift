@@ -55,7 +55,7 @@ struct PinSetterView: View {
                 }
             }
             .padding()
-            .background(MG.deep.ignoresSafeArea())
+            .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
             .navigationTitle("Set pin · Hole \(hole.number)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

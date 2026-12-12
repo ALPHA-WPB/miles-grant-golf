@@ -756,30 +756,71 @@ struct GolfBallView: View {
     }
 }
 
-/// The big card after a shot (closes itself after 7 seconds, or on a tap).
+/// The shot result after TAP AT BALL (closes itself after 7 seconds, or on a tap): real grass behind big numbers,
+/// a cheer that grows with the distance, and at most one bit of praise ("Longest shot today!").
 struct ShotFlashView: View {
     let info: ShotFlashInfo
     var onClose: () -> Void
+    @State private var shown = false
+
+    private var cheer: String {
+        guard info.toPin != nil else { return "Shot measured" }
+        switch info.yards {
+        case 250...: return "What a bomb!"
+        case 200..<250: return "Huge shot!"
+        case 150..<200: return "Great strike!"
+        case 100..<150: return "Nice shot!"
+        case 30..<100: return "Good one!"
+        default: return "Nice touch!"
+        }
+    }
+
     var body: some View {
         ZStack {
-            Color.black.opacity(0.45).ignoresSafeArea().onTapGesture(perform: onClose)
-            VStack(spacing: 6) {
-                MGLabel(text: "Shot \(info.shotNumber)", color: MG.mist, size: 15)
-                if let toPin = info.toPin {
-                    Text(Dist.parts(info.yards).value).font(.system(size: 96, weight: .black, design: .rounded)).foregroundStyle(MG.player)
-                    Text(Dist.parts(info.yards).unit).font(.system(size: 22, weight: .bold)).foregroundStyle(MG.cream)
-                    Divider().overlay(MG.gold.opacity(0.4)).padding(.vertical, 6)
-                    Text("\(Dist.text(toPin)) to the pin").font(.system(size: 24, weight: .heavy)).foregroundStyle(MG.gold)
+            Color.black.opacity(0.5).ignoresSafeArea().onTapGesture(perform: onClose)
+            VStack(spacing: 4) {
+                Text("SHOT \(info.shotNumber)").font(.system(size: 13, weight: .heavy)).tracking(2).foregroundStyle(.black)
+                    .padding(.horizontal, 12).padding(.vertical, 4).background(MG.gold, in: Capsule())
+                Text(cheer).font(MG.title(30)).foregroundStyle(.white).shadow(color: .black.opacity(0.5), radius: 3, y: 2)
+                    .padding(.top, 4)
+                if info.toPin != nil {
+                    Text(Dist.parts(info.yards).value)
+                        .font(.system(size: 112, weight: .black, design: .rounded)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.55), radius: 6, y: 3)
+                        .scaleEffect(shown ? 1 : 0.6).opacity(shown ? 1 : 0)
+                        .minimumScaleFactor(0.5).lineLimit(1)
+                    Text(Dist.parts(info.yards).unit.uppercased()).font(.system(size: 18, weight: .heavy)).tracking(3)
+                        .foregroundStyle(MG.cream).padding(.top, -10)
                 } else {
-                    Text("Not on the course").font(.system(size: 30, weight: .black)).foregroundStyle(MG.cream)
+                    Text("Not on the course").font(.system(size: 30, weight: .black)).foregroundStyle(.white).padding(.vertical, 20)
                 }
-                Text("Tap anywhere to close").font(.system(size: 13)).foregroundStyle(MG.muted).padding(.top, 4)
+                if let c = info.callout {
+                    Label(c, systemImage: c.contains("ever") ? "star.fill" : "trophy.fill")
+                        .font(.system(size: 19, weight: .heavy)).foregroundStyle(.black)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(LinearGradient(colors: [MG.amber, MG.gold], startPoint: .top, endPoint: .bottom), in: Capsule())
+                        .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                        .padding(.top, 6)
+                        .scaleEffect(shown ? 1 : 0.4)
+                }
+                if let toPin = info.toPin {
+                    Text("\(Dist.text(toPin)) to the pin").font(.system(size: 22, weight: .heavy)).foregroundStyle(MG.gold)
+                        .padding(.horizontal, 14).padding(.vertical, 6)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .padding(.top, 10)
+                }
+                Text("Tap anywhere to close").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.7)).padding(.top, 8)
             }
-            .padding(28)
-            .frame(maxWidth: 320)
-            .mgPanel(radius: 26, border: MG.gold, fill: MG.deep.opacity(0.97))
+            .padding(.vertical, 26).padding(.horizontal, 22)
+            .frame(maxWidth: 340)
+            .background { GrassBackground(scrim: 0.12) }
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(LinearGradient(colors: [MG.amber, MG.gold.opacity(0.6)], startPoint: .top, endPoint: .bottom), lineWidth: 3))
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .shadow(color: .black.opacity(0.5), radius: 20, y: 8)
             .onTapGesture(perform: onClose)
+            if info.callout != nil { ConfettiView().ignoresSafeArea() }
         }
+        .onAppear { withAnimation(.spring(response: 0.45, dampingFraction: 0.6)) { shown = true } }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isModal)
     }

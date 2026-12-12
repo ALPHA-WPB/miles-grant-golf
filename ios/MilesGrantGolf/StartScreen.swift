@@ -58,7 +58,7 @@ struct StartScreen: View {
             }
             .padding(16)
         }
-        .background(MG.deep.ignoresSafeArea())
+        .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
     }
 
     private func tag(_ found: Bool) -> String {

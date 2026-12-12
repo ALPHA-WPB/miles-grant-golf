@@ -17,6 +17,8 @@ struct ShotFlashInfo: Equatable, Identifiable {
     var yards: Int
     /// Nil when you're not on the course (no "36,731 yards to the pin").
     var toPin: Int?
+    /// At most one bit of praise: "Longest shot today!" or "Your 3rd longest ever".
+    var callout: String?
     var id = UUID()
 }
 
@@ -85,14 +87,15 @@ extension AppModel {
             var list = phoneShots[currentHole] ?? []
             list.append(PhoneShot(from: from, to: here, yards: yards))
             phoneShots[currentHole] = list
-            shotFlash = ShotFlashInfo(shotNumber: list.count, yards: yards, toPin: toPin)
+            let callout = onCourse ? ShotLog.record(yards: yards) : nil
+            shotFlash = ShotFlashInfo(shotNumber: list.count, yards: yards, toPin: toPin, callout: callout)
             if onCourse && yards <= 1000 && yards > longestToday {
                 longestToday = yards
                 UserDefaults.standard.set(yards, forKey: Self.longestKey())
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             if let toPin, onCourse {
-                speak("Shot \(list.count), \(yards) yards. You are \(toPin) yards from the pin.")
+                speak("Shot \(list.count), \(yards) yards." + (callout.map { " \($0)" } ?? "") + " You are \(toPin) yards from the pin.")
             } else {
                 speak("Not on the course.")
             }
@@ -299,4 +302,40 @@ final class Speech {
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
         synth.speak(u)
     }
+}
+
+/// Every shot measured on the course with the swing button, kept on this phone, for the shot screen's praise.
+/// Balanced so it stays special (owner, 2026-12-12): at most one line per shot, "Longest shot today!" only after the
+/// first 5 shots of the day, and "Your 3rd longest ever" only for the top 5 once 50 or more shots are logged.
+@MainActor
+enum ShotLog {
+    private static let allKey = "shotLogYards"
+
+    static func record(yards: Int, now: Date = .now) -> String? {
+        guard yards >= 1, yards <= 600 else { return nil }
+        let d = UserDefaults.standard
+        var all = d.array(forKey: allKey) as? [Int] ?? []
+        let dayKey = "shotLogDay-" + AppModel.longestKey(now).dropFirst("longest-".count)
+        var today = d.array(forKey: dayKey) as? [Int] ?? []
+        defer {
+            all.append(yards)
+            if all.count > 5000 { all.removeFirst(all.count - 5000) }
+            today.append(yards)
+            d.set(all, forKey: allKey)
+            d.set(today, forKey: dayKey)
+        }
+        if all.count >= 50 {
+            let rank = all.filter { $0 > yards }.count + 1
+            if rank <= 5 { return rank == 1 ? "Your longest shot ever!" : "Your \(ordinal(rank)) longest ever!" }
+        }
+        if today.count >= 5, let best = today.max(), yards > best { return "Longest shot today!" }
+        return nil
+    }
+
+    static func ordinal(_ n: Int) -> String {
+        switch n { case 1: "1st"; case 2: "2nd"; case 3: "3rd"; default: "\(n)th" }
+    }
+
+    /// Shot count logged overall (for the Me tab and the share report).
+    static var total: Int { (UserDefaults.standard.array(forKey: allKey) as? [Int])?.count ?? 0 }
 }

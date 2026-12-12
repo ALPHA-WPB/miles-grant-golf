@@ -48,7 +48,7 @@ struct RoundCompleteScreen: View {
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
         }
-        .background(MG.deep.ignoresSafeArea())
+        .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
     }
 }
 
@@ -73,7 +73,7 @@ struct HoleGridScreen: View {
             }
             .padding(16)
         }
-        .background(MG.deep.ignoresSafeArea())
+        .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
     }
 
     private func cell(_ n: Int) -> some View {
@@ -120,7 +120,7 @@ struct MoreScreen: View {
             default: AboutView()
             }
         }
-        .background(MG.deep.ignoresSafeArea())
+        .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
     }
 
     private func seg(_ title: String, _ key: String, _ current: String) -> some View {

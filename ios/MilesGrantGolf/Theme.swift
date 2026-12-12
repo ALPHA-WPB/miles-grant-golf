@@ -126,10 +126,10 @@ struct MGOutlineButtonStyle: ButtonStyle {
 
 extension View {
     /// Website look for the app's lists and forms (Scorecard, Me, Leaderboard, History, Round summary):
-    /// the dark green page behind rows drawn as `MG.panel`, gold accents.
+    /// real grass behind (darkened so text stays easy to read), rows drawn as `MG.panel`, gold accents.
     func mgList() -> some View {
         self.scrollContentBackground(.hidden)
-            .background(MG.deep.ignoresSafeArea())
+            .background(GrassBackground(scrim: 0.62).ignoresSafeArea())
             .tint(MG.gold)
     }
 }
