@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-12T18:35:00Z",
+  "updated": "2026-12-12T21:55:00Z",
   "branch": "main",
-  "phase": "iPhone recode finished: TestFlight build being exported",
+  "phase": "iPhone recode on TestFlight; Watch redo next",
   "summary": "The December 12 iPhone recode is mostly built and merged to main: 3D touch and fly-over, grass look, shot card, round summary and report, Weather tab with radar, MG GOLF opening screen, tour, glossary, Lock Screen swing button, club tracking and green slope. Left: account screens, then the final TestFlight upload. The Watch app is being redone in parallel and builds on the Mac after the iPhone upload.",
   "milestones": [
     {
@@ -51,8 +51,8 @@
     },
     {
       "title": "iPhone recode TestFlight build uploaded",
-      "state": "todo",
-      "note": "upload when Richard types upload <build>"
+      "state": "done",
+      "note": "build 202612121828"
     },
     {
       "title": "Watch redo: new Watch app code",
@@ -116,7 +116,7 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612120155 on TestFlight (Dec 12); recode build pending",
+  "testflight": "Build 202612121828 uploaded 2026-12-12",
   "next": [
     "Finish iPhone account screens and upload the TestFlight build",
     "Build, test and upload the redone Watch app",
