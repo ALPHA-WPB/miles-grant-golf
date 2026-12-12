@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-12T16:20:00Z",
+  "updated": "2026-12-12T18:35:00Z",
   "branch": "main",
-  "phase": "iPhone recode: account screens, then TestFlight",
+  "phase": "iPhone recode finished: TestFlight build being exported",
   "summary": "The December 12 iPhone recode is mostly built and merged to main: 3D touch and fly-over, grass look, shot card, round summary and report, Weather tab with radar, MG GOLF opening screen, tour, glossary, Lock Screen swing button, club tracking and green slope. Left: account screens, then the final TestFlight upload. The Watch app is being redone in parallel and builds on the Mac after the iPhone upload.",
   "milestones": [
     {
@@ -46,7 +46,8 @@
     },
     {
       "title": "iPhone part 5: accounts (password, Face ID, settings, friends, pin request, admin screen, history)",
-      "state": "doing"
+      "state": "done",
+      "note": "committed Dec 12 (email/password, Face ID, settings, friends, pin request, admin, history, guest prompt)"
     },
     {
       "title": "iPhone recode TestFlight build uploaded",
@@ -281,7 +282,7 @@
     }
   ],
   "watchTryOnCourse": [
-    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked \u00b7 Undo'. Practice swings next to the ball should not add shots.",
+    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked · Undo'. Practice swings next to the ball should not add shots.",
     "At ball: walk to your ball and stop; the At ball button flashes gold. Tap it (or just swing) and the Watch shows and says the last shot's distance, e.g. 'Drive, 247 yards'.",
     "Green view: walk onto a green; the slope map (3-inch bands, true scale), arrows and the estimated break line to the pin appear by themselves.",
     "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
