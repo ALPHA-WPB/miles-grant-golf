@@ -122,7 +122,14 @@ public final class APIClient: Sendable {
     }
 
     func send<T: Decodable, B: Encodable>(_ path: String, method: String = "GET", body: B?, as: T.Type = T.self) async throws -> T {
-        var req = URLRequest(url: baseURL.appending(path: path))
+        // appending(path:) would escape a "?", so a query string is added separately.
+        let parts = path.split(separator: "?", maxSplits: 1).map(String.init)
+        var url = baseURL.appending(path: parts[0])
+        if parts.count == 2, var c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            c.percentEncodedQuery = parts[1]
+            url = c.url ?? url
+        }
+        var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "accept")
         if let token = tokens.read() { req.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }

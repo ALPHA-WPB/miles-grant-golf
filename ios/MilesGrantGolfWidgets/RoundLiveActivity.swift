@@ -93,8 +93,8 @@ struct RoundLockScreenView: View {
         .accessibilityLabel(spoken)
     }
 
-    /// iPhone Lock Screen / StandBy: hole and par on the left, big yardage in the middle, score on the right,
-    /// front/back (or the lightning warning) underneath.
+    /// iPhone Lock Screen / StandBy: hole and par on the left, big yardage in the middle, score on the right; then
+    /// the shot line (live distance from the shot start, last shot, wind, plays-like) and the swing button.
     private var medium: some View {
         VStack(spacing: 8) {
             HStack(alignment: .center) {
@@ -104,16 +104,27 @@ struct RoundLockScreenView: View {
                         Text("Hole \(state.hole)").font(.headline)
                     }
                     Text("Par \(state.par)").font(.subheadline).foregroundStyle(cream.opacity(0.75))
+                    if let w = state.windMph {
+                        HStack(spacing: 3) {
+                            Image(systemName: "location.north.fill").font(.caption2).rotationEffect(.degrees(state.windArrow ?? 0))
+                            Text("\(w) mph").font(.caption)
+                        }
+                        .foregroundStyle(Color(red: 0.38, green: 0.65, blue: 0.98))
+                    }
                 }
                 Spacer(minLength: 4)
                 VStack(spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(state.middle)").font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(Self.distValue(state.middle)).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
                             .foregroundStyle(gold)
                             .contentTransition(.numericText(value: Double(state.middle)))
-                        Text("yds").font(.caption).foregroundStyle(cream.opacity(0.75))
+                        Text(Self.distUnit(state.middle)).font(.caption).foregroundStyle(cream.opacity(0.75))
                     }
-                    Text(state.live ? "to middle" : "from tee").font(.caption2).foregroundStyle(cream.opacity(0.6))
+                    if let p = state.playsLike {
+                        Text("plays \(p)").font(.caption2.bold()).foregroundStyle(cream.opacity(0.85))
+                    } else {
+                        Text(state.live ? "to middle" : "from tee").font(.caption2).foregroundStyle(cream.opacity(0.6))
+                    }
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
@@ -122,12 +133,41 @@ struct RoundLockScreenView: View {
                         .font(.caption).foregroundStyle(cream.opacity(0.75))
                 }
             }
-            if state.lightning { LightningLine(state: state) } else { FrontBackLine(state: state) }
+            if state.lightning {
+                LightningLine(state: state)
+            } else {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if state.shotStarted == true {
+                            Text("This shot so far").font(.caption2).foregroundStyle(cream.opacity(0.7))
+                            Text("\(state.shotSoFar ?? 0) yds").font(.headline.monospacedDigit()).foregroundStyle(cream)
+                        } else if let l = state.lastShot {
+                            Text("Last shot").font(.caption2).foregroundStyle(cream.opacity(0.7))
+                            Text("\(l) yds").font(.headline.monospacedDigit()).foregroundStyle(cream)
+                        } else {
+                            Text("F \(state.front) · B \(state.back)").font(.caption.monospacedDigit()).foregroundStyle(cream.opacity(0.8))
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    // Marks the shot without unlocking (runs in the app).
+                    Button(intent: SwingIntent()) {
+                        Text(state.shotStarted == true ? "TAP AT BALL" : "TAP BEFORE SWING")
+                            .font(.system(size: 14, weight: .black)).foregroundStyle(.black)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .background(gold, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .foregroundStyle(cream)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
     }
+
+    /// Yards under a mile, then miles with one decimal (same rule as the app).
+    static func distValue(_ y: Int) -> String { y < 1760 ? "\(y)" : String(format: "%.1f", Double(y) / 1760) }
+    static func distUnit(_ y: Int) -> String { y < 1760 ? "yds" : "mi" }
 
     /// Apple Watch Smart Stack: a short row of facts, readable at a glance on the wrist.
     private var small: some View {

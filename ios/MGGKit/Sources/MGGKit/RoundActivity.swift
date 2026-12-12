@@ -26,6 +26,16 @@ public struct RoundActivityAttributes: Codable, Hashable, Sendable {
         public var lightningMiles: Int?
         public var lightningDirection: String?
         public var allClearAt: Date?
+        /// Swing button state (owner, 2026-12-12): set once "Tap before swing" was pressed; the Lock Screen then
+        /// shows the live distance walked from there and the button reads "Tap at ball". Optional so older
+        /// activities and the Watch decode fine.
+        public var shotStarted: Bool?
+        public var shotSoFar: Int?
+        public var lastShot: Int?
+        public var windMph: Int?
+        /// Wind arrow on screen, degrees clockwise from up (toward the green).
+        public var windArrow: Double?
+        public var playsLike: Int?
 
         public init(hole: Int, par: Int, yardages: GreenYardages, live: Bool, toPar: Int?, holesScored: Int,
                     lightning: LightningRule.Alert?) {
@@ -67,7 +77,9 @@ public struct RoundActivityAttributes: Codable, Hashable, Sendable {
             || new.live != old.live || new.lightningMiles != old.lightningMiles || new.lightningDirection != old.lightningDirection {
             return true
         }
+        if new.shotStarted != old.shotStarted || new.lastShot != old.lastShot { return true }
         if abs(new.middle - old.middle) >= minYardChange { return true }
+        if abs((new.shotSoFar ?? 0) - (old.shotSoFar ?? 0)) >= minYardChange { return true }
         return now.timeIntervalSince(lastSent) >= minInterval
     }
 
@@ -86,4 +98,24 @@ public struct RoundActivityAttributes: Codable, Hashable, Sendable {
 
 #if os(iOS) && canImport(ActivityKit)
 extension RoundActivityAttributes: ActivityAttributes {}
+#endif
+
+#if os(iOS) && canImport(AppIntents) && canImport(ActivityKit)
+import AppIntents
+
+/// The Lock Screen's swing button: "Tap before swing", then "Tap at ball", without unlocking. Runs in the app's
+/// process (a Live Activity intent), which sets `handler` at launch.
+public struct SwingIntent: LiveActivityIntent {
+    public static let title: LocalizedStringResource = "Mark shot"
+    public static let description = IntentDescription("Marks where you hit from, then measures the shot at your ball.")
+    @MainActor public static var handler: (@MainActor () async -> Void)?
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        await Self.handler?()
+        return .result()
+    }
+}
 #endif

@@ -64,6 +64,12 @@ final class AppModel {
     var phoneShots: [Int: [PhoneShot]] = [:]
     /// The big distance card after a shot (closes itself after 7 s).
     var shotFlash: ShotFlashInfo?
+    /// Which of this hole's shots is waiting for a club (club tracking), shown after the shot card closes.
+    var clubPickIndex: Int?
+    /// "Sign in to save this round and your stats" (guests, after 4-5 holes; once a round).
+    var askSaveRound = false
+    /// Sent with the push token: weather alerts go only to phones in a round.
+    var pushPlaying: Bool?
     /// Longest measured shot today (kept per day on this phone).
     var longestToday: Int = AppModel.loadLongestToday()
     /// The current hole is holed out or picked up (shows the Next hole button).
@@ -115,6 +121,8 @@ final class AppModel {
 
     func start() async {
         location.start()
+        // The Lock Screen's swing button runs this without unlocking the phone.
+        SwingIntent.handler = { [weak self] in self?.markShot() }
         Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
         sync.onWatchScore = { [weak self] s in
             Task {
@@ -163,6 +171,7 @@ final class AppModel {
     func signedIn(callback: URL) async {
         if api.completeSignIn(callback: callback) {
             await refreshUser()
+            await attachRoundAfterSignIn()
             pushToWatch()
             await sendPushToken()
         } else {
@@ -183,6 +192,7 @@ final class AppModel {
     func deleteAccount() async -> String? {
         do {
             try await api.deleteAccount()
+            PasswordVault.clear()
             user = nil
             pushToWatch()
             await sendPushToken()
@@ -214,6 +224,9 @@ final class AppModel {
         onHoleScreen = true
         liveActivity.end(final: nil)
         playing = true
+        pushPlaying = true
+        UserDefaults.standard.set(false, forKey: "savePromptShown")
+        if user == nil { Task { await guestPing("round_start", hole: nil) } }
         UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
         if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
         if user != nil {
@@ -235,15 +248,21 @@ final class AppModel {
     }
 
     func setScore(hole: Int, strokes: Int) async {
+        let isNew = scores[hole] == nil
         scores[hole] = strokes
+        if user == nil, isNew { Task { await guestPing("hole", hole: hole) } }
+        if user == nil, playing, scores.count >= 4, !UserDefaults.standard.bool(forKey: "savePromptShown") {
+            UserDefaults.standard.set(true, forKey: "savePromptShown")
+            askSaveRound = true
+        }
         putts[hole] = Putts.clamp(putts[hole], strokes: strokes)
         unsyncedHoles.insert(hole)
         saveRound()
         pushToWatch()
         refreshLiveActivity()
-        guard let rp = round?.roundPlayer.id else { unsyncedHoles.remove(hole); return }
+        guard let rp = round?.roundPlayer.id else { if user == nil { unsyncedHoles.remove(hole) }; return }
         do {
-            _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+            try await uploadHole(hole, roundPlayerId: rp, strokes: strokes)
             unsyncedHoles.remove(hole)
             saveRound()
         } catch {
@@ -255,6 +274,9 @@ final class AppModel {
     func setPutts(hole: Int, putts value: Int?) {
         putts[hole] = Putts.clamp(value, strokes: scores[hole])
         saveRound()
+        if let rp = round?.roundPlayer.id, let s = scores[hole] {
+            Task { try? await uploadHole(hole, roundPlayerId: rp, strokes: s) }
+        }
     }
 
     // MARK: Shots (from the Watch)
@@ -282,7 +304,7 @@ final class AppModel {
         for hole in unsyncedHoles.sorted() {
             guard let strokes = scores[hole] else { unsyncedHoles.remove(hole); continue }
             do {
-                _ = try await api.saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)
+                try await uploadHole(hole, roundPlayerId: rp, strokes: strokes)
                 unsyncedHoles.remove(hole)
             } catch {
                 break // still offline; try again on the next pass
@@ -294,6 +316,9 @@ final class AppModel {
     func finishRound() async {
         liveActivity.end(final: liveActivityState)
         playing = false
+        if user == nil { Task { await guestPing("round_end", hole: nil) } }
+        pushPlaying = false
+        Task { await sendPushToken() }
         location.keepRunningInBackground(false)
         if !scores.isEmpty {
             let all = roundShots
@@ -321,7 +346,7 @@ final class AppModel {
             let type = RoundType.classify(playedHoles: scores.keys)
             // Upload anything that failed earlier before closing the round.
             if let rp = round?.roundPlayer.id {
-                for (h, s) in scores { _ = try? await api.saveScore(roundPlayerId: rp, hole: h, strokes: s) }
+                for (h, s) in scores { try? await uploadHole(h, roundPlayerId: rp, strokes: s) }
                 unsyncedHoles = []
             }
             do { try await api.finalizeRound(id: r.id, type: type) } catch { message = NetworkProblem(error).message }
@@ -460,9 +485,18 @@ final class AppModel {
 
     /// What the Lock Screen shows right now: hole, par, yardages, score against par, lightning.
     var liveActivityState: RoundActivityAttributes.ContentState {
-        RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.isOnCourse,
-                                             toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
-                                             lightning: lightningAlert)
+        var s = RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.isOnCourse,
+                                                     toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
+                                                     lightning: lightningAlert)
+        s.shotStarted = shotFrom != nil
+        if let from = shotFrom, let here = gps { s.shotSoFar = Int(Geo.yards(from, here).rounded()) }
+        s.lastShot = holeShots.last?.yards
+        if let w = wind {
+            s.windMph = Int(w.mph.rounded())
+            s.windArrow = w.arrowDegrees(heading: Geo.bearing(location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate, hole.green))
+        }
+        if let p = playsLike, p.adjustment != 0 { s.playsLike = p.yards }
+        return s
     }
 
     /// Sends the current state to the Live Activity while a round is on (throttled inside the controller),

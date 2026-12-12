@@ -3,10 +3,11 @@ import AuthenticationServices
 import MGGKit
 
 struct ProfileView: View {
+    @AppStorage("clubTracking") private var clubTracking = false
+    @AppStorage("slopeAuto") private var slopeAuto = true
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
-    @State private var history: [Round] = []
-    @State private var historyProblem: NetworkProblem?
+    @State private var account = AccountSettings()
     @State private var handicapText = ""
     @FocusState private var handicapFocused: Bool
     @State private var confirmDelete = false
@@ -32,30 +33,16 @@ struct ProfileView: View {
                     } footer: {
                         Text("Permanently deletes your account, your rounds and scores from Miles Grant Golf. Other golfers keep the rounds you played with them, without your scores.")
                     }
-                    Section("Recent rounds") {
-                        if history.isEmpty {
-                            if let p = historyProblem {
-                                Label { Text(p.message) } icon: { Image(systemName: p == .offline ? "wifi.slash" : "exclamationmark.triangle") }
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text("No finished rounds yet.").foregroundStyle(.secondary)
-                            }
-                        }
-                        ForEach(history) { r in
-                            HStack {
-                                Text(r.displayTitle)
-                                Spacer()
-                                if let d = r.playedAt {
-                                    Text(d, format: .dateTime.month(.abbreviated).day().year()).foregroundStyle(.secondary)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
+                    Section("Your golf") {
+                        NavigationLink { RoundHistoryList() } label: { Label("Round history", systemImage: "list.number") }
+                        NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2.fill") }
+                        if model.isAdmin {
+                            NavigationLink { AdminView() } label: { Label("Admin", systemImage: "chart.bar.xaxis") }
                         }
                     }
                 } else {
                     Section {
-                        Button { signIn("apple") } label: { Label("Sign in with Apple", systemImage: "apple.logo") }
-                        Button { signIn("google") } label: { Label("Sign in with Google", systemImage: "g.circle") }
+                        SignInOptions().listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                     } header: {
                         Text("Account")
                     } footer: {
@@ -89,6 +76,19 @@ struct ProfileView: View {
                     }
                 }
                 Section {
+                    Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
+                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
+                    if model.user != nil {
+                        Toggle("Weather alerts", isOn: setting(\.notify_weather)).tint(MG.gold)
+                        Toggle("Handicap and stats updates", isOn: setting(\.notify_stats)).tint(MG.gold)
+                        Toggle("Friend requests", isOn: setting(\.notify_friends)).tint(MG.gold)
+                    }
+                } header: {
+                    Text("Settings")
+                } footer: {
+                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
+                }
+                Section {
                     Text("Unofficial app. Not affiliated with Miles Grant Country Club.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
@@ -108,11 +108,25 @@ struct ProfileView: View {
             .onAppear { handicapText = model.localHandicapIndex.map(Self.format) ?? "" }
             .onChange(of: handicapFocused) { _, focused in if !focused { saveHandicap() } }
             .task(id: model.user?.id) {
-                guard model.user != nil else { history = []; historyProblem = nil; return }
-                do { history = try await model.api.roundHistory(); historyProblem = nil }
-                catch { historyProblem = NetworkProblem(error) }
+                guard model.user != nil, let s = try? await model.api.settings() else { return }
+                account = s
+                if s.club_tracking != clubTracking { clubTracking = s.club_tracking || clubTracking }
+            }
+            .onChange(of: clubTracking) { _, on in
+                guard model.user != nil, account.club_tracking != on else { return }
+                account.club_tracking = on
+                Task { _ = try? await model.api.saveSettings(account) }
             }
         }
+    }
+
+    /// A server-side setting (signed in): changes are saved right away.
+    private func setting(_ key: WritableKeyPath<AccountSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { account[keyPath: key] }, set: { v in
+            account[keyPath: key] = v
+            let s = account
+            Task { if let saved = try? await model.api.saveSettings(s) { account = saved } }
+        })
     }
 
     private static func format(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
