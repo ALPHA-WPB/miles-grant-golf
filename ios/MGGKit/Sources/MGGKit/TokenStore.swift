@@ -4,11 +4,15 @@ import Security
 /// Keeps the Worker session token in the Keychain (shared by the iPhone and Watch apps through an
 /// access group once signing is set up; works per-app until then).
 public struct TokenStore: Sendable {
-    let service = "golf.milesgrant.session"
+    let service: String
     let account = "mgg_s"
     let accessGroup: String?
 
-    public init(accessGroup: String? = nil) { self.accessGroup = accessGroup }
+    /// `service` is only changed by tests, so they never read or clear the apps' real token.
+    public init(accessGroup: String? = nil, service: String = "golf.milesgrant.session") {
+        self.accessGroup = accessGroup
+        self.service = service
+    }
 
     private func query() -> [String: Any] {
         var q: [String: Any] = [

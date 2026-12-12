@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10T14:02:42Z",
+  "updated": "2026-12-12T13:44:15Z",
   "branch": "ios-app",
   "phase": "Testing on Richard's iPhone and Watch",
   "summary": "All planned features are built and in TestFlight (latest build 202612081803): iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. In-app sign-in and delete account are live on the server. Next: Richard installs from TestFlight and tries it on the course; an iPhone app rebuild is planned and on hold until Richard says go.",
@@ -11,7 +11,7 @@
     {
       "title": "Shared library: course data, yardages, pins, lightning, API client",
       "state": "done",
-      "note": "31 tests pass"
+      "note": "111 tests pass"
     },
     {
       "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
@@ -118,12 +118,12 @@
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T08:49:11Z",
+      "at": "2026-12-12T13:44:15Z",
       "detail": "iPhone 13 Pro Max simulator"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T08:49:11Z",
+      "at": "2026-12-12T13:44:15Z",
       "detail": "Apple Watch Ultra 3 simulator"
     },
     "device": {
@@ -138,9 +138,9 @@
     }
   },
   "tests": {
-    "passed": 92,
+    "passed": 111,
     "failed": 0,
-    "at": "2026-12-08T18:03:18Z"
+    "at": "2026-12-12T13:44:15Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -155,6 +155,10 @@
     "Privacy page and App Store listing before public release"
   ],
   "log": [
+    {
+      "at": "2026-12-12T13:44:15Z",
+      "text": "More automatic checks: the app's server calls (leaderboard, rounds, scores, push sign-up, errors) and phone-to-Watch messages are now tested without touching the real server or your saved sign-in. Tests 111/111, both apps build."
+    },
     {
       "at": "2026-12-10T14:02:42Z",
       "text": "Server sign-in and delete account are live; TestFlight uploads now automatic; daily build at 8:30 AM"
