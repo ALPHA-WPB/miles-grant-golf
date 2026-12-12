@@ -2,55 +2,88 @@ import SwiftUI
 import AuthenticationServices
 import MGGKit
 
-/// First screen (website sign-in page): sign in with Google or Apple, or continue as a guest.
+/// The opening screen (owner's design, 2026-12-12): the living course scene behind a stacked "MG / GOLF" logo,
+/// Continue with Google / Apple / as a guest, a Sound pill, the cup sound on open and a driver strike on a sign-in tap.
 struct AuthScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
+    @AppStorage("soundOn") private var soundOn = true
+    @State private var showTerms = false
+    @State private var showContact = false
+    @State private var appeared = false
     var onGuest: () -> Void
     var onHelp: () -> Void
 
     var body: some View {
         ZStack {
-            // Fill behind everything without widening the layout (a bare scaledToFill image would push the
-            // buttons and the Help pill off the screen edges).
-            Color.clear
-                .overlay { Image("CourseBackground").resizable().scaledToFill().opacity(0.35) }
-                .clipped()
-                .ignoresSafeArea()
-            LinearGradient(colors: [MG.deep.opacity(0.6), MG.deep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            VStack(spacing: 16) {
+            Color.clear.overlay { OpeningSceneView() }.clipped().ignoresSafeArea()
+            // Shade top and bottom so the logo and buttons read clearly over the photo.
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
+                                   .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
+            VStack(spacing: 14) {
                 HStack {
+                    pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                        soundOn.toggle()
+                        if soundOn { OpeningSound.play("cup") }
+                    }
+                    .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
                     Spacer()
-                    Button(action: onHelp) { Text("? Help").font(.system(size: 15, weight: .bold)).foregroundStyle(MG.gold)
-                        .padding(.horizontal, 14).padding(.vertical, 8).mgPanel(radius: 20, border: MG.gold) }
-                        .buttonStyle(.plain)
+                    pill("Help", icon: "questionmark.circle.fill", action: onHelp)
                 }
-                Spacer()
-                Text("Miles Grant").font(MG.title(46)).foregroundStyle(MG.cream)
-                Text("Golf").font(MG.title(46)).foregroundStyle(MG.gold).padding(.top, -14)
-                Text("THE UNOFFICIAL GOLF COMPANION APP").font(.system(size: 13, weight: .bold)).tracking(1.4).foregroundStyle(MG.gold)
-                Spacer()
-                VStack(spacing: 12) {
-                    Text("Sign in or create a free account").font(.system(size: 18, weight: .bold)).foregroundStyle(MG.cream)
-                    Button { signIn("google") } label: { Label("Google", systemImage: "g.circle.fill") }
-                        .buttonStyle(MGGoldButtonStyle(size: 19))
-                    Button { signIn("apple") } label: { Label("Apple", systemImage: "apple.logo") }
-                        .buttonStyle(MGGoldButtonStyle(size: 19))
-                    Button(action: onGuest) { Text("⛳ Continue as Guest") }.buttonStyle(MGOutlineButtonStyle(color: MG.cream))
-                    (Text("Guest: ").bold() + Text("play free — nothing is saved.")).font(.system(size: 14)).foregroundStyle(MG.mist)
-                    (Text("Free account: ").bold() + Text("saves your rounds and puts you on the club leaderboard."))
-                        .font(.system(size: 14)).foregroundStyle(MG.mist).multilineTextAlignment(.center)
+                VStack(spacing: -8) {
+                    Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
+                    Text("GOLF").font(.system(size: 40, weight: .heavy, design: .serif)).tracking(14).foregroundStyle(MG.gold)
+                        .offset(x: 7)   // tracking adds space after the last letter
                 }
-                .padding(18)
-                .mgPanel(radius: 22)
-                Text("Unofficial app. Not affiliated with Miles Grant Country Club.").font(.system(size: 12)).foregroundStyle(MG.muted)
-                    .multilineTextAlignment(.center)
+                .shadow(color: .black.opacity(0.55), radius: 8, y: 3)
+                .padding(.top, 10)
+                .opacity(appeared ? 1 : 0).offset(y: appeared ? 0 : -12)
+                .accessibilityElement(children: .ignore).accessibilityLabel("MG Golf")
+                Spacer()
+                // Kept compact and low so the pond's fountain shows above it.
+                VStack(spacing: 9) {
+                    Button { signIn("google") } label: { Label("Continue with Google", systemImage: "g.circle.fill") }
+                        .buttonStyle(OpeningButtonStyle(gold: true))
+                    Button { signIn("apple") } label: { Label("Continue with Apple", systemImage: "apple.logo") }
+                        .buttonStyle(OpeningButtonStyle(gold: true))
+                    Button { OpeningSound.play("driver"); onGuest() } label: { Text("Continue as guest") }
+                        .buttonStyle(OpeningButtonStyle(gold: false))
+                    (Text("By continuing you confirm you're 13 or older and agree to the ") + Text("Terms").underline().foregroundStyle(MG.gold) + Text("."))
+                        .font(.system(size: 13)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
+                        .onTapGesture { showTerms = true }
+                        .accessibilityAddTraits(.isButton).accessibilityHint("Opens Privacy and Terms")
+                }
+                .padding(14)
+                .mgPanel(radius: 22, fill: MG.deep.opacity(0.72))
+                VStack(spacing: 4) {
+                    Text("Independent app. No affiliation with Miles Grant Country Club.").font(.system(size: 12)).foregroundStyle(MG.cream.opacity(0.85))
+                    Button("Contact the creator") { showContact = true }.font(.system(size: 13, weight: .bold)).foregroundStyle(MG.gold)
+                }
+                .multilineTextAlignment(.center)
             }
-            .padding(20)
+            .padding(.horizontal, 20).padding(.vertical, 8)
+        }
+        .sheet(isPresented: $showTerms) { PrivacyTermsView() }
+        .sheet(isPresented: $showContact) { ContactView() }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { appeared = true }
+            OpeningSound.play("cup")
         }
     }
 
+    private func pill(_ text: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(text, systemImage: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(height: 36)
+                .background(.black.opacity(0.35), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func signIn(_ provider: String) {
+        OpeningSound.play("driver")
         Task {
             do {
                 let url = try await webAuth.authenticate(using: model.api.signInURL(provider: provider),
@@ -62,6 +95,20 @@ struct AuthScreen: View {
                 model.message = NetworkProblem(error).message
             }
         }
+    }
+}
+
+/// Opening screen buttons: 48 pt tall, gold or glass.
+struct OpeningButtonStyle: ButtonStyle {
+    var gold: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: gold ? .heavy : .bold))
+            .foregroundStyle(gold ? .black : MG.cream)
+            .frame(maxWidth: .infinity).frame(height: 48)
+            .background(gold ? AnyShapeStyle(MG.gold.opacity(configuration.isPressed ? 0.75 : 1)) : AnyShapeStyle(Color.black.opacity(0.35)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(gold ? 0.35 : 0.4), lineWidth: 0.75))
     }
 }
 
