@@ -9,7 +9,7 @@ struct ScorecardView: View {
     var body: some View {
         let summary = model.summary
         NavigationStack {
-            List {
+            List { Group {
                 Section {
                     HStack {
                         stat("Strokes", "\(summary.total.gross)")
@@ -60,9 +60,31 @@ struct ScorecardView: View {
                 }
                 if model.round != nil || !model.scores.isEmpty {
                     Section {
-                        Button("Finish round", role: .destructive) { confirmFinish = true }
+                        // First tap arms it; the confirm button then flashes "Tap again to end your round" for 6 s.
+                        if confirmFinish {
+                            Button { confirmFinish = false; Task { await model.finishRound() } } label: {
+                                TimelineView(.periodic(from: .now, by: 0.6)) { t in
+                                    let on = Int(t.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 0
+                                    Label("Tap again to end your round", systemImage: "flag.checkered")
+                                        .font(.headline).foregroundStyle(on ? .black : MG.red)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                                        .background(on ? MG.red : .clear, in: RoundedRectangle(cornerRadius: 10))
+                                        .animation(.easeInOut(duration: 0.25), value: on)
+                                }
+                            }
+                            .task {
+                                try? await Task.sleep(for: .seconds(6))
+                                confirmFinish = false
+                            }
+                            .accessibilityLabel("Confirm: end your round")
+                        } else {
+                            Button("Finish round", role: .destructive) {
+                                confirmFinish = true
+                                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                            }
+                        }
                     } footer: {
-                        Text(model.round == nil ? "Not signed in: this card stays on this phone." : "Saved to your account as you go.")
+                        Text(confirmFinish ? "Press the flashing button to confirm you're ending the round." : model.round == nil ? "Not signed in: this card stays on this phone." : "Saved to your account as you go.")
                     }
                 } else if let last = model.lastFinishedRound {
                     Section {
@@ -70,11 +92,11 @@ struct ScorecardView: View {
                     }
                 }
             }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
             .navigationTitle("Scorecard")
             .sheet(item: $showLast) { RoundSummaryView(round: $0) }
-            .confirmationDialog("Finish this round?", isPresented: $confirmFinish) {
-                Button("Finish round", role: .destructive) { Task { await model.finishRound() } }
-            }
         }
     }
 
@@ -99,7 +121,7 @@ struct ScorecardView: View {
             }
             if let s = model.scores[hole.number] {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(s)").font(.title3.bold()).foregroundStyle(s < hole.par ? .red : s == hole.par ? .primary : .secondary)
+                    Text("\(s)").font(.title3.bold()).foregroundStyle(MG.scoreColor(s - hole.par))
                     if let n = summary.net(hole: hole.number, strokes: s), n != s {
                         Text("net \(n)").font(.caption2).foregroundStyle(.secondary)
                     }

@@ -7,6 +7,30 @@ struct MilesGrantGolfApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = AppModel.shared
 
+    init() {
+        // Website-style navigation titles (Scorecard, Me, Leaderboard): gold serif on the dark green page.
+        let gold = UIColor(red: 0.831, green: 0.686, blue: 0.216, alpha: 1)
+        let deep = UIColor(red: 0.039, green: 0.110, blue: 0.071, alpha: 1)
+        func serif(_ style: UIFont.TextStyle, _ size: CGFloat) -> UIFont {
+            let d = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
+            let bold = d.withDesign(.serif)?.withSymbolicTraits(.traitBold) ?? d
+            return UIFont(descriptor: bold, size: size)
+        }
+        let edge = UINavigationBarAppearance()
+        edge.configureWithTransparentBackground()
+        let scrolled = UINavigationBarAppearance()
+        scrolled.configureWithOpaqueBackground()
+        scrolled.backgroundColor = deep
+        for a in [edge, scrolled] {
+            a.largeTitleTextAttributes = [.foregroundColor: gold, .font: serif(.largeTitle, 34)]
+            a.titleTextAttributes = [.foregroundColor: gold, .font: serif(.headline, 18)]
+        }
+        let bar = UINavigationBar.appearance()
+        bar.standardAppearance = scrolled
+        bar.compactAppearance = scrolled
+        bar.scrollEdgeAppearance = edge
+    }
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG

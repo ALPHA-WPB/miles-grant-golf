@@ -451,7 +451,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/iOS-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -485,7 +485,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/iOS-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -637,7 +637,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/iOSWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -665,7 +665,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/iOSWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

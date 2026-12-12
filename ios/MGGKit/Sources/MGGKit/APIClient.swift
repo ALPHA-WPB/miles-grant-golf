@@ -87,6 +87,13 @@ public final class APIClient: Sendable {
                                                body: Body(token: token, env: environment.rawValue, platform: "ios", alertsEnabled: alertsEnabled))
     }
 
+    /// "Contact the creator": the server stores the message and forwards it; no address is in the app.
+    public func contact(message: String, replyTo: String?) async throws {
+        struct Body: Encodable { let message: String; let replyTo: String? }
+        let r = replyTo?.isEmpty == false ? replyTo : nil
+        let _: [String: Bool] = try await send("/api/contact", method: "POST", body: Body(message: message, replyTo: r))
+    }
+
     public func unregisterPush(token: String) async throws {
         let _: [String: Bool] = try await send("/api/push/register", method: "DELETE", body: ["token": token])
     }
@@ -96,6 +103,14 @@ public final class APIClient: Sendable {
         struct Body: Encodable { let lat: Double; let lng: Double; let accuracy_m: Double?; let set_at: String }
         let body = Body(lat: spot.lat, lng: spot.lng, accuracy_m: accuracyMeters, set_at: ISO8601DateFormatter().string(from: .now))
         return try await send("/api/pins/\(hole)", method: "PUT", body: body, as: PinsResponse.self).pins
+    }
+
+    /// Whether the signed-in golfer is an admin (the Worker's admin page answers only for admins).
+    /// The admin list itself lives only on the server.
+    public func isAdmin() async -> Bool {
+        struct Anything: Decodable { init(from decoder: Decoder) throws {} }
+        guard isSignedIn else { return false }
+        return (try? await send("/api/admin/users", as: Anything.self)) != nil
     }
 
     // MARK: Plumbing

@@ -86,7 +86,7 @@ public struct Course3D: Sendable {
         if let t = root["terrain"] as? [String: Any], let g = t["grid"] as? [String: Any] {
             terrain = TerrainGrid(json: g)
         }
-        let keep = Set(surfaceKinds + groundKinds + ["building", "tree"])
+        let keep = Set(surfaceKinds + groundKinds + ["building", "tree", "spine"])
         var out: [Feature] = []
         for case let f as [String: Any] in root["features"] as? [Any] ?? [] {
             guard let p = f["properties"] as? [String: Any], let kind = p["kind"] as? String, keep.contains(kind),
@@ -115,6 +115,10 @@ public struct Course3D: Sendable {
                         feature.polygons.append([outer] + poly.dropFirst().compactMap(ring))
                     }
                 }
+            case "LineString":
+                // The fairway's centre line ("spine"), tee end first: kept as one open line in `rings`.
+                let pts = (geom["coordinates"] as? [Any] ?? []).compactMap(coordinate)
+                if pts.count >= 2 { feature.rings = [pts] }
             default: continue
             }
             if feature.point != nil || !feature.rings.isEmpty { out.append(feature) }

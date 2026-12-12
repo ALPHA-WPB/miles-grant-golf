@@ -9,7 +9,7 @@ struct LeaderboardView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            List { Group {
                 Picker("Rounds", selection: $nine) {
                     Text("18 holes").tag(false)
                     Text("9 holes").tag(true)
@@ -44,6 +44,9 @@ struct LeaderboardView: View {
                     }
                 }
             }
+            .listRowBackground(MG.panel)
+            }
+            .mgList()
             .navigationTitle("Leaderboard")
             .task { await load() }
             .refreshable { await load() }

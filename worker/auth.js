@@ -5,7 +5,9 @@ import {
 
 const SESSION_COOKIE = 'mgg_s';
 const STATE_COOKIE = 'mgg_oauth';
-const SESSION_DAYS = 90;
+const SESSION_DAYS = 365;
+// Each use renews a session that has less than this many days left, so regular players stay signed in for good.
+const RENEW_BELOW_DAYS = 300;
 
 const callbackUrl = provider => `https://${CANONICAL_HOST}/api/auth/${provider}/callback`;
 
@@ -20,18 +22,37 @@ function sessionToken(request) {
 export async function getSessionUser(request, env) {
   const token = sessionToken(request);
   if (!token) return null;
+  const id = await sha256Hex(token);
   const row = await env.DB.prepare(
-    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`
-  ).bind(await sha256Hex(token), now()).first();
-  return row || null;
+    `SELECT u.*, s.expires_at AS session_expires FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > ?`
+  ).bind(id, now()).first();
+  if (!row) return null;
+  const { session_expires: exp, ...user } = row;
+  if (Date.parse(exp) - Date.now() < RENEW_BELOW_DAYS * 864e5) {
+    await env.DB.prepare(`UPDATE sessions SET expires_at = ? WHERE id = ?`)
+      .bind(new Date(Date.now() + SESSION_DAYS * 864e5).toISOString(), id).run();
+  }
+  return user;
 }
 
-async function startSession(env, userId) {
+export async function startSession(env, userId, method = null) {
   const token = randomToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
-  await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`)
-    .bind(await sha256Hex(token), userId, expires).run();
+  try {
+    await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at, method) VALUES (?, ?, ?, ?)`)
+      .bind(await sha256Hex(token), userId, expires, method).run();
+  } catch (e) {
+    // Before migrations/0004 adds sessions.method
+    if (!/no column|has no column/i.test(String(e?.message))) throw e;
+    await env.DB.prepare(`INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`)
+      .bind(await sha256Hex(token), userId, expires).run();
+  }
   return token;
+}
+
+/** JSON answer for a password sign-in: the token for the apps, plus the session cookie for the website. */
+export function sessionJson(token, body) {
+  return json(body, 200, { 'set-cookie': cookie(SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400 }) });
 }
 
 export async function signOut(request, env) {
@@ -159,7 +180,7 @@ export async function googleCallback(request, env, ctx, onNewUser) {
       provider: 'google', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name: p.name, avatar: p.picture,
     }, onNewUser);
-    return finish(await startSession(env, user.id), url.searchParams.get('state'));
+    return finish(await startSession(env, user.id, 'google'), url.searchParams.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }
@@ -227,10 +248,31 @@ export async function appleCallback(request, env, ctx, onNewUser) {
       provider: 'apple', sub: p.sub, email: p.email, emailVerified: p.email_verified === true || p.email_verified === 'true',
       name,
     }, onNewUser);
-    return finish(await startSession(env, user.id), form.get('state'));
+    return finish(await startSession(env, user.id, 'apple'), form.get('state'));
   } catch (e) {
     return loginFailed(e.message);
   }
 }
 
 export const unauthorized = () => error(401, 'Please sign in');
+
+// ---- Delete account ----
+// Apple requires apps with sign-in to offer account deletion in the app (App Review 5.1.1(v)).
+// Removes the golfer, their sign-ins, sessions, scores, friends and invites. Rounds they started stay for the
+// other golfers in them, with no creator; rounds where they were the only player go too.
+export async function deleteAccount(request, env, user) {
+  const id = user.id;
+  const db = env.DB;
+  await db.batch([
+    db.prepare(`DELETE FROM scores WHERE round_player_id IN (SELECT id FROM round_players WHERE user_id = ?)`).bind(id),
+    db.prepare(`DELETE FROM round_players WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM round_invites WHERE invited_user_id = ? OR invited_by = ?`).bind(id, id),
+    db.prepare(`DELETE FROM friends WHERE requester_id = ? OR receiver_id = ?`).bind(id, id),
+    db.prepare(`DELETE FROM rounds WHERE creator_id = ? AND NOT EXISTS (SELECT 1 FROM round_players rp WHERE rp.round_id = rounds.id)`).bind(id),
+    db.prepare(`UPDATE rounds SET creator_id = NULL WHERE creator_id = ?`).bind(id),
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM identities WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM users WHERE id = ?`).bind(id),
+  ]);
+  return json({ ok: true, deleted: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0 }) });
+}

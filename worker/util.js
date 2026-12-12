@@ -52,3 +52,12 @@ export const decodeJwtPayload = jwt => JSON.parse(new TextDecoder().decode(b64ur
 export function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+export const isAdmin = user => ADMIN_EMAILS.includes(String(user?.email || '').toLowerCase());
+
+export async function readJson(request) {
+  try { return await request.json(); } catch { return {}; }
+}
+
+/** True when a D1 error only means a migration hasn't been applied yet. */
+export const missingSchema = e => /no such table|no such column|has no column/i.test(String(e?.message || e));

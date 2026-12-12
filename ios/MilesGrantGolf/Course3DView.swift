@@ -137,8 +137,22 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
 
     func reset() { lock.lock(); frames = 0; slow = 0; worst = 0; last = 0; start = 0; lock.unlock() }
 
+    /// Ground height (scene y) under a scene x/z point, for the camera guard. Nil = no guard.
+    private var ground: (@Sendable (Float, Float) -> Float)?
+    /// Where the camera may be: scene x/z box around this hole, and the highest it may go above the ground.
+    struct Bounds: Sendable { var minX, maxX, minZ, maxZ, maxAbove: Float }
+    private var bounds: Bounds?
+    func setGround(_ g: (@Sendable (Float, Float) -> Float)?, bounds: Bounds? = nil) {
+        lock.lock(); ground = g; self.bounds = bounds; lock.unlock()
+    }
+
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        keepCameraUpright(renderer)
         Self.scaleLabels(renderer)
+        Self.scaleMeasure(renderer)
+        Self.scaleTees(renderer)
+        Self.fitFog(renderer)
+        Self.scaleMe(renderer)
         lock.lock(); defer { lock.unlock() }
         if last > 0 {
             let dt = time - last
@@ -156,6 +170,30 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
                       frames, secs, Double(frames) / secs, slow, worst * 1000)
     }
 
+    /// Whatever the fingers do, the camera stays over this hole, at least 2 m above the ground, never rolls upside down and never
+    /// tips up past a little above the horizon (from under the ground you'd only see the buildings' insides).
+    private func keepCameraUpright(_ renderer: any SCNSceneRenderer) {
+        lock.lock(); let ground = self.ground, bounds = self.bounds; lock.unlock()
+        guard let ground, let cam = renderer.pointOfView else { return }
+        var p = cam.simdWorldPosition
+        let q = p
+        // Stay over this hole: a quick swipe or pinch can't send the camera off to other holes or kilometers away.
+        if let b = bounds {
+            p.x = min(max(p.x, b.minX), b.maxX)
+            p.z = min(max(p.z, b.minZ), b.maxZ)
+        }
+        let g = ground(p.x, p.z)
+        p.y = max(p.y, g + 2)
+        if let b = bounds { p.y = min(p.y, g + b.maxAbove) }
+        if p != q { cam.simdWorldPosition = p }
+        let f = cam.simdWorldFront, u = cam.simdWorldUp
+        guard u.y < -0.05 || f.y > 0.35 || f.y < -0.9995 else { return }
+        var nf = f
+        nf.y = min(max(nf.y, -0.985), 0.35)
+        if simd_length(SIMD2(nf.x, nf.z)) < 0.001 { nf.x = -u.x; nf.z = -u.z }
+        cam.simdLook(at: p + simd_normalize(nf), up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
+    }
+
     /// Keeps the yardage labels about the same size on screen wherever the camera is, so "150" is as easy to read
     /// from the tee as from the fairway, and the flag's label never fills the view up close.
     static func scaleLabels(_ renderer: any SCNSceneRenderer) {
@@ -167,6 +205,51 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             let d = simd_distance(eye, node.simdWorldPosition)
             let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
+        }
+    }
+
+    /// Keeps the tap-to-measure dot and lines readable from high above (where 1 m lines vanish) without turning
+    /// into a road when you stand at the spot (VIEW): everything scales with the camera's distance from the dot.
+    static func scaleMeasure(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let measure = renderer.scene?.rootNode.childNode(withName: "measure", recursively: false),
+              let dot = measure.childNode(withName: "dot", recursively: false)
+        else { return }
+        let k = min(6, max(0.12, simd_distance(cam.presentation.simdWorldPosition, dot.simdWorldPosition) / 120))
+        measure.enumerateHierarchy { node, _ in
+            guard let base = node.value(forKey: "mggThick") as? Float else { return }
+            let s = base * k
+            node.simdScale = node.geometry is SCNSphere ? SIMD3(repeating: s) : SIMD3(s, 1, s)
+        }
+    }
+
+    /// Your position marker: readable from above, small when you stand near it (View from here, ground level).
+    static func scaleMe(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let overlays = renderer.scene?.rootNode.childNode(withName: "overlays", recursively: false)
+        else { return }
+        let eye = cam.presentation.simdWorldPosition
+        for n in overlays.childNodes where n.value(forKey: "mggMe") != nil {
+            n.simdScale = SIMD3(repeating: min(3, max(0.15, simd_distance(eye, n.simdWorldPosition) / 150)))
+        }
+    }
+
+    /// Haze starts further out the higher the camera is, so the whole-hole view from above stays clear while the
+    /// low fly-over still fades the far houses into the distance.
+    static func fitFog(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let scene = renderer.scene else { return }
+        let start = CGFloat(max(650, cam.presentation.simdWorldPosition.y * 1.8 + 450))
+        if abs(scene.fogStartDistance - start) > 5 { scene.fogStartDistance = start; scene.fogEndDistance = start + 1200 }
+    }
+
+    /// Tee balls: true size (15 cm) up close, about 0.45 % of the distance further away (so a pair still shows from
+    /// the whole-hole view), never bigger than the cap set for the hole (pairs never overlap).
+    static func scaleTees(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let balls = renderer.scene?.rootNode.childNode(withName: "teeballs", recursively: false),
+              let cap = balls.value(forKey: "mggCap") as? Float else { return }
+        let eye = cam.presentation.simdWorldPosition
+        for b in balls.childNodes {
+            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.0045))
+            b.simdScale = SIMD3(repeating: r / 0.15)
+            if let y = b.value(forKey: "mggY") as? Float { b.simdPosition.y = y + r }   // sits on the grass at any size
         }
     }
 
@@ -212,18 +295,27 @@ struct HoleSceneBuilder {
     static let farMargin = 450.0
     static let farStep = 5.0
 
-    private var teeSpot: Coordinate { hole.tee(tee).coordinate }
-    private var frame: LocalFrame {
+    var teeSpot: Coordinate { hole.tee(tee).coordinate }
+    var frame: LocalFrame {
         LocalFrame(origin: Coordinate(lat: (teeSpot.lat + hole.green.lat) / 2, lng: (teeSpot.lng + hole.green.lng) / 2))
     }
 
-    private func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
+    func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
     private func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
 
-    private func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
+    func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
         let m = frame.meters(c)
         return SCNVector3(Float(m.x), Float(ground(c) + lift), Float(-m.y))
     }
+
+    /// Scene point (x east, y up, z south) back to latitude/longitude.
+    func coordinate(scene p: SCNVector3) -> Coordinate { frame.coordinate(x: Double(p.x), y: Double(-p.z)) }
+
+    /// Local meters (x east, y north) of a coordinate in this hole's frame.
+    func meters(_ c: Coordinate) -> (x: Double, y: Double) { let m = frame.meters(c); return (m.x, m.y) }
+
+    /// Ground height in meters at a coordinate (true scale).
+    func groundHeight(_ c: Coordinate) -> Double { ground(c) }
 
     /// Local-meter rectangle (x east, y north).
     struct Rect { var minX, minY, maxX, maxY: Double
@@ -245,8 +337,8 @@ struct HoleSceneBuilder {
         let scene = SCNScene()
         scene.background.contents = Self.skyImage()
         scene.fogColor = UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1)
-        scene.fogStartDistance = 380
-        scene.fogEndDistance = 1500
+        scene.fogStartDistance = 650
+        scene.fogEndDistance = 1800
         scene.fogDensityExponent = 1.3
 
         let near = nearRect, far = farRect
@@ -288,7 +380,7 @@ struct HoleSceneBuilder {
         tris += forest.tris
         scene.rootNode.addChildNode(forest.node)
         scene.rootNode.addChildNode(flagNode())
-        scene.rootNode.addChildNode(teeMarker())
+        scene.rootNode.addChildNode(teeBalls())
         let labels = SCNNode()
         labels.name = "labels"
         let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.18)
@@ -368,7 +460,9 @@ struct HoleSceneBuilder {
         m.diffuse.wrapS = .clamp
         m.diffuse.wrapT = .clamp
         geo.firstMaterial = m
-        return (SCNNode(geometry: geo), idx.count / 3)
+        let node = SCNNode(geometry: geo)
+        node.name = "ground"
+        return (node, idx.count / 3)
     }
 
     /// Flat ground out to the horizon beyond the coarse ring, lost in the haze. It sits just under the lowest ground
@@ -576,18 +670,44 @@ struct HoleSceneBuilder {
         return node
     }
 
-    private func teeMarker() -> SCNNode {
-        let base = point(teeSpot, lift: 0.15)
+    /// Website tee colours: blue (champ), white with a dark ring (mens), red (womens).
+    static func teeColor(_ kind: TeeKind) -> (fill: UIColor, ring: UIColor) {
+        switch kind {
+        case .champ: (UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1), .white)                        // #3b82f6
+        case .mens: (UIColor(red: 0.973, green: 0.973, blue: 0.965, alpha: 1), UIColor(red: 0.2, green: 0.255, blue: 0.333, alpha: 1)) // #f8f8f6 / #334155
+        case .womens: (UIColor(red: 0.937, green: 0.267, blue: 0.267, alpha: 1), .white)                       // #ef4444
+        }
+    }
+
+    /// Every tee box as a pair of balls in its colour (blue champ, white mens, red womens), 10 ft apart (1.52 m each
+    /// side of the tee's GPS point) across the line to the hole, like real tee markers. True size up close; they grow
+    /// a little with distance (FrameStats.scaleTees) so they stay visible from above, capped so pairs never touch.
+    private func teeBalls() -> SCNNode {
         let node = SCNNode()
-        let color: UIColor = tee == .champ ? .systemBlue : tee == .womens ? .systemRed : .white
-        let t = frame.meters(teeSpot), g = frame.meters(hole.green)
-        let len = max(1, hypot(g.x - t.x, g.y - t.y))
-        let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 2.5
-        for s in [-1.0, 1.0] {
-            let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
-            ball.geometry?.firstMaterial = material(color)
-            ball.position = SCNVector3(base.x + Float(side.x * s), base.y, base.z - Float(side.y * s))
-            node.addChildNode(ball)
+        node.name = "teeballs"
+        let kinds = TeeKind.allCases.filter { hole.tees[$0.rawValue] != nil }
+        var closest = 10.0
+        for i in kinds.indices { for j in kinds.indices where j > i {
+            closest = min(closest, Geo.yards(hole.tee(kinds[i]).coordinate, hole.tee(kinds[j]).coordinate) * 0.9144)
+        } }
+        node.setValue(Float(min(0.9, closest / 2.6)), forKey: "mggCap")
+        let g = frame.meters(hole.green)
+        for kind in kinds {
+            let spot = hole.tee(kind).coordinate
+            let t = frame.meters(spot)
+            let len = max(1, hypot(g.x - t.x, g.y - t.y))
+            let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 1.52
+            let m = SCNMaterial()
+            m.lightingModel = .constant
+            m.diffuse.contents = Self.teeColor(kind).fill
+            for s in [-1.0, 1.0] {
+                let c = frame.coordinate(x: t.x + side.x * s, y: t.y + side.y * s)
+                let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
+                ball.geometry?.firstMaterial = m
+                ball.position = point(c, lift: 0.15)
+                ball.setValue(ball.position.y - 0.15, forKey: "mggY")
+                node.addChildNode(ball)
+            }
         }
         return node
     }

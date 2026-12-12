@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1c12">
+<title>iOS Build Progress · Miles Grant Golf</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- Unlisted dashboard for the native iOS + Apple Watch app. Data: /api/ios-progress (worker/iosProgress.js),
+     which reads the public GitHub repo and ios/STATUS.json. Not linked from the app or the sitemap. -->
+<style>
+:root{--bg:#0a1c12;--card:#0f2818;--card2:#12301d;--line:#2d5a3d;--line2:#1f4430;--ink:#f0ead6;--muted:#9fb8a6;--gold:#d4af37;--gold2:#e6c45c;
+  --good:#4caf6e;--warn:#e0a83a;--bad:#e5604f;--info:#6aa9d8}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+a{color:var(--gold2)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font:700 13px/1 -apple-system,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font:700 28px/1.15 Georgia,"Times New Roman",serif;margin:6px 0 0;color:var(--ink)}
+h1 span{color:var(--gold)}
+.live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(76,175,110,.6);animation:pulse 2s infinite}
+.dot.stale{background:var(--warn);animation:none}.dot.err{background:var(--bad);animation:none}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(76,175,110,0)}100%{box-shadow:0 0 0 0 rgba(76,175,110,0)}}
+button{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:16px}
+.card h2{margin:0 0 12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.card h2 small{letter-spacing:0;text-transform:none;font-weight:500}
+.hero{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-bottom:12px}
+.phase{font:700 22px/1.25 Georgia,serif;color:var(--gold)}
+.summary{color:var(--ink);margin:6px 0 0;max-width:70ch}
+.ring{width:118px;height:118px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 28px/1 -apple-system,sans-serif}
+.ring b small{font-size:11px;font-weight:600;color:var(--muted);margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+.bar{height:8px;border-radius:4px;background:var(--line2);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.kpi .v{font:700 26px/1.15 -apple-system,sans-serif;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media (max-width:900px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.hero{grid-template-columns:1fr}.ring{width:96px;height:96px}h1{font-size:23px}.kpi .v{font-size:22px}}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line2)}
+ul.list li:first-child{border-top:0;padding-top:0}
+.ico{flex:0 0 22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-top:1px}
+.ico.done{background:rgba(76,175,110,.18);color:var(--good)}.ico.doing{background:rgba(212,175,55,.18);color:var(--gold)}
+.ico.todo{background:var(--line2);color:var(--muted)}.ico.blocked{background:rgba(229,96,79,.18);color:var(--bad)}
+.grow{flex:1;min-width:0}.t{word-wrap:break-word}.n{font-size:12.5px;color:var(--muted);margin-top:1px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.good{color:var(--good);border-color:rgba(76,175,110,.5)}.tag.bad{color:var(--bad);border-color:rgba(229,96,79,.5)}
+.tag.warn{color:var(--warn);border-color:rgba(224,168,58,.5)}.tag.gold{color:var(--gold);border-color:rgba(212,175,55,.5)}
+.alert{border-color:rgba(229,96,79,.55);background:linear-gradient(180deg,rgba(229,96,79,.09),var(--card) 60%)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:130px;padding-top:8px;position:relative}
+.chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative;cursor:default}
+.chart .col i{display:block;background:var(--gold);border-radius:4px 4px 0 0;min-height:0}
+.chart .col.zero i{background:var(--line2);height:2px!important;border-radius:1px}
+.chart .col:hover i{background:var(--gold2)}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;border-top:1px solid var(--line2);padding-top:4px}
+.tip{position:fixed;pointer-events:none;background:#08160e;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;z-index:9;display:none;white-space:nowrap}
+.hbar{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+.hbar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .tr{height:10px;background:var(--line2);border-radius:5px;overflow:hidden}
+.hbar .tr i{display:block;height:100%;background:var(--gold);border-radius:0 4px 4px 0}
+.hbar .val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12.5px;min-width:52px;text-align:right}
+.commit{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line2);font-size:13.5px}
+.commit:first-child{border-top:0;padding-top:0}
+.commit code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--gold2);flex:0 0 auto;text-decoration:none}
+.commit .when{flex:0 0 auto;color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.empty{color:var(--muted);font-size:13.5px}
+.note{background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px}
+footer{margin-top:22px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.skel{color:var(--muted);padding:60px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Miles Grant Golf · native app</div>
+      <h1>iOS <span>+</span> Apple Watch build</h1>
+    </div>
+    <div class="live"><span class="dot" id="dot"></span><span id="ago">Loading…</span><button id="refresh" title="Fetch fresh numbers from GitHub now">Refresh</button></div>
+  </header>
+  <main id="app"><div class="skel">Loading build progress…</div></main>
+  <footer>
+    <span>Live from the GitHub repo and <code>ios/STATUS.json</code>. Refreshes every minute while open.</span>
+    <span>Unofficial; not affiliated with Miles Grant Country Club. <a href="/">Open the web app</a></span>
+  </footer>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = u => /^https:\/\//.test(u || '') ? u : '#';
+  const num = n => n == null ? '–' : Number(n).toLocaleString('en-US');
+  const ms = d => d ? Date.now() - new Date(d).getTime() : null;
+  const ago = d => {
+    const m = ms(d); if (m == null || isNaN(m)) return '–';
+    const s = Math.max(0, Math.round(m / 1000));
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + 'm ago';
+    if (s < 86400) return Math.round(s / 3600) + 'h ago';
+    return Math.round(s / 86400) + 'd ago';
+  };
+  const when = d => d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '–';
+  const STATES = { done: ['✓', 'done', 'Done'], doing: ['●', 'doing', 'In progress'], todo: ['○', 'todo', 'To do'], blocked: ['!', 'blocked', 'Blocked'] };
+  const normState = s => ({ complete: 'done', completed: 'done', ok: 'done', in_progress: 'doing', active: 'doing', wip: 'doing', pending: 'todo', waiting: 'blocked' }[String(s || '').toLowerCase()] || (STATES[s] ? s : 'todo'));
+  const resultTag = r => {
+    const v = String(r || '').toLowerCase();
+    if (['pass', 'passed', 'success', 'ok', 'green'].includes(v)) return '<span class="tag good">✓ Passing</span>';
+    if (['fail', 'failed', 'failure', 'error', 'red'].includes(v)) return '<span class="tag bad">✕ Failing</span>';
+    if (['running', 'in_progress', 'queued'].includes(v)) return '<span class="tag gold">● Running</span>';
+    return `<span class="tag">${esc(r || 'Unknown')}</span>`;
+  };
+
+  let data = null, loadedAt = 0, failing = null;
+
+  function ring(pct) {
+    const r = 52, c = 2 * Math.PI * r;
+    return `<div class="ring" aria-label="${pct}% of milestones done"><svg viewBox="0 0 120 120">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#1f4430" stroke-width="10"/>
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="#d4af37" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" ${pct ? '' : 'stroke-opacity="0"'}/></svg><b>${pct}%<small>complete</small></b></div>`;
+  }
+
+  function dailyChart(dates, days = 21) {
+    const counts = new Array(days).fill(0);
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
+    for (const d of dates) {
+      const t = new Date(d); t.setHours(0, 0, 0, 0);
+      const i = Math.round((t - start) / 864e5);
+      if (i >= 0 && i < days) counts[i]++;
+    }
+    const max = Math.max(1, ...counts);
+    const cols = counts.map((n, i) => {
+      const day = new Date(start); day.setDate(start.getDate() + i);
+      const label = day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return `<div class="col${n ? '' : ' zero'}" data-tip="${esc(label)}: ${n} commit${n === 1 ? '' : 's'}"><i style="height:${(n / max * 100).toFixed(1)}%"></i></div>`;
+    }).join('');
+    const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const mid = new Date(start); mid.setDate(start.getDate() + Math.floor(days / 2));
+    return `<div class="chart" role="img" aria-label="Commits per day, last ${days} days">${cols}</div>
+      <div class="axis"><span>${fmt(start)}</span><span>${fmt(mid)}</span><span>Today</span></div>`;
+  }
+
+  function hbars(rows, label, value, fmtVal) {
+    if (!rows.length) return '<div class="empty">Nothing yet.</div>';
+    const max = Math.max(1, ...rows.map(value));
+    return rows.map(r => `<div class="hbar" data-tip="${esc(label(r))}: ${esc(fmtVal(r))}"><span class="nm">${esc(label(r))}</span>
+      <span class="tr"><i style="width:${(value(r) / max * 100).toFixed(1)}%"></i></span><span class="val">${esc(fmtVal(r))}</span></div>`).join('');
+  }
+
+  function render() {
+    const d = data, st = d.status && !d.status._error ? d.status : {}, code = d.code || {}, cm = d.commits || {};
+    const miles = (st.milestones || []).map(m => ({ ...m, state: normState(m.state) }));
+    const doneN = miles.filter(m => m.state === 'done').length;
+    const pct = miles.length ? Math.round(100 * (doneN + 0.5 * miles.filter(m => m.state === 'doing').length) / miles.length) : (typeof st.percent === 'number' ? Math.round(st.percent) : 0);
+    const blockers = (st.blockers || []).filter(b => !b.resolved);
+    const lastActivity = [st.updated, cm.last].filter(Boolean).sort().at(-1);
+    const daysBuilding = cm.first ? Math.max(1, Math.ceil(ms(cm.first) / 864e5)) : null;
+    const pr = (d.prs || []).find(p => p.branch === d.branch) || (d.prs || [])[0];
+    const tests = st.tests || {};
+    const testTotal = (tests.passed || 0) + (tests.failed || 0);
+    const nothingYet = !cm.total && !code.files && !d.status;
+    const kindCount = k => (code.targets || []).filter(t => t.kind === k).length;
+
+    let h = '';
+    if (d.status?._error) h += `<div class="note">⚠️ ${esc(d.status._error)}</div>`;
+    if (nothingYet) h += `<div class="note"><b>No iOS code pushed yet.</b> The app is being built on the Mac mini; these numbers fill in as soon as work reaches GitHub
+      (branch <code>${esc(d.branch)}</code> is being watched, plus any branch with ios, watch or swift in its name).</div>`;
+
+    h += `<section class="card hero"><div>
+        <div class="phase">${esc(st.phase || (nothingYet ? 'Getting started' : 'In progress'))}</div>
+        <p class="summary">${esc(st.summary || (nothingYet ? 'Xcode project, shared course library, iPhone and Watch apps.' : `${num(cm.total)} commits so far on ${d.branch}.`))}</p>
+        <div class="bar" title="${doneN} of ${miles.length} milestones done"><i style="width:${pct}%"></i></div>
+        <div class="n" style="margin-top:6px">${miles.length ? `${doneN} of ${miles.length} milestones done` : 'Milestones appear once ios/STATUS.json is pushed'} · last activity ${ago(lastActivity)}${st.eta ? ` · target ${esc(st.eta)}` : ''}</div>
+      </div>${ring(pct)}</section>`;
+
+    const kpi = (l, v, s = '') => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+    h += '<section class="kpis">' +
+      kpi('Lines of Swift', (code.linesEstimated ? '≈' : '') + num(code.swiftLines), `${num(code.testLines)} in tests`) +
+      kpi('Swift files', num(code.swiftFiles), `${num(code.files)} files in ios/`) +
+      kpi('Commits', num(cm.total) + (cm.capped ? '+' : ''), cm.last ? `latest ${ago(cm.last)}` : 'none yet') +
+      kpi('Xcode targets', num((code.targets || []).length), (code.targets || []).length ? `${kindCount('iPhone')} iPhone · ${kindCount('Watch')} Watch · ${kindCount('Tests')} tests` : (code.swiftPackage ? 'Swift package found' : 'no project yet')) +
+      kpi('Tests', testTotal ? `${num(tests.passed)}<span style="font-size:15px;color:var(--muted)">/${num(testTotal)}</span>` : num(code.testFiles), testTotal ? (tests.failed ? `${tests.failed} failing` : 'all passing') + (tests.at ? ` · ${ago(tests.at)}` : '') : 'test files') +
+      kpi('Open blockers', num(blockers.length), blockers.length ? 'see below' : 'nothing blocking') +
+      kpi('Days building', num(daysBuilding), cm.first ? `since ${when(cm.first).split(',')[0]}` : '–') +
+      kpi('vs main', d.aheadBy == null ? (d.branch === 'main' ? 'on main' : '–') : `+${num(d.aheadBy)}`, d.aheadBy == null ? '' : `${num(d.aheadBy)} ahead · ${num(d.behindBy)} behind`) +
+      '</section>';
+
+    h += '<div class="grid">';
+    if (blockers.length) h += `<section class="card alert c12"><h2>Needs attention <small>${blockers.length} open</small></h2><ul class="list">${blockers.map(b => `
+      <li><span class="ico blocked">!</span><div class="grow"><div class="t">${esc(b.title || b.text || b)}</div>
+      <div class="n">${b.needs ? `Waiting on ${esc(b.needs)}` : ''}${b.since ? ` · since ${ago(b.since)}` : ''}</div></div></li>`).join('')}</ul></section>`;
+
+    h += `<section class="card c7"><h2>Milestones <small>${doneN}/${miles.length || 0}</small></h2>${miles.length ? `<ul class="list">${miles.map(m => {
+      const [i, cls, word] = STATES[m.state];
+      return `<li><span class="ico ${cls}" title="${word}">${i}</span><div class="grow"><div class="t">${esc(m.title)}</div>${m.note ? `<div class="n">${esc(m.note)}</div>` : ''}</div>
+        ${m.state !== 'todo' ? `<span class="tag ${m.state === 'done' ? 'good' : m.state === 'blocked' ? 'bad' : 'gold'}">${word}</span>` : ''}</li>`;
+    }).join('')}</ul>` : '<div class="empty">No milestones yet. They come from <code>ios/STATUS.json</code>.</div>'}</section>`;
+
+    const build = st.build || {};
+    const buildRows = Object.entries(build).filter(([, v]) => v && typeof v === 'object');
+    h += `<section class="card c5"><h2>Build &amp; tests</h2><ul class="list">
+      ${buildRows.map(([k, v]) => `<li><div class="grow"><div class="t">${esc(v.label || (k === 'ios' ? 'iPhone app' : k === 'watch' ? 'Watch app' : k))}</div>
+        <div class="n">${v.at ? ago(v.at) : ''}${v.detail ? ` · ${esc(v.detail)}` : ''}</div></div>${resultTag(v.result)}</li>`).join('')}
+      ${testTotal ? `<li><div class="grow"><div class="t">Unit tests</div><div class="n">${num(tests.passed)} passed, ${num(tests.failed || 0)} failed${tests.at ? ` · ${ago(tests.at)}` : ''}</div></div>${resultTag(tests.failed ? 'fail' : 'pass')}</li>` : ''}
+      ${(d.checks || []).map(c => `<li><div class="grow"><div class="t">${esc(c.name)}</div><div class="n">GitHub check on ${esc(d.head)}${c.completed ? ` · ${ago(c.completed)}` : ''}</div></div>
+        <a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener">${resultTag(c.status === 'completed' ? c.conclusion : c.status)}</a></li>`).join('')}
+      ${!buildRows.length && !testTotal && !(d.checks || []).length ? '<li class="empty">No build results reported yet.</li>' : ''}
+      </ul></section>`;
+
+    h += `<section class="card c7"><h2>Commit activity <small>last 21 days</small></h2>${dailyChart(cm.dates || [])}
+      <div style="margin-top:14px">${(cm.recent || []).length ? cm.recent.map(c => `<div class="commit"><a href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener"><code>${esc(c.sha)}</code></a>
+        <span class="grow t">${esc(c.message)}</span><span class="when" title="${esc(when(c.date))}">${ago(c.date)}</span></div>`).join('') : '<div class="empty">No commits touching ios/ yet.</div>'}</div></section>`;
+
+    h += `<section class="card c5"><h2>Branch &amp; pull request</h2><dl class="kv">
+      <dt>Branch</dt><dd><a href="${esc(safeUrl(d.branchUrl))}" target="_blank" rel="noopener">${esc(d.branch)}</a>${d.head ? ` @ <code>${esc(d.head)}</code>` : ''}</dd>
+      <dt>vs main</dt><dd>${d.aheadBy == null ? (d.branch === 'main' ? 'Working directly on main' : '–') : `${num(d.aheadBy)} commits ahead, ${num(d.behindBy)} behind`}</dd>
+      <dt>Pull request</dt><dd>${pr ? `<a href="${esc(safeUrl(pr.url))}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a> <span class="tag ${pr.state === 'merged' ? 'good' : pr.state === 'open' ? 'gold' : ''}">${esc(pr.draft && pr.state === 'open' ? 'draft' : pr.state)}</span><div class="n">updated ${ago(pr.updated)}</div>` : 'None opened yet'}</dd>
+      <dt>Contributors</dt><dd>${(cm.authors || []).length ? esc(cm.authors.join(', ')) : '–'}</dd>
+      ${code.xcodeProject ? `<dt>Xcode project</dt><dd><code>${esc(code.xcodeProject)}</code></dd>` : ''}
+      ${st.xcode ? `<dt>Xcode</dt><dd>${esc(st.xcode)}</dd>` : ''}
+      ${st.minimumOS ? `<dt>Minimum OS</dt><dd>${esc(typeof st.minimumOS === 'object' ? Object.entries(st.minimumOS).map(([k, v]) => `${k} ${v}`).join(', ') : st.minimumOS)}</dd>` : ''}
+      ${st.testflight ? `<dt>TestFlight</dt><dd>${esc(st.testflight)}</dd>` : ''}
+      </dl>${(d.prs || []).length > 1 ? `<div class="n" style="margin-top:10px">Other iOS PRs: ${d.prs.filter(p => p !== pr).map(p => `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">#${p.number}</a> (${esc(p.state)})`).join(', ')}</div>` : ''}</section>`;
+
+    h += `<section class="card c6"><h2>Swift lines by area <small>${code.linesEstimated ? 'some estimated from size' : 'counted'}</small></h2>
+      ${hbars(code.folders || [], r => r.folder, r => r.lines, r => `${num(r.lines)} lines`)}</section>`;
+
+    h += `<section class="card c6"><h2>Targets</h2>${(code.targets || []).length ? `<ul class="list">${code.targets.map(t => `<li><div class="grow"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.type)}</div></div><span class="tag gold">${esc(t.kind)}</span></li>`).join('')}</ul>`
+      : '<div class="empty">Read from the Xcode project once it is pushed.</div>'}</section>`;
+
+    h += `<section class="card c6"><h2>Largest Swift files</h2>${hbars(code.largest || [], r => r.path, r => r.lines, r => `${num(r.lines)}`)}</section>`;
+    h += `<section class="card c6"><h2>Files in ios/ by type <small>${num(code.files)} files · ${num(Math.round((code.bytes || 0) / 1024))} KB</small></h2>${hbars(code.types || [], r => '.' + r.ext, r => r.files, r => `${num(r.files)} files`)}</section>`;
+
+    if ((st.next || []).length || (st.log || []).length) {
+      h += `<section class="card c6"><h2>Up next</h2>${(st.next || []).length ? `<ul class="list">${st.next.map(n => `<li><span class="ico todo">○</span><div class="grow t">${esc(n.title || n)}</div></li>`).join('')}</ul>` : '<div class="empty">–</div>'}</section>`;
+      h += `<section class="card c6"><h2>Session log</h2>${(st.log || []).length ? `<ul class="list">${st.log.slice(0, 12).map(l => `<li><div class="grow"><div class="t">${esc(l.text || l)}</div>${l.at ? `<div class="n">${esc(when(l.at))}</div>` : ''}</div></li>`).join('')}</ul>` : '<div class="empty">–</div>'}</section>`;
+    }
+    h += '</div>';
+    $('#app').innerHTML = h;
+  }
+
+  function tick() {
+    const dot = $('#dot');
+    dot.className = 'dot' + (failing ? ' err' : data?.stale ? ' stale' : '');
+    if (!data) { $('#ago').textContent = failing ? `Can't load: ${failing}` : 'Loading…'; return; }
+    const age = data.generated ? ago(data.generated) : '–';
+    $('#ago').textContent = (failing ? 'Offline, showing last data · ' : data.stale ? 'GitHub busy, showing saved data · ' : '') + `Data ${age}`;
+  }
+
+  async function load(force) {
+    try {
+      const q = new URLSearchParams(location.search);      // ?branch=<name> watches a specific branch
+      if (force) q.set('refresh', '1');
+      const r = await fetch('/api/ios-progress' + (q.size ? '?' + q : ''), { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      data = j; failing = null; loadedAt = Date.now();
+      render();
+    } catch (e) {
+      failing = e.message || 'network error';
+    }
+    tick();
+  }
+
+  // Tooltip for chart bars and bar rows
+  const tip = $('#tip');
+  document.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.dataset.tip; tip.style.display = 'block';
+    const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + 'px'; tip.style.top = (e.clientY - 34) + 'px';
+  });
+
+  $('#refresh').addEventListener('click', () => load(true));
+  load(false);
+  setInterval(() => { if (!document.hidden) load(false); }, 60000);
+  setInterval(tick, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loadedAt > 60000) load(false); });
+})();
+</script>
+</body>
+</html>

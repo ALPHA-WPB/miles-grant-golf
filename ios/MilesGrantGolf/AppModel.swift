@@ -54,6 +54,37 @@ final class AppModel {
     var wind: Wind?
     var message: String?
 
+    // MARK: Play screen state (matches the website; logic in AppModel+Play.swift)
+
+    /// Past the "Which hole are you starting on?" screen (a restored round skips it).
+    var onHoleScreen = false
+    /// Where "Tap before swing" was pressed; nil when no shot is in progress.
+    var shotFrom: Coordinate?
+    /// Shots measured on the phone, by hole (tap before swing, tap at ball).
+    var phoneShots: [Int: [PhoneShot]] = [:]
+    /// The big distance card after a shot (closes itself after 7 s).
+    var shotFlash: ShotFlashInfo?
+    /// Longest measured shot today (kept per day on this phone).
+    var longestToday: Int = AppModel.loadLongestToday()
+    /// The current hole is holed out or picked up (shows the Next hole button).
+    var holeComplete = false
+    /// Holes picked up (skipped) this round.
+    var skipped: Set<Int> = []
+    /// "Moving to Hole N?" sheet; set when you walk onto another hole's tee.
+    var holePrompt: Int?
+    var holePromptFromTee = false
+    var dismissedTees: Set<Int> = []
+    var teeCandidate: (hole: Int, count: Int)?
+    /// Temperature, rain timing and forecast.
+    var weather: CourseWeather?
+    /// Admins can set today's pins (asked of the server; the list isn't in the app).
+    var isAdmin = false
+    /// Latest rain-radar frame while the Radar button is on.
+    var radar: RadarFrame?
+    var radarOn = false {
+        didSet { if radarOn { Task { radar = try? await RadarFrame.latest() } } }
+    }
+
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
 
     /// Front/middle/back from where you're standing when on the course, otherwise from your tee.
@@ -103,9 +134,11 @@ final class AppModel {
         pushToWatch()
         await registerForPushIfAllowed()
         async let wind: Void = windLoop()
+        async let weatherTask: Void = weatherLoop()
+        async let gpsTask: Void = gpsLoop()
         async let live: Void = liveActivityLoop()
         await lightningLoop()
-        _ = await (wind, live)
+        _ = await (wind, live, weatherTask, gpsTask)
     }
 
     /// Wind every 10 minutes (Open-Meteo updates about every 15).
@@ -122,8 +155,9 @@ final class AppModel {
     // MARK: Account
 
     func refreshUser() async {
-        guard api.isSignedIn else { user = nil; return }
+        guard api.isSignedIn else { user = nil; isAdmin = false; return }
         user = try? await api.me()
+        isAdmin = await api.isAdmin()
     }
 
     func signedIn(callback: URL) async {
@@ -139,6 +173,7 @@ final class AppModel {
     func signOut() async {
         await api.signOut()
         user = nil
+        isAdmin = false
         pushToWatch()
         await sendPushToken()   // keep lightning alerts, no longer linked to the account
     }
@@ -165,15 +200,22 @@ final class AppModel {
 
     // MARK: Round & scoring
 
-    func startRound(type: RoundType) async {
+    func startRound(type: RoundType, startingHole: Int? = nil) async {
         scores = [:]
         putts = [:]
         shots = [:]
+        phoneShots = [:]
+        skipped = []
+        holeComplete = false
+        shotFrom = nil
         roundType = type
         unsyncedHoles = []
-        currentHole = type == .back9 ? 10 : 1
+        currentHole = startingHole ?? (type == .back9 ? 10 : 1)
+        onHoleScreen = true
         liveActivity.end(final: nil)
         playing = true
+        UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
+        if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
         if user != nil {
             do { round = try await api.createRound(tee: tee, type: type) } catch {
                 // Score on the phone anyway; the round just won't be saved to the account.
@@ -254,8 +296,23 @@ final class AppModel {
         playing = false
         location.keepRunningInBackground(false)
         if !scores.isEmpty {
-            let done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
-                                     shots: shots.isEmpty ? nil : shots)
+            let all = roundShots
+            let d = UserDefaults.standard
+            let started = d.object(forKey: "roundStartedAt") as? Date
+            let weatherText = weather.map(Self.weatherLine) ?? d.string(forKey: "roundStartWeather")
+            var done = FinishedRound(type: roundType, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
+                                     shots: all.isEmpty ? nil : all, startedAt: started, weather: weatherText)
+            // Personal best: a complete 18, front 9 or back 9 that beats this phone's best for that kind.
+            let s = done.summary(course: course)
+            let full = (roundType == .all18 && s.total.holesPlayed == 18) || ((roundType == .front9 || roundType == .back9) && s.total.holesPlayed == 9)
+            if full {
+                let key = "best-\(roundType.rawValue)"
+                let best = d.object(forKey: key) as? Int
+                if best.map({ s.total.gross < $0 }) ?? true {
+                    done.personalBest = best != nil
+                    d.set(s.total.gross, forKey: key)
+                }
+            }
             finishedRound = done
             lastFinishedRound = done
             UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
@@ -273,6 +330,10 @@ final class AppModel {
         scores = [:]
         putts = [:]
         shots = [:]
+        phoneShots = [:]
+        skipped = []
+        holeComplete = false
+        shotFrom = nil
         unsyncedHoles = []
         saveRound()
         pushToWatch()
@@ -281,7 +342,7 @@ final class AppModel {
     #if DEBUG
     /// Test hook for unattended screenshot checks:
     /// `simctl launch <device> golf.milesgrant.app -MGGDemoRound YES` fills a local card with putts
-    /// (add `-MGGDemoSummary YES` to open the round summary too).
+    /// (add `-MGGDemoSummary YES` to open the round summary too, `-MGGDemoShot YES` for the shot card).
     private func loadDemoRoundIfAsked() {
         let d = UserDefaults.standard
         guard d.bool(forKey: "MGGDemoRound") else { return }
@@ -296,9 +357,16 @@ final class AppModel {
         for h in course.holes { scores[h.number] = h.par + extra[h.number - 1]; putts[h.number] = puttList[h.number - 1] }
         shots = demoShots()
         currentHole = 4
+        if d.bool(forKey: "MGGDemoShot") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(12))
+                shotFlash = ShotFlashInfo(shotNumber: 2, yards: 243, toPin: 128, callout: "Longest shot today!")
+            }
+        }
         if d.bool(forKey: "MGGDemoSummary") {
             finishedRound = FinishedRound(type: .all18, tee: tee, strokes: scores, putts: putts, handicapIndex: handicapIndex,
-                                          shots: shots)
+                                          shots: shots, startedAt: Date().addingTimeInterval(-4 * 3600 - 12 * 60),
+                                          weather: "82° · Partly cloudy · wind 9 mph", personalBest: true)
         }
     }
 
@@ -329,6 +397,11 @@ final class AppModel {
         UserDefaults.standard.data(forKey: "lastFinishedRound").flatMap { try? JSONDecoder().decode(FinishedRound.self, from: $0) }
     }
 
+    /// "82° · Partly cloudy · wind 9 mph"
+    static func weatherLine(_ w: CourseWeather) -> String {
+        "\(w.tempF)° · \(CourseWeather.words(code: w.code)) · wind \(w.windMph) mph"
+    }
+
     private struct Saved: Codable {
         var round: CreateRoundResponse?
         var scores: [Int: Int]
@@ -338,12 +411,16 @@ final class AppModel {
         var roundType: RoundType?
         var playing: Bool?
         var shots: [Int: [TrackedShot]]?
+        var phoneShots: [Int: [PhoneShot]]?
+        var skipped: [Int]?
+        var holeComplete: Bool?
     }
 
-    private func saveRound() {
+    func saveRound() {
         let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
                                                    unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
-                                                   playing: playing, shots: shots))
+                                                   playing: playing, shots: shots, phoneShots: phoneShots,
+                                                   skipped: Array(skipped), holeComplete: holeComplete))
         UserDefaults.standard.set(data, forKey: "round")
     }
 
@@ -372,6 +449,11 @@ final class AppModel {
         roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
         playing = s.playing ?? (s.round != nil || !s.scores.isEmpty)
         shots = s.shots ?? [:]
+        phoneShots = s.phoneShots ?? [:]
+        skipped = Set(s.skipped ?? [])
+        holeComplete = (s.holeComplete ?? false) && (scores[currentHole] != nil || skipped.contains(currentHole))
+        // A round in progress goes straight back to its hole, like the website after a reload.
+        if playing { onHoleScreen = true }
     }
 
     // MARK: Live Activity

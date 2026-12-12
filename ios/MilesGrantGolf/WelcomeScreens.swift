@@ -1,0 +1,159 @@
+import SwiftUI
+import AuthenticationServices
+import MGGKit
+
+/// The opening screen (owner's design, 2026-12-12): the living course scene behind a stacked "MG / GOLF" logo,
+/// Continue with Google / Apple / as a guest, a Sound pill, the cup sound on open and a driver strike on a sign-in tap.
+struct AuthScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.webAuthenticationSession) private var webAuth
+    @AppStorage("soundOn") private var soundOn = true
+    @State private var showTerms = false
+    @State private var showContact = false
+    @State private var appeared = false
+    var onGuest: () -> Void
+    var onHelp: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.clear.overlay { OpeningSceneView() }.clipped().ignoresSafeArea()
+            // Shade top and bottom so the logo and buttons read clearly over the photo.
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
+                                   .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
+            VStack(spacing: 14) {
+                HStack {
+                    pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                        soundOn.toggle()
+                        if soundOn { OpeningSound.play("cup") }
+                    }
+                    .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+                    Spacer()
+                    pill("Help", icon: "questionmark.circle.fill", action: onHelp)
+                }
+                VStack(spacing: -8) {
+                    Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
+                    Text("GOLF").font(.system(size: 40, weight: .heavy, design: .serif)).tracking(14).foregroundStyle(MG.gold)
+                        .offset(x: 7)   // tracking adds space after the last letter
+                }
+                .shadow(color: .black.opacity(0.55), radius: 8, y: 3)
+                .padding(.top, 10)
+                .opacity(appeared ? 1 : 0).offset(y: appeared ? 0 : -12)
+                .accessibilityElement(children: .ignore).accessibilityLabel("MG Golf")
+                Spacer()
+                // Kept compact and low so the pond's fountain shows above it.
+                VStack(spacing: 9) {
+                    Button { signIn("google") } label: { Label("Continue with Google", systemImage: "g.circle.fill") }
+                        .buttonStyle(OpeningButtonStyle(gold: true))
+                    Button { signIn("apple") } label: { Label("Continue with Apple", systemImage: "apple.logo") }
+                        .buttonStyle(OpeningButtonStyle(gold: true))
+                    Button { OpeningSound.play("driver"); onGuest() } label: { Text("Continue as guest") }
+                        .buttonStyle(OpeningButtonStyle(gold: false))
+                    (Text("By continuing you confirm you're 13 or older and agree to the ") + Text("Terms").underline().foregroundStyle(MG.gold) + Text("."))
+                        .font(.system(size: 13)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
+                        .onTapGesture { showTerms = true }
+                        .accessibilityAddTraits(.isButton).accessibilityHint("Opens Privacy and Terms")
+                }
+                .padding(14)
+                .mgPanel(radius: 22, fill: MG.deep.opacity(0.72))
+                VStack(spacing: 4) {
+                    Text("Independent app. No affiliation with Miles Grant Country Club.").font(.system(size: 12)).foregroundStyle(MG.cream.opacity(0.85))
+                    Button("Contact the creator") { showContact = true }.font(.system(size: 13, weight: .bold)).foregroundStyle(MG.gold)
+                }
+                .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 8)
+        }
+        .sheet(isPresented: $showTerms) { PrivacyTermsView() }
+        .sheet(isPresented: $showContact) { ContactView() }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { appeared = true }
+            OpeningSound.play("cup")
+        }
+    }
+
+    private func pill(_ text: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(text, systemImage: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(height: 36)
+                .background(.black.opacity(0.35), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func signIn(_ provider: String) {
+        OpeningSound.play("driver")
+        Task {
+            do {
+                let url = try await webAuth.authenticate(using: model.api.signInURL(provider: provider),
+                                                         callback: .customScheme(APIClient.callbackScheme),
+                                                         preferredBrowserSession: .shared, additionalHeaderFields: [:])
+                await model.signedIn(callback: url)
+            } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            } catch {
+                model.message = NetworkProblem(error).message
+            }
+        }
+    }
+}
+
+/// Opening screen buttons: 48 pt tall, gold or glass.
+struct OpeningButtonStyle: ButtonStyle {
+    var gold: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: gold ? .heavy : .bold))
+            .foregroundStyle(gold ? .black : MG.cream)
+            .frame(maxWidth: .infinity).frame(height: 48)
+            .background(gold ? AnyShapeStyle(MG.gold.opacity(configuration.isPressed ? 0.75 : 1)) : AnyShapeStyle(Color.black.opacity(0.35)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(gold ? 0.35 : 0.4), lineWidth: 0.75))
+    }
+}
+
+/// "How it works" (website guide), shown once on first launch and from every Help button.
+struct HelpScreen: View {
+    var onClose: () -> Void
+    private let sections: [(String, String)] = [
+        ("⛳ Yards to the pin", "The To pin box shows how far you are from today's pin, with the front (F) and back (B) of the green. It updates as you walk."),
+        ("🎬 3D fly-over", "Each hole opens in 3D with a fly-over. Slide the bar on the left to fly along the hole, use the arrow pad to look around, and tap FLY to replay. SAT shows the satellite photo."),
+        ("📏 Rangefinder", "Press and hold anywhere on the hole to see how far it is from you, and from there to the pin."),
+        ("🏌️ Measure a shot", "Tap the gold ball before you swing, then again at your ball. You'll see and hear how far it went and what's left."),
+        ("🧭 Next hole", "Walk onto the next tee and the app asks \"Moving to Hole 6?\" Tap Yes. Or tap Change under the hole number."),
+        ("⚡ Weather & lightning", "Tap Temp, Wind or Rain for the forecast; Radar shows rain on the map. If lightning strikes within 20 miles, a yellow banner warns you and shows when it's all clear."),
+        ("📋 Score & your tee", "Tap Keep score to track a round. Pick Blue, White or Red tees on the Me tab. A free account saves your rounds and puts you on the leaderboard; guests' rounds stay on the phone."),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                HStack {
+                    Text("How it works").font(MG.title(30)).foregroundStyle(MG.gold)
+                    Spacer()
+                    Button("Skip ›", action: onClose).font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.gold)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(MG.gold.opacity(0.12), in: Capsule()).overlay(Capsule().stroke(MG.gold))
+                }
+                .padding(.bottom, 6)
+                ForEach(sections, id: \.0) { s in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(s.0).font(.system(size: 19, weight: .heavy)).foregroundStyle(MG.gold)
+                        Text(s.1).font(.system(size: 17)).foregroundStyle(MG.cream)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(MG.gold.opacity(0.3)))
+                }
+                Text("Tap ? Help at the top right to see this again. Unofficial app, not affiliated with Miles Grant Country Club. Made free by a member, for members.")
+                    .font(.system(size: 13)).foregroundStyle(MG.mist).multilineTextAlignment(.center).padding(.top, 8)
+                Button("Got it", action: onClose).buttonStyle(MGGoldButtonStyle(size: 24)).padding(.top, 8)
+            }
+            .padding(18)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(red: 0.024, green: 0.078, blue: 0.047).ignoresSafeArea())
+    }
+}
