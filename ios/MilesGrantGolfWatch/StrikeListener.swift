@@ -36,7 +36,7 @@ final class StrikeListener: @unchecked Sendable {
         guard !isListening, Self.isAllowed else { return }
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers])
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .allowBluetoothA2DP])
             try session.setActive(true)
             let input = engine.inputNode
             let format = input.outputFormat(forBus: 0)

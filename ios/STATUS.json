@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12T13:47:32Z",
+  "updated": "2026-12-12T15:40:00Z",
   "branch": "ios-app",
   "phase": "Testing on Richard's iPhone and Watch",
   "summary": "All planned features are built: iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. The iPhone recode (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules) is merged into ios-app. Next: Richard tries it from TestFlight on the course.",
@@ -101,6 +101,11 @@
       "title": "TestFlight build",
       "state": "done",
       "note": "builds upload automatically with the App Store Connect API key; latest 202612081803"
+    },
+    {
+      "title": "Apple Watch app redo (Richard's spec of 2026-12-12)",
+      "state": "in progress",
+      "note": "New screens, swing + sound check, green view, map, scoring card and sync written on branch claude/project-thread-xf8xvx; first Mac build, tests and screenshot matrix after the iPhone TestFlight build"
     }
   ],
   "blockers": [
@@ -154,6 +159,10 @@
     "Privacy page and App Store listing before public release"
   ],
   "log": [
+    {
+      "at": "2026-12-12T15:40:00Z",
+      "text": "Watch redo: new Watch app written (smart main screen, auto swing marking with sound check, green slope view, Crown map with Apple satellite and low-detail 3D, scoring card, lightning glow) plus iPhone Watch settings and club distances. Not built yet: the Mac is busy with the iPhone build."
+    },
     {
       "at": "2026-12-12T13:47:32Z",
       "text": "ios-app now includes the iPhone recode from main (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules). Tests 111/111, both apps build."
@@ -303,5 +312,13 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 90
+  "percent": 90,
+  "watchTryOnCourse": [
+    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked · Undo'. Practice swings next to the ball should not add shots.",
+    "At ball: walk to your ball and stop; the At ball button flashes gold. Tap it (or just swing) and the Watch shows and says the last shot's distance, e.g. 'Drive, 247 yards'.",
+    "Green view: walk onto a green; the slope map (3-inch bands, true scale), arrows and the estimated break line to the pin appear by themselves.",
+    "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
+    "Scoring card: walk off the green; the Watch asks '5 on Hole 7?' with the shots and putts it counted. Adjust with + and -, then Save.",
+    "Sound check (beta): after a full swing the result shows Pure, Good, Thin or Fat. Tell Claude if it is wrong a lot."
+  ]
 }

@@ -55,10 +55,10 @@ final class WatchModel {
     var mapStyle: WatchMapStyle = .drawing
     /// The vertical page on screen.
     var page: WatchPage = .main
-    #if DEBUG
+    /// Demo-only overrides (set by the DEBUG screenshot launch arguments; always nil in release builds).
+    /// Kept outside `#if` because the @Observable macro does not handle conditional stored properties.
     var forcedScreen: MainScreen?
     var demoHere: Coordinate?
-    #endif
 
     struct Toast: Equatable, Identifiable {
         enum Kind: Equatable { case shot(String), pending(String), roundStarted, info }

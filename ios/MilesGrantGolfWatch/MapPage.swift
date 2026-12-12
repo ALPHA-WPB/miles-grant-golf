@@ -1,7 +1,9 @@
 import SwiftUI
 import SceneKit
+import MapKit
 import UIKit
 import MGGKit
+import os
 
 /// Map, one swipe from the main page: 2D hole drawing, 2D satellite or low-detail 3D.
 /// The Digital Crown starts zoomed in at the golfer and moves along the hole's centerline toward the pin; tapping picks
@@ -74,11 +76,15 @@ struct MapPage: View {
         switch model.mapStyle {
         case .threeD:
             Hole3DMap(hole: model.hole.number, crown: crown, golfer: golfer)
-        case .drawing, .satellite:
+        case .satellite:
+            SatelliteHoleMap(center: center, spanYards: span, heading: heading, golfer: golfer, pin: pin, target: target) { c in
+                tapTarget = c
+                model.voice.noteInteraction()
+            }
+        case .drawing:
             GeometryReader { box in
                 let proj = MapProjection(center: center, spanYards: span, heading: heading, size: box.size)
-                HoleMapCanvas(geo: geo, proj: proj, golfer: golfer, pin: pin, target: target,
-                              satellite: model.mapStyle == .satellite ? SatelliteTiles.shared.image(hole: geo.hole) : nil)
+                HoleMapCanvas(geo: geo, proj: proj, golfer: golfer, pin: pin, target: target)
                     .contentShape(Rectangle())
                     .onTapGesture { p in
                         tapTarget = proj.coordinate(at: p)
@@ -127,37 +133,24 @@ struct MapProjection {
     }
 }
 
-/// The hole drawn from course.json shapes (fairway, green, bunkers, water, tees), optionally over a satellite photo.
+/// The hole drawn from course.json shapes (fairway, green, bunkers, water, tees). Works with no signal.
 struct HoleMapCanvas: View {
     let geo: HoleGeometry
     let proj: MapProjection
     let golfer: Coordinate?
     let pin: Coordinate
     let target: Coordinate?
-    let satellite: SatelliteTiles.Tile?
 
     var body: some View {
         Canvas { ctx, size in
-            if let sat = satellite, let img = ctx.resolveSymbol(id: 0) {
-                // Photo corners: north-west and south-east; the projection turns it with the hole.
-                let nw = proj.point(Coordinate(lat: sat.north, lng: sat.west))
-                let ne = proj.point(Coordinate(lat: sat.north, lng: sat.east))
-                let sw = proj.point(Coordinate(lat: sat.south, lng: sat.west))
-                let w = hypot(ne.x - nw.x, ne.y - nw.y), h = hypot(sw.x - nw.x, sw.y - nw.y)
-                var c = ctx
-                c.translateBy(x: nw.x, y: nw.y)
-                c.rotate(by: .radians(atan2(ne.y - nw.y, ne.x - nw.x)))
-                c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-            } else {
-                ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(WatchTheme.rough))
-                if let o = geo.outline { ctx.fill(proj.path(o), with: .color(WatchTheme.rough.opacity(0.9))) }
-                for r in geo.fairway { ctx.fill(proj.path(r), with: .color(WatchTheme.fairway)) }
-                for r in geo.tees { ctx.fill(proj.path(r), with: .color(WatchTheme.tee)) }
-                for r in geo.water { ctx.fill(proj.path(r), with: .color(WatchTheme.water)) }
-                for r in geo.bunkers { ctx.fill(proj.path(r), with: .color(WatchTheme.bunker)) }
-                if let f = geo.fringe { ctx.fill(proj.path(f), with: .color(WatchTheme.fairway.opacity(0.9))) }
-                ctx.fill(proj.path(geo.green), with: .color(WatchTheme.greenSurface))
-            }
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(WatchTheme.rough))
+            if let o = geo.outline { ctx.fill(proj.path(o), with: .color(WatchTheme.rough.opacity(0.9))) }
+            for r in geo.fairway { ctx.fill(proj.path(r), with: .color(WatchTheme.fairway)) }
+            for r in geo.tees { ctx.fill(proj.path(r), with: .color(WatchTheme.tee)) }
+            for r in geo.water { ctx.fill(proj.path(r), with: .color(WatchTheme.water)) }
+            for r in geo.bunkers { ctx.fill(proj.path(r), with: .color(WatchTheme.bunker)) }
+            if let f = geo.fringe { ctx.fill(proj.path(f), with: .color(WatchTheme.fairway.opacity(0.9))) }
+            ctx.fill(proj.path(geo.green), with: .color(WatchTheme.greenSurface))
             // Golfer -> target -> pin.
             let pinP = proj.point(pin)
             if let target {
@@ -180,35 +173,55 @@ struct HoleMapCanvas: View {
                 ctx.fill(Path(ellipseIn: CGRect(x: q.x - 5, y: q.y - 5, width: 10, height: 10)), with: .color(WatchTheme.front))
                 ctx.stroke(Path(ellipseIn: CGRect(x: q.x - 5, y: q.y - 5, width: 10, height: 10)), with: .color(.white), lineWidth: 1.5)
             }
-        } symbols: {
-            if let sat = satellite { Image(uiImage: sat.image).resizable().tag(0) }
         }
         .accessibilityLabel("Map of hole \(geo.hole)")
     }
 }
 
-/// Small satellite photos per hole, bundled in the Watch app (`Satellite/hole-N.jpg` + `hole-N.json` bounds, made by
-/// `ios/tools/make_watch_satellite.py`). One hole in memory at a time.
-@MainActor
-final class SatelliteTiles {
-    static let shared = SatelliteTiles()
-    struct Tile { let image: UIImage; let west, south, east, north: Double }
-    private var cached: (Int, Tile)?
+/// Apple Maps satellite imagery (MapKit on watchOS), turned so the hole runs up the screen and following the Crown.
+/// Streams through the iPhone or the Watch's own Wi-Fi/LTE; with no signal, use the Drawing style (it needs none).
+/// Not pannable or zoomable by touch, so page swipes still work; a tap picks a target.
+struct SatelliteHoleMap: View {
+    let center: Coordinate
+    let spanYards: Double
+    let heading: Double
+    let golfer: Coordinate?
+    let pin: Coordinate
+    let target: Coordinate?
+    let onTap: (Coordinate) -> Void
 
-    func image(hole n: Int) -> Tile? {
-        if let c = cached, c.0 == n { return c.1 }
-        func url(_ ext: String) -> URL? {
-            Bundle.main.url(forResource: "hole-\(n)", withExtension: ext)
-                ?? Bundle.main.url(forResource: "hole-\(n)", withExtension: ext, subdirectory: "Satellite")
+    private func cl(_ c: Coordinate) -> CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: c.lat, longitude: c.lng) }
+
+    private var camera: MapCameraPosition {
+        // Camera height that fits `spanYards` across the small screen (MapKit's ~30 degree field of view).
+        let meters = spanYards / 1.09361
+        return .camera(MapCamera(centerCoordinate: cl(center), distance: meters * 1.9, heading: heading, pitch: 0))
+    }
+
+    var body: some View {
+        MapReader { proxy in
+            Map(position: .constant(camera), interactionModes: []) {
+                if let target {
+                    MapPolyline(coordinates: [golfer, target, pin].compactMap { $0 }.map(cl))
+                        .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                    Annotation("", coordinate: cl(target)) {
+                        Circle().stroke(.white, lineWidth: 2).frame(width: 14, height: 14)
+                    }
+                }
+                Annotation("", coordinate: cl(pin), anchor: .bottomLeading) {
+                    Image(systemName: "flag.fill").font(.system(size: 13)).foregroundStyle(WatchTheme.warn)
+                }
+                if let golfer {
+                    Annotation("", coordinate: cl(golfer)) {
+                        Circle().fill(WatchTheme.front).overlay(Circle().stroke(.white, lineWidth: 1.5)).frame(width: 10, height: 10)
+                    }
+                }
+            }
+            .mapStyle(.imagery)
+            .onTapGesture { p in
+                if let c = proxy.convert(p, from: .local) { onTap(Coordinate(lat: c.latitude, lng: c.longitude)) }
+            }
         }
-        guard let jpg = url("jpg"), let meta = url("json"),
-              let img = UIImage(contentsOfFile: jpg.path),
-              let d = try? Data(contentsOf: meta),
-              let b = try? JSONDecoder().decode([String: Double].self, from: d),
-              let w = b["west"], let s = b["south"], let e = b["east"], let nn = b["north"] else { return nil }
-        let t = Tile(image: img, west: w, south: s, east: e, north: nn)
-        cached = (n, t)
-        return t
     }
 }
 
@@ -243,31 +256,31 @@ struct Hole3DMap: View {
 
     private func load() {
         scene = nil
-        guard MemoryProbe.footprintMB() < MemoryProbe.capMB else { tooBig = true; return }
+        guard MemoryProbe.hasRoom else { tooBig = true; return }
         guard let t = model.terrain[hole]?.hole, let g = model.geometry[hole],
               let mesh = LowPolyHole(terrain: t, geometry: g) else { tooBig = true; return }
         let s = HoleScene(mesh: mesh, terrain: t, geometry: g, pin: model.hole.green)
         s.moveCamera(crown: crown, golfer: golfer)
         scene = s
-        if MemoryProbe.footprintMB() > MemoryProbe.capMB { scene = nil; tooBig = true }
+        if !MemoryProbe.hasRoom { scene = nil; tooBig = true }
     }
 }
 
-/// Memory use of the app, for the 3D map's hard cap.
+/// Memory headroom of the app, for the 3D map's hard cap.
 enum MemoryProbe {
-    /// The 3D map only loads while the whole app stays under this (the smallest supported watches allow a little
-    /// more before the system steps in). Measured on the 40 mm simulator: see ios/STATUS.json.
-    static let capMB = 110.0
+    /// The 3D map only loads (and stays loaded) while at least this much memory is left before the system limit.
+    /// Measured on the 40 mm simulator across all 18 holes: see ios/STATUS.json.
+    static let reserveMB = 45.0
 
-    static func footprintMB() -> Double {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
-        let kr = withUnsafeMutablePointer(to: &info) {
-            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        return kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+    /// Megabytes the app can still allocate before watchOS steps in.
+    static func availableMB() -> Double {
+        Double(os_proc_available_memory()) / 1_048_576
+    }
+
+    static var hasRoom: Bool {
+        let mb = availableMB()
+        // 0 means the system did not report a limit (simulator): allow.
+        return mb == 0 || mb > reserveMB
     }
 }
 

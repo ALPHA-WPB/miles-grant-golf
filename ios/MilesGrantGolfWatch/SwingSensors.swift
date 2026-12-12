@@ -38,10 +38,11 @@ final class SwingSensors: @unchecked Sendable {
         isRunning = true
         Task { await engine.reset() }
         if Self.hasHighRate {
-            let m = batched
+            // The tasks reach the manager through `self` (Sendable) rather than capturing the non-Sendable manager.
             tasks.append(Task.detached(priority: .userInitiated) { [weak self] in
+                guard let updates = self?.batched.deviceMotionUpdates() else { return }
                 do {
-                    for try await batch in m.deviceMotionUpdates() {
+                    for try await batch in updates {
                         let samples = batch.map { d in
                             MotionSample(t: d.timestamp, rx: d.rotationRate.x, ry: d.rotationRate.y, rz: d.rotationRate.z,
                                          gx: d.gravity.x, gy: d.gravity.y, gz: d.gravity.z,
@@ -52,8 +53,9 @@ final class SwingSensors: @unchecked Sendable {
                 } catch {}
             })
             tasks.append(Task.detached(priority: .userInitiated) { [weak self] in
+                guard let updates = self?.batched.accelerometerUpdates() else { return }
                 do {
-                    for try await batch in m.accelerometerUpdates() {
+                    for try await batch in updates {
                         let samples = batch.map { AccelSample(t: $0.timestamp, x: $0.acceleration.x, y: $0.acceleration.y, z: $0.acceleration.z) }
                         await self?.handle(motion: [], accel: samples)
                     }
