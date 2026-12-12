@@ -2,7 +2,7 @@ import SwiftUI
 import MGGKit
 
 /// The app's frame, laid out like the website: sign-in (or guest) first, the "How it works" guide once, then the
-/// Play screen with the website's tab bar along the bottom: Play, Keep score / Scorecard, More, Me.
+/// Play screen with the tab bar along the bottom: Play, Keep score / Scorecard, Weather, More, Me.
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("guest") private var guest = false
@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var playPage: PlayPage = .hole
     @State private var showHelp = false
 
-    enum Tab { case play, more, me }
+    enum Tab { case play, weather, more, me }
     enum PlayPage { case hole, complete, grid, scorecard }
 
     var body: some View {
@@ -72,6 +72,8 @@ struct RootView: View {
             case .scorecard:
                 ScorecardView()
             }
+        case .weather:
+            WeatherScreen()
         case .more:
             MoreScreen(onFinish: { tab = .play; playPage = .complete },
                        onShowLastRound: { model.finishedRound = model.lastFinishedRound })
@@ -94,6 +96,7 @@ struct RootView: View {
                     else { Task { await model.startScoring() }; tab = .play; playPage = .hole }
                 }
             }
+            tabButton("cloud.sun.fill", "Weather", active: tab == .weather) { tab = .weather }
             tabButton("line.3.horizontal", "More", active: tab == .more) { tab = .more }
             tabButton("person.fill", "Me", active: tab == .me) { tab = .me }
         }
@@ -106,7 +109,7 @@ struct RootView: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.system(size: 22)).frame(height: 26)
-                Text(label).font(.system(size: 14, weight: .semibold))
+                Text(label).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .foregroundStyle(active ? MG.gold : MG.mist)
             .frame(maxWidth: .infinity)

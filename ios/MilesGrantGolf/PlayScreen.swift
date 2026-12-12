@@ -19,6 +19,7 @@ struct PlayScreen: View {
     @State private var focusTask: Task<Void, Never>?
     @State private var showPicker = false
     @State private var showForecast = false
+    @State private var showRadar = false
     @State private var showScorecard = false
     @State private var showPlaysLike = false
     @State private var showPinSetter = false
@@ -75,6 +76,7 @@ struct PlayScreen: View {
         .animation(.snappy, value: showPicker)
         .animation(.snappy, value: model.shotFlash)
         .sheet(isPresented: $showPinSetter) { PinSetterView() }
+        .sheet(isPresented: $showRadar) { RadarSheet() }
         .task(id: model.shotFlash?.id) {
             guard model.shotFlash != nil else { return }
             try? await Task.sleep(for: .seconds(7))
@@ -348,9 +350,10 @@ struct PlayScreen: View {
             if let w = model.weather {
                 stripButton(label: "Rain", value: rainText(w.rainMinutes), valueColor: rainColor(w.rainMinutes)) { showForecast = true }
             }
-            stripButton(label: "Radar", value: nil, icon: AnyView(Image(systemName: model.radarOn ? "cloud.rain.fill" : "dot.radiowaves.left.and.right")
-                .font(.system(size: 15)).foregroundStyle(model.radarOn ? MG.blue : MG.cream)), on: model.radarOn) {
-                model.radarOn.toggle()
+            // Opens the animated radar panel (owner, 2026-12-12) instead of tinting the Sat map.
+            stripButton(label: "Radar", value: nil, icon: AnyView(Image(systemName: "dot.radiowaves.left.and.right")
+                .font(.system(size: 15)).foregroundStyle(MG.cream))) {
+                showRadar = true
             }
             // One map button: shows the view you'd switch to.
             stripButton(label: is3D ? "Sat" : "3D", value: nil, icon: AnyView(Image(systemName: is3D ? "globe.americas.fill" : "cube.fill")
