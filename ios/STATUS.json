@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-12T13:44:15Z",
+  "updated": "2026-12-12T13:47:32Z",
   "branch": "ios-app",
   "phase": "Testing on Richard's iPhone and Watch",
-  "summary": "All planned features are built and in TestFlight (latest build 202612081803): iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. In-app sign-in and delete account are live on the server. Next: Richard installs from TestFlight and tries it on the course; an iPhone app rebuild is planned and on hold until Richard says go.",
+  "summary": "All planned features are built: iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. The iPhone recode (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules) is merged into ios-app. Next: Richard tries it from TestFlight on the course.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -150,11 +150,14 @@
   "testflight": "Build 202612081803 uploaded 2026-12-08; uploads now automatic (API key)",
   "next": [
     "Richard: install from TestFlight on his iPhone (tester group + compliance answer in App Store Connect)",
-    "iPhone app rebuild: planned, on hold until Richard says go",
     "Push lightning alerts: APNs key, then PR 9",
     "Privacy page and App Store listing before public release"
   ],
   "log": [
+    {
+      "at": "2026-12-12T13:47:32Z",
+      "text": "ios-app now includes the iPhone recode from main (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules). Tests 111/111, both apps build."
+    },
     {
       "at": "2026-12-12T13:44:15Z",
       "text": "More automatic checks: the app's server calls (leaderboard, rounds, scores, push sign-up, errors) and phone-to-Watch messages are now tested without touching the real server or your saved sign-in. Tests 111/111, both apps build."
