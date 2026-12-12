@@ -115,7 +115,7 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Latest recode build pending; earlier build 202612081803",
+  "testflight": "Build 202612120155 on TestFlight (Dec 12); recode build pending",
   "next": [
     "Finish iPhone account screens and upload the TestFlight build",
     "Build, test and upload the redone Watch app",
