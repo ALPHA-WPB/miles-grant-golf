@@ -240,7 +240,7 @@ Step 5 progress 2026-11-28, run 60, HOLE 1 (preview blocked, NO change): hole 1 
 height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
 Step 5 progress 2026-11-28, run 61, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
 height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
-Step 5 progress 2026-11-28, run 63, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
+Step 5 progress 2026-11-28/29, runs 63-66, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
 height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
 **Phone crash, 2026-11-26 (owner's screen recording, iPhone, hole 1, GFX HIGH):** Safari killed the page twice within seconds of
 the hole opening ("A problem repeatedly occurred"), and round-resume reopened the same 3D hole, so the app was stuck. Fix shipped
@@ -1068,3 +1068,579 @@ Each run logs triangles before/after and what still looks fake.
   LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 35th
   blocked run since 2026-11-25): allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave it running, or
   add a line to the task saying the headless viewer may be installed and used as the viewer.
+
+- 2026-11-28 (hi-res run 64, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; nothing was listening on 4173). No code or data change, for the reasons in run 40.
+  `vite build` passes on today's main (365f27f; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH,
+  1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION
+  (unchanged, 36th blocked run since 2026-11-25): allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave
+  it running, or add a line to the task saying the headless viewer may be installed and used as the viewer.
+
+- 2026-11-28 (hi-res run 65, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; nothing was listening on 4173). No code or data change, for the reasons in run 40.
+  `vite build` passes on today's main (af6cea7; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH,
+  1.57 M LOW). Headless viewer still not installed (no `playwright` in the system Python or the course venv). LEFT ON HOLE 1: bunker
+  lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 37th blocked run since
+  2026-11-25): allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave it running, or add a line to the
+  task saying the headless viewer may be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 66, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (0bd4ebd; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 38th blocked run since 2026-11-25):
+  allow the Browser-pane server "miles-grant-golf (preview)" (always allow) or leave it running, or add a line to the task saying the
+  headless viewer may be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 67, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (the server the task names, pointed
+  at this run's clone) was declined at the prompt (not retried, no server started any other way). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (6627763; 3D code unchanged since run 57, so triangle counts as there:
+  hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6).
+  OWNER DECISION (unchanged, 39th blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow,
+  or add a line to the task saying the headless viewer may be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 68, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (9183420; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 40th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 69, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (dfb2e55; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 41st blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 70, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (8898a27; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 42nd blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 71, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (5df730f; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 43rd blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 72, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (915874e; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 44th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+
+- 2026-11-29 (hi-res run 73, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (1895717; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 45th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-29 (hi-res run 74, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (367692e; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 46th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-29 (hi-res run 75, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (767a645; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 47th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-29 (hi-res run 76, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (7a2aca6; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 48th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-29 (hi-res run 77, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (10f3f7e; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 49th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 78, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried; nothing was listening on port 4173 either, and no server was started any other way). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (857adb2; 3D code unchanged since run 57, so triangle counts as there:
+  hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6).
+  OWNER DECISION (unchanged, 50th blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always
+  allow, or add a line to the task saying the headless viewer may be installed and used as the viewer.
+- 2026-11-30 (hi-res run 79, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (924a634; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 51st blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 80, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (2dce9ce; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 52nd blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 81, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (8aae72d; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 53rd blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 82, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (2fc91d1; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 54th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 83, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (f4e366d; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 55th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 84, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (dba5873; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 56th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 85, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (44ebe4d; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 57th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 86, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (9797302; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 58th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 87, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (c62b409; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 59th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-11-30 (hi-res run 88, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (f7bf7a4; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 60th blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-12-01 (hi-res run 89, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way). No code or data change, for the reasons in run 40. `vite build` passes on today's main
+  (ae4236d; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips
+  with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 61st blocked run since 2026-11-25):
+  set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may
+  be installed and used as the viewer.
+- 2026-12-01 (hi-res run 90, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" was declined at the prompt (not
+  retried, no server started any other way; Playwright is not installed, so the headless viewer was not used). No code or data change,
+  for the reasons in run 40. `vite build` passes on today's main (afeb457; 3D code unchanged since run 57, so triangle counts as there:
+  hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6).
+  OWNER DECISION (unchanged, 62nd blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow,
+  or add a line to the task saying the headless viewer may be installed and used as the viewer.
+- 2026-12-01 (hi-res run 91, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (b337769; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 63rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be installed and used as the viewer.
+- 2026-12-01 (hi-res run 92, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (6ec0703; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 64th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be installed and used as the viewer.
+- 2026-12-01 (hi-res run 93, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (958ffb8; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). The
+  build-out task's run.lock was active, so this run used its own clone instead of the shared one. LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 65th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-01 (hi-res run 94, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (7ce7080; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 66th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 95, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (ab49734; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 67th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 96, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (55d446c; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 68th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 97, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (53dc17b; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 69th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 98, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (b6c7ee9; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 70th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 99, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (769b12d; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 71st blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 100, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (fa02e50; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 72nd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-01 (hi-res run 101, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (10fe986; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 73rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 102, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (4244392; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 74th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 103, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (f06f7ff; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 75th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 104, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (ecdbf59; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 76th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 105, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (2ba010c; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 77th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 106, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (16b9641; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 78th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 107, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (d8d01fe; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 79th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 108, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (93b9d71; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 80th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 109, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (6847190; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 81st blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 110, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (f10de7c; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 82nd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 111, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (b14fac7; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 83rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 112, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (dda5eee; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 84th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-02 (hi-res run 113, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (f9179a3; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 85th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 114, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (abbcc2f; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 86th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 115, HOLE 1, step 5): preview blocked. This run followed the task's new wording and pointed the Browser-pane
+  server "miles-grant-golf (dev)" at its own clone; starting it was declined at the prompt (not retried, no server started any other
+  way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build` passes on today's main (4b30bab; 3D
+  code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 87th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (dev)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-03 (hi-res run 116, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (babb556; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 88th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 117, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (f7d3dbe; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 89th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 118, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (7e8dfd8; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 90th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 119, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (16f86a5; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 91st blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 120, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (7ac8269; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 92nd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 121, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (7c02905; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 93rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 122, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (202ee63; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 94th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 123, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (6096379; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 95th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 124, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (47ca875; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 96th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 125, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (555e55e; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 97th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-03 (hi-res run 126, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (50b7050; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 98th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 127, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (026177e; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 99th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 128, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (032f360; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 100th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 129, HOLE 1, step 5): ran at the same time as run 128. Starting "miles-grant-golf (dev)" (the server the task
+  names, pointed at this run's clone) was also declined (not retried). No code or data change; `vite build` passes on 032f360. NOTE: the
+  task's lock (`tools/course3d/.work/run.lock`) lives inside each temporary clone and is git-ignored, so it cannot stop two runs at
+  once. OWNER DECISION: allow "miles-grant-golf (dev)" or "(preview)" always, or allow the headless viewer; and keep one copy of the task.
+- 2026-12-04 (hi-res run 130, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (5b90631; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 101st blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 131, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (af1ddfb; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 102nd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 132, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (0897a3f; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 103rd blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 133, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (a72b4c4; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 104th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 134, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (4274af6; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 105th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 135, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (f2337e2; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 106th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 136, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (2c92073; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 107th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 137, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (4c16efb; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 108th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-04 (hi-res run 138, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (d1b33e1; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 109th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-05 (hi-res run 139, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (721b712; 3D code unchanged since run 57, so triangle counts as there: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON
+  HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 110th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-05 (graphics-daily run 140, HOLE 1, step 5): preview blocked. This run used the task's own server "miles-grant-golf (dev)"
+  (launch.json pointed at the temp clone); starting it was declined at the prompt (not retried, no server started any other way;
+  headless viewer not used). No code or data change, for the reasons in run 40. `vite build` passes on today's main (a320d94; 3D code
+  unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer
+  terrain mesh (step 6). OWNER DECISION (unchanged, 111th blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf
+  (dev)" (or "(preview)") to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 141, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (2713633; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 112th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 142, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (e0359b4; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 113th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 143, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (dcabfdd; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 114th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 144, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (5958cd9; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 115th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 145, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (2c8058c; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 116th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 146, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (e56558d; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 117th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 147, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (5b0f24d; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 118th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 148, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (41e19fc; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 119th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 149, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (024eb4d; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 120th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 150, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (4b4970c; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 121st blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-05 (hi-res run 151, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (98ac60d; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 122nd blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-06 (hi-res run 152, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (ab68552; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 123rd blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-06 (hi-res run 153, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (5d7a507; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 124th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-07 (hi-res run 154, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (5bc1690; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 125th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-07 (hi-res run 155, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (paths pointed at this run's clone)
+  was declined at the prompt (not retried, no server started any other way; headless viewer not used). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (4ae97c0; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT
+  ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 126th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-07 (hi-res run 156, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (preview)" was declined at the prompt (not
+  retried, no server started any other way; headless viewer not used). No code or data change, for the reasons in run 40. `vite build`
+  passes on today's main (3fd147c; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real
+  height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 127th blocked run since 2026-11-25): set the
+  Browser-pane server "miles-grant-golf (preview)" to always allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-08 (hi-res run 157, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (paths pointed at this run's clone)
+  was declined at the prompt (not retried, no server started any other way; headless viewer not used). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (eb4091b; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT
+  ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 128th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-09 (hi-res run 158, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (paths pointed at this run's clone)
+  was declined at the prompt (not retried, no server started any other way; headless viewer not used). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (ffca4f5; 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT
+  ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 129th blocked
+  run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow, or add a line to the task saying the
+  headless viewer may be used.
+- 2026-12-10 (hi-res run 159, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (paths pointed at this run's clone)
+  was declined at the prompt (not retried, no server started any other way; headless viewer not used). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (c830712; the two merges since run 158 touch worker code only, 3D code unchanged
+  since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh
+  (step 6). OWNER DECISION (unchanged, 130th blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always
+  allow, or add a line to the task saying the headless viewer may be used.
+- 2026-12-11 (hi-res run 160, HOLE 1, step 5): preview blocked. Starting "miles-grant-golf (dev)" (paths pointed at this run's clone)
+  was declined at the prompt (not retried, no server started any other way; headless viewer not used). No code or data change, for the
+  reasons in run 40. `vite build` passes on today's main (f74a706; no src/public change since run 159, 3D code unchanged since run 57:
+  hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines (step 5), finer terrain mesh (step 6).
+  OWNER DECISION (unchanged, 131st blocked run since 2026-11-25): set the Browser-pane server "miles-grant-golf (dev)" to always allow,
+  or add a line to the task saying the headless viewer may be used.

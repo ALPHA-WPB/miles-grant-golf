@@ -234,3 +234,24 @@ export async function appleCallback(request, env, ctx, onNewUser) {
 }
 
 export const unauthorized = () => error(401, 'Please sign in');
+
+// ---- Delete account ----
+// Apple requires apps with sign-in to offer account deletion in the app (App Review 5.1.1(v)).
+// Removes the golfer, their sign-ins, sessions, scores, friends and invites. Rounds they started stay for the
+// other golfers in them, with no creator; rounds where they were the only player go too.
+export async function deleteAccount(request, env, user) {
+  const id = user.id;
+  const db = env.DB;
+  await db.batch([
+    db.prepare(`DELETE FROM scores WHERE round_player_id IN (SELECT id FROM round_players WHERE user_id = ?)`).bind(id),
+    db.prepare(`DELETE FROM round_players WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM round_invites WHERE invited_user_id = ? OR invited_by = ?`).bind(id, id),
+    db.prepare(`DELETE FROM friends WHERE requester_id = ? OR receiver_id = ?`).bind(id, id),
+    db.prepare(`DELETE FROM rounds WHERE creator_id = ? AND NOT EXISTS (SELECT 1 FROM round_players rp WHERE rp.round_id = rounds.id)`).bind(id),
+    db.prepare(`UPDATE rounds SET creator_id = NULL WHERE creator_id = ?`).bind(id),
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM identities WHERE user_id = ?`).bind(id),
+    db.prepare(`DELETE FROM users WHERE id = ?`).bind(id),
+  ]);
+  return json({ ok: true, deleted: true }, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', { maxAge: 0 }) });
+}

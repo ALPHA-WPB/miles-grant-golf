@@ -1,9 +1,10 @@
 import { CANONICAL_HOST, json, error, escapeHtml } from './util.js';
-import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized } from './auth.js';
+import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized, deleteAccount } from './auth.js';
 import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin } from './pins.js';
 import { registerDevice, unregisterDevice, scheduledPush } from './push.js';
+import { iosProgress } from './iosProgress.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 
@@ -41,10 +42,13 @@ async function handleApi(request, env, ctx, url) {
   // Push alerts work signed in or not (a session links the device to the account).
   if (p === '/api/push/register' && m === 'POST') return registerDevice(request, env);
   if (p === '/api/push/register' && m === 'DELETE') return unregisterDevice(request, env);
+  if (p === '/api/ios-progress' && m === 'GET') return iosProgress(request, env, ctx);
 
   const user = await getSessionUser(request, env);
   if (p === '/api/me' && m === 'GET') return json({ user });
   if (!user) return unauthorized();
+
+  if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user);
