@@ -9,6 +9,21 @@ public final class LocationTracker: NSObject, CLLocationManagerDelegate {
     public private(set) var coordinate: Coordinate?
     public private(set) var accuracyMeters: Double?
     public private(set) var authorization: CLAuthorizationStatus = .notDetermined
+    /// Ground speed (m/s) of the latest fix; negative when GPS doesn't know.
+    public private(set) var speed: Double = -1
+    /// When the latest fix was taken.
+    public private(set) var fixTime: Date?
+
+    /// One GPS fix, handed to `onFix` as it arrives (the Watch's main screen runs on these).
+    public struct Fix: Sendable, Equatable {
+        public var coordinate: Coordinate
+        public var accuracy: Double
+        public var speed: Double
+        public var time: Date
+    }
+
+    /// Called on every fix, on the main actor.
+    public var onFix: (@MainActor (Fix) -> Void)?
 
     private let manager = CLLocationManager()
 
@@ -45,10 +60,13 @@ public final class LocationTracker: NSObject, CLLocationManagerDelegate {
     nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.last, loc.horizontalAccuracy >= 0 else { return }
         let c = Coordinate(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude)
-        let acc = loc.horizontalAccuracy
+        let fix = Fix(coordinate: c, accuracy: loc.horizontalAccuracy, speed: loc.speed, time: loc.timestamp)
         Task { @MainActor in
-            self.coordinate = c
-            self.accuracyMeters = acc
+            self.coordinate = fix.coordinate
+            self.accuracyMeters = fix.accuracy
+            self.speed = fix.speed
+            self.fixTime = fix.time
+            self.onFix?(fix)
         }
     }
 

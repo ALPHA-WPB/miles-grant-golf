@@ -1,114 +1,635 @@
 import Foundation
 import Observation
-import WatchConnectivity
 import WatchKit
 import WidgetKit
 import MGGKit
 
-/// Watch side: GPS yardages to the green, score entry, tap-to-mark shots and swing counting. Gets the
-/// sign-in token, tee, hole and round from the iPhone; works on its own if the phone is out of reach.
+/// The Watch app's brain. Runs a whole round on its own (yardages, shot marking, at-ball distances, green view, map,
+/// scoring, lightning) and keeps in step with the iPhone when it's around. All decisions live in MGGKit (pure,
+/// tested): PlayStateMachine (main screen), SwingStream (swings), ShotTracker (shots), AutoScore/RoundCards (scores),
+/// SyncedState (phone sync), LightningDisplay (lightning). This class wires them to the sensors and the screen.
 @MainActor
 @Observable
-final class WatchModel: NSObject {
-    /// One model for the app and its App Intents (the Action button marks shots through it).
+final class WatchModel {
+    /// One model for the app, its Siri intents and the Action button.
     static let shared = WatchModel()
 
-    let location = LocationTracker()
-    /// The round as a golf workout: keeps GPS and swing counting going with the wrist down.
-    let workout = RoundWorkout.shared
-    /// Starts/ends the workout when the phone starts/finishes a round (once per round).
-    private var workoutTrigger = RoundWorkoutTrigger.load()
-    /// Swing counting was turned on by the workout (so ending the workout turns it back off).
-    private var swingsStartedByWorkout = false
-    let swings = SwingDetector()
-    var course = Course.bundled()
-    var tee: TeeKind = .mens
-    var currentHole = 1 {
-        didSet {
-            guard oldValue != currentHole else { return }
-            swings.reset(); publishComplication()
-            tracker.holeChanged(to: currentHole)
-            round.currentHole = currentHole; saveShots()
-            // The hole just left is over: its last shot now has a distance (to the pin).
-            sendShots(hole: oldValue)
-        }
-    }
-    /// Scores, putts and unsent holes, kept across launches (see WatchRoundStore).
-    private(set) var round = WatchRoundStore.load()
-    var scores: [Int: Int] { round.scores }
-    var putts: [Int: Int] { round.putts }
-    /// Holes entered here that the phone hasn't confirmed yet ("waiting to send").
-    var pendingHoles: Set<Int> { round.pending }
-    var roundPlayerId: String?
-    var token: String?
-    var lightningAlert: LightningRule.Alert?
-    /// Current wind (shown as a small arrow and mph on the yardage screen).
-    var wind: Wind?
+    // MARK: Data
 
-    /// Shots on every hole: swings found by the SwingDetector and shots marked by hand (Mark shot button,
-    /// Action button), merged by the rules in MGGKit's ShotTracker. Saved with the round; sent to the phone.
-    private(set) var tracker = ShotTracker(course: Course.bundled())
+    var course = Course.bundled()
+    let geometry: [Int: HoleGeometry]
+    let terrain: [Int: HoleTerrain.Pair]
+    private(set) var sync: SyncedState
+    private(set) var play: PlayStateMachine
+    private(set) var tracker: ShotTracker
+    /// Penalties entered for holes not yet saved ("+1 penalty").
+    private(set) var penalties: [Int: Int]
+    private var swingLog: SwingFeatureLog
+    /// Swing features of recent auto shots, until they're kept or undone (for tuning; no raw data).
+    private var featuresByShot: [String: (SwingFeatures, SwingClass)] = [:]
+
+    // MARK: Devices
+
+    let location = LocationTracker()
+    let workout = RoundWorkout.shared
+    let sensors = SwingSensors()
+    let strike = StrikeListener()
+    let voice = VoiceOut()
+    let activity = ActivityWatcher()
+    private let link = WatchLink()
+
+    // MARK: What the screens show
+
+    var lightning = LightningDisplay()
+    var lightningAlert: LightningRule.Alert?
+    var wind: Wind?
+    var phoneReachable = false
+    /// "Shot 2 marked · Undo" and friends.
+    var toast: Toast?
+    /// The scoring card for this hole is up.
+    var cardHole: Int?
+    /// At ball is pulsing gold (the golfer stopped away from the last shot).
+    var atBallFlashing = false
+    /// The last At ball callout's sound check grade, shown under the result (beta).
+    var lastStrike: StrikeGrade?
+    var mapStyle: WatchMapStyle = .drawing
+    /// The vertical page on screen.
+    var page: WatchPage = .main
+    #if DEBUG
+    var forcedScreen: MainScreen?
+    var demoHere: Coordinate?
+    #endif
+
+    struct Toast: Equatable, Identifiable {
+        enum Kind: Equatable { case shot(String), pending(String), roundStarted, info }
+        var id = UUID()
+        var text: String
+        var detail: String?
+        var kind: Kind
+        var until: Date
+    }
+
+    private init() {
+        geometry = HoleGeometry.bundled(course: course)
+        terrain = HoleTerrain.bundled()
+        let saved = SyncedState.load()
+        sync = saved
+        play = PlayStateMachine(geometry: geometry, hole: saved.currentHole, settings: saved.settings)
+        play.roundActive = saved.round?.isActive == true
+        tracker = ShotTracker(course: course, log: saved.shots)
+        penalties = Self.loadPenalties()
+        swingLog = Self.loadSwingLog()
+        tracker.rules.practiceWindow = 45
+        tracker.rules.measureToNextSwing = saved.settings.autoMarkOnNextSwing
+        sensors.setThresholds(swingLog.tuned())
+        if let token = TokenStore().read() { sync.token = token }
+        play.shotSpot = tracker.shots.last?.location
+    }
+
+    // MARK: Derived
+
+    var settings: WatchSettings { sync.settings }
+    var clubs: ClubDistances { sync.clubs }
+    var tee: TeeKind { sync.tee }
+    var token: String? { sync.token }
+    var roundActive: Bool { sync.round?.isActive == true }
+    var roundPlayerId: String? { sync.round?.roundPlayerId }
+    var currentHole: Int {
+        get { play.hole }
+        set { setHole(newValue) }
+    }
+    var hole: Hole { course.hole(play.hole) ?? course.holes[0] }
+    var holeGeometry: HoleGeometry? { geometry[play.hole] }
+    var screen: MainScreen {
+        #if DEBUG
+        if let forcedScreen { return forcedScreen }
+        #endif
+        return play.screen
+    }
+
+    /// Where the golfer is: GPS (or a fixed spot in DEBUG demo mode).
+    var here: Coordinate? {
+        #if DEBUG
+        if let demoHere { return demoHere }
+        #endif
+        return location.coordinate
+    }
+
+    var isOnCourse: Bool { here.map(Course.isOnCourse) ?? false }
+
+    /// Where yardages are measured from: GPS on the course, else the tee.
+    var spot: Coordinate { here.flatMap { Course.isOnCourse($0) ? $0 : nil } ?? hole.tee(tee).coordinate }
+
+    var yardages: GreenYardages { course.yardages(from: spot, to: hole) }
+
+    var playsLike: PlaysLike? {
+        PlaysLike.compute(from: spot, to: hole.green, terrain: terrain[play.hole]?.hole, wind: wind)
+    }
+
+    var bearingToGreen: Double { Geo.bearing(spot, hole.green) }
+
     /// Shots on the current hole.
     var shots: [TrackedShot] { tracker.shots }
+    /// The shot the golfer is about to hit (1 = tee shot).
+    var shotNumber: Int { shots.count + (penalties[play.hole] ?? 0) + 1 }
 
-    /// Brief on-screen confirmation after the Action button (or the Mark shot button) is pressed.
-    struct ShotToast: Equatable { var text: String; var ok: Bool; var id = UUID() }
-    var shotToast: ShotToast?
-
-    private let wc = WatchLink()
-    private let lightningNotifier = LightningNotifier()
-    /// Last yardage handed to the Watch face complication.
-    private var publishedSnapshot = ComplicationSnapshot.load(from: ComplicationSnapshot.sharedDefaults)
-
-    /// Where you are: GPS, or a fixed spot in DEBUG demo mode (screenshots without the location prompt).
-    var here: Coordinate? { demoHere ?? location.coordinate }
-    var isOnCourse: Bool { here.map(Course.isOnCourse) ?? false }
-    private var demoHere: Coordinate?
-
-    var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
-
-    var yardages: GreenYardages {
-        let spot = here.flatMap { Course.isOnCourse($0) ? $0 : nil } ?? hole.tee(tee).coordinate
-        return course.yardages(from: spot, to: hole)
-    }
-
-    /// Distance of the last shot so far: from where it was hit to where you're standing now.
-    var lastShotYards: Int? {
-        guard let from = shots.last?.location, let here else { return nil }
+    /// Live distance from the last shot spot.
+    var fromLastShot: Int? {
+        guard let from = play.shotSpot, let here else { return nil }
         return Int(Geo.yards(from, here).rounded())
     }
 
-    override init() {
-        super.init()
-        tracker = ShotTracker(course: course, log: round.shots ?? ShotLog(currentHole: round.currentHole))
-        currentHole = round.currentHole
-        swings.onSwing = { [weak self] time in self?.swingDetected(at: time) }
-        workout.onActiveChange = { [weak self] active in self?.workoutChanged(active) }
+    var scores: [Int: Int] { sync.cards.strokes }
+    var toPar: Int? { sync.cards.toPar(course: course) }
+
+    /// The hole's score so far from what was tracked (and what the card will suggest).
+    func guess(for n: Int) -> AutoScore.Guess? {
+        guard let h = course.hole(n) else { return nil }
+        return AutoScore.guess(shots: tracker.log.shots(hole: n),
+                               penalties: penalties[n] ?? 0, hole: h, geometry: geometry[n])
     }
+
+    // MARK: Start
 
     func start() async {
         #if DEBUG
         if applyDemoIfAsked() { return }
         #endif
+        location.onFix = { [weak self] fix in self?.handle(fix) }
         location.start()
-        wc.onState = { [weak self] s in self?.apply(s) }
-        wc.onDelivered = { [weak self] score in self?.confirm(score) }
-        wc.onActivated = { [weak self] in self?.resendLost() }
-        wc.activate()
-        if let pins = try? await api().pins() { course.apply(pins: pins); tracker.update(course: course) }
+        activity.start()
+        link.onSync = { [weak self] m in self?.merge(m) }
+        link.onLegacy = { [weak self] s in self?.mergeLegacy(s) }
+        link.onReachable = { [weak self] r in self?.phoneReachable = r }
+        link.activate()
+        sensors.onSwing = { [weak self] d, when in self?.swingDetected(d, at: when) }
+        workout.onActiveChange = { [weak self] active in self?.workoutChanged(active) }
+        if roundActive, !workout.isActive { await workout.recover() }
+        async let pins: Void = pinsLoop()
         async let lightning: Void = lightningLoop()
         async let wind: Void = windLoop()
         async let complication: Void = complicationLoop()
-        _ = await (lightning, wind, complication)
+        async let uploads: Void = uploadLoop()
+        _ = await (pins, lightning, wind, complication, uploads)
     }
 
-    /// Bearing from where you are (or the tee) to the green: "up" for the wind arrow.
-    var bearingToGreen: Double {
-        let spot = here.flatMap { Course.isOnCourse($0) ? $0 : nil } ?? hole.tee(tee).coordinate
-        return Geo.bearing(spot, hole.green)
+    // MARK: GPS -> main screen
+
+    private var lastGoodFix: LocationTracker.Fix?
+
+    private func handle(_ fix: LocationTracker.Fix) {
+        guard FixQuality.isUsable(accuracy: fix.accuracy) else { return }
+        lastGoodFix = fix
+        let events = play.update(location: fix.coordinate, speed: fix.speed, activityMoving: activity.moving, at: fix.time)
+        for e in events { handle(e) }
+        if case .stopped = play.screen {} else { atBallFlashing = false }
     }
 
-    /// Wind every 10 minutes, fetched by the Watch itself so it works without the phone.
+    private func handle(_ e: PlayStateMachine.Event) {
+        switch e {
+        case .flashAtBall:
+            atBallFlashing = true
+            WKInterfaceDevice.current().play(.directionUp)
+        case .enteredGreen:
+            if settings.autoGreenView { page = .main }
+        case .holeFinished(let n):
+            openCard(n)
+        case .advance(let n):
+            setHole(n, by: .auto)
+        case .autoStartRound(let n):
+            Task { await startRound(hole: n, auto: true) }
+        }
+    }
+
+    /// A good spot to mark a shot: the current fix if it's good and fresh, else wait up to 3 s for one.
+    func bestSpot() async -> Coordinate? {
+        #if DEBUG
+        if let demoHere { return demoHere }
+        #endif
+        func fresh() -> Coordinate? {
+            guard let f = lastGoodFix, Date.now.timeIntervalSince(f.time) < 2.5 else { return nil }
+            return f.coordinate
+        }
+        if let c = fresh() { return c }
+        let deadline = Date.now.addingTimeInterval(FixQuality.waitSeconds)
+        while Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+            if let c = fresh() { return c }
+        }
+        // Still nothing good: a good fix from the last 10 s, else none (never a bad fix).
+        if let f = lastGoodFix, Date.now.timeIntervalSince(f.time) < 10 { return f.coordinate }
+        return nil
+    }
+
+    // MARK: Swings
+
+    private func swingDetected(_ d: SwingDetection, at when: Date) {
+        guard roundActive, settings.autoSwingDetection, !play.movement.inCart else { return }
+        Task { await recordSwing(d, at: when) }
+    }
+
+    private func recordSwing(_ d: SwingDetection, at when: Date) async {
+        guard let spot = await bestSpot() else { return }
+        var heard: StrikeSound.Result?
+        if settings.microphone, d.swingClass == .full {
+            heard = strike.check(impactUptime: d.time, fullSwing: true)
+        }
+        let impact = d.impact || heard?.hit == true
+        let kind: TrackedShot.Kind = switch d.swingClass {
+        case .full: .full
+        case .partial: .chip
+        case .putt: .putt
+        case .notSwing: .full
+        }
+        let grade = heard.flatMap { StrikeSound.shownGrade($0) }
+        let pending = d.swingClass != .full
+        let info = ShotTracker.SwingInfo(kind: kind, impact: heard == nil ? d.impact : impact, confidence: d.confidence,
+                                         strike: grade, pending: pending)
+        let outcome = tracker.feed(swing: when, location: spot, info: info)
+        switch outcome {
+        case .added(let n), .replaced(let n):
+            play.shotStarted(at: spot)
+            atBallFlashing = false
+            if let last = shots.last { featuresByShot[last.id] = (d.features, d.swingClass) }
+            let isPutt = shots.last?.kind == .putt
+            if pending {
+                WKInterfaceDevice.current().play(.click)
+                show(Toast(text: isPutt ? "Putt?" : "Chip?", detail: "Shot \(n)", kind: .pending(shots.last?.id ?? ""),
+                           until: .now.addingTimeInterval(8)))
+            } else {
+                WKInterfaceDevice.current().play(.click)
+                show(Toast(text: "Shot \(n) marked", detail: grade.map { "Sound check (beta): \($0.label)" },
+                           kind: .shot(shots.last?.id ?? ""), until: .now.addingTimeInterval(5)))
+            }
+        case .swungMarked:
+            if let grade { lastStrike = grade }
+        case .ignored:
+            break
+        }
+        shotsChanged()
+    }
+
+    /// Undo on the "Shot 2 marked" / "Chip?" toast: it wasn't a shot.
+    func undoShot(_ id: String) {
+        if let (f, c) = featuresByShot.removeValue(forKey: id) {
+            swingLog.add(.init(features: f, swingClass: c, kept: false, at: .now))
+            saveSwingLog()
+        }
+        tracker.delete(shotId: id)
+        play.shotSpot = shots.last?.location
+        toast = nil
+        voice.noteInteraction()
+        shotsChanged()
+    }
+
+    /// Confirm on the "Chip?" / "Putt?" toast.
+    func confirmShot(_ id: String) {
+        tracker.confirm(shotId: id)
+        keepFeatures(id)
+        toast = nil
+        voice.noteInteraction()
+        shotsChanged()
+    }
+
+    private func keepFeatures(_ id: String) {
+        guard let (f, c) = featuresByShot.removeValue(forKey: id) else { return }
+        swingLog.add(.init(features: f, swingClass: c, kept: true, at: .now))
+        saveSwingLog()
+        sensors.setThresholds(swingLog.tuned())
+    }
+
+    private func show(_ t: Toast) {
+        toast = t
+        let id = t.id
+        Task {
+            try? await Task.sleep(for: .seconds(max(0, t.until.timeIntervalSinceNow)))
+            guard toast?.id == id else { return }
+            // Not undone: the shot stays, its features help tune the thresholds.
+            if case .shot(let shotId) = t.kind { keepFeatures(shotId) }
+            toast = nil
+        }
+    }
+
+    // MARK: At ball, tee mark, Action button
+
+    /// The main button: "Tap at ball" on the tee (marks the tee shot), "At ball" elsewhere (measures the last shot,
+    /// shows and says the result, and starts the next shot here).
+    func atBallTapped() async {
+        voice.noteInteraction()
+        guard let spot = await bestSpot() else {
+            WKInterfaceDevice.current().play(.failure)
+            show(Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
+            return
+        }
+        if !roundActive { await startRound(hole: play.hole, auto: false) }
+        let previous = shots.last
+        let number = shots.count
+        tracker.feed(mark: .now, location: spot)
+        atBallFlashing = false
+        guard let previous else {
+            // Tee shot marked by hand.
+            play.shotStarted(at: spot)
+            WKInterfaceDevice.current().play(.click)
+            show(Toast(text: "Shot 1 marked", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
+            shotsChanged()
+            return
+        }
+        let pl = PlaysLike.compute(from: spot, to: hole.green, terrain: terrain[play.hole]?.hole, wind: wind)
+        let callout = ShotCallout.make(shotNumber: number, from: previous.location, ball: spot, hole: hole,
+                                       playsLike: pl?.yards, clubs: clubs, strike: previous.strike)
+        lastStrike = previous.strike
+        play.atBall(callout, at: spot, now: .now)
+        WKInterfaceDevice.current().play(.success)
+        voice.speak(callout.spoken, settings: settings)
+        shotsChanged()
+    }
+
+    /// Ultra Action button during a round (MarkShotIntent).
+    func markShotFromButton() {
+        Task { await atBallTapped() }
+    }
+
+    // MARK: Holes
+
+    enum HoleChange { case manual, auto, phone }
+
+    func setHole(_ n: Int, by: HoleChange = .manual) {
+        let n = (n - 1 + 18) % 18 + 1
+        guard n != play.hole else { return }
+        play.setHole(n)
+        tracker.holeChanged(to: n)
+        play.shotSpot = tracker.shots.last?.location
+        atBallFlashing = false
+        if by != .phone { sync.setHole(n) }
+        if by == .manual { WKInterfaceDevice.current().play(.click) }
+        publishComplication()
+        shotsChanged()
+    }
+
+    func step(_ d: Int) { setHole(play.hole + d) }
+
+    // MARK: Scoring
+
+    func openCard(_ n: Int) {
+        cardHole = n
+        page = .main
+        WKInterfaceDevice.current().play(.notification)
+    }
+
+    func addPenalty(hole n: Int? = nil) {
+        let h = n ?? play.hole
+        penalties[h, default: 0] += 1
+        savePenalties()
+        voice.noteInteraction()
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    func removePenalty(hole n: Int? = nil) {
+        let h = n ?? play.hole
+        guard let p = penalties[h], p > 0 else { return }
+        penalties[h] = p - 1
+        savePenalties()
+    }
+
+    /// Save a hole's card (from the end-of-hole card or the Scorecard page).
+    func saveCard(hole n: Int, strokes: Int, putts: Int?, penalties pen: Int, fairwayHit: Bool?, gir: Bool?) {
+        let card = HoleCard(hole: n, strokes: max(1, min(HoleCard.maxStrokes, strokes)),
+                            putts: putts.map { max(0, min(strokes, $0)) }, penalties: max(0, pen),
+                            fairwayHit: fairwayHit, greenInRegulation: gir, editedAt: .now)
+        sync.setCard(card)
+        penalties[n] = pen
+        savePenalties()
+        save(); send(queued: true)
+        Task { await postScores() }
+        if cardHole == n {
+            cardHole = nil
+            play.cardClosed()
+            if n == play.hole { setHole(n % 18 + 1, by: .auto) }
+        }
+        // The round is over once the hole before the start hole is saved (the 18th of the loop).
+        if let r = sync.round, r.isActive {
+            let last = (r.startHole + 16) % 18 + 1
+            if n == last || sync.cards.cards.count >= 18 { Task { await endRound() } }
+        }
+    }
+
+    /// Siri "I made a 5": strokes for the current hole.
+    func setScore(_ strokes: Int) {
+        let g = guess(for: play.hole)
+        saveCard(hole: play.hole, strokes: strokes, putts: g?.putts, penalties: penalties[play.hole] ?? 0,
+                 fairwayHit: g?.fairwayHit, gir: g?.greenInRegulation)
+    }
+
+    func dismissCard() {
+        cardHole = nil
+        play.cardClosed()
+    }
+
+    // MARK: Round
+
+    func startRound(hole n: Int, auto: Bool) async {
+        guard !roundActive else { return }
+        _ = sync.startRound(hole: n)
+        tracker = ShotTracker(course: course, log: sync.shots)
+        tracker.rules.practiceWindow = 45
+        tracker.rules.measureToNextSwing = settings.autoMarkOnNextSwing
+        penalties = [:]; savePenalties()
+        play.newRound()
+        play.roundActive = true
+        if n != play.hole { play.setHole(n) }
+        save(); send(queued: true)
+        if auto {
+            WKInterfaceDevice.current().play(.start)
+            show(Toast(text: "Round started", detail: "Hole \(n)", kind: .roundStarted, until: .now.addingTimeInterval(8)))
+        }
+        await roundSideEffectsOn()
+    }
+
+    /// The Action button's first press, or the iPhone asking the Watch to start the workout.
+    func startRoundWorkout() async {
+        if roundActive {
+            if !workout.isActive { await workout.start() }
+        } else {
+            await startRound(hole: play.hole, auto: false)
+        }
+    }
+
+    /// Undo on "Round started · Hole 1": no round after all (the workout is thrown away, not saved).
+    func undoRoundStart() {
+        sync.endRound()
+        play.roundActive = false
+        toast = nil
+        workout.discard()
+        roundSideEffectsOff()
+        save(); send(queued: true)
+    }
+
+    func endRound() async {
+        guard roundActive else { return }
+        sync.endRound()
+        play.roundActive = false
+        save(); send(queued: true)
+        await postScores()
+        workout.end()
+        roundSideEffectsOff()
+    }
+
+    private func roundSideEffectsOn() async {
+        if !workout.isActive { await workout.start() }
+        // Microphone: asked at the first round start; denied means motion only.
+        if settings.microphone, await StrikeListener.requestPermission() { strike.start() }
+        await LightningNotifier().requestPermission()
+    }
+
+    private func roundSideEffectsOff() {
+        sensors.stop()
+        strike.stop()
+    }
+
+    private func workoutChanged(_ active: Bool) {
+        if active, settings.autoSwingDetection { sensors.start() }
+        if !active { sensors.stop() }
+    }
+
+    /// Round page quick toggles.
+    func setVoiceMuted(_ on: Bool) {
+        sync.settings.setQuickToggles(voiceMuted: on)
+        if on { voice.stop() }
+        settingsChanged()
+    }
+
+    func setAutoSwing(_ on: Bool) {
+        sync.settings.setQuickToggles(autoSwingDetection: on)
+        if on, workout.isActive { sensors.start() } else if !on { sensors.stop() }
+        settingsChanged()
+    }
+
+    private func settingsChanged() {
+        play.settings = settings
+        tracker.rules.measureToNextSwing = settings.autoMarkOnNextSwing
+        save(); send(queued: false)
+    }
+
+    // MARK: Sync
+
+    private func shotsChanged() {
+        sync.setShots(tracker.log)
+        save()
+        send(queued: true)
+    }
+
+    private func send(queued: Bool) {
+        link.send(sync.message(from: .watch), queued: queued)
+    }
+
+    private func save() { sync.save() }
+
+    private func merge(_ m: WatchSync) {
+        let ch = sync.merge(m)
+        guard !ch.isEmpty else { return }
+        if ch.contains(.token) {
+            if let t = sync.token { TokenStore().save(t) } else { TokenStore().clear() }
+        }
+        if ch.contains(.settings) {
+            play.settings = settings
+            tracker.rules.measureToNextSwing = settings.autoMarkOnNextSwing
+            if !settings.microphone { strike.stop() } else if roundActive { strike.start() }
+            if !settings.autoSwingDetection { sensors.stop() } else if workout.isActive { sensors.start() }
+        }
+        if ch.contains(.shots) || ch.contains(.roundStarted) {
+            tracker = ShotTracker(course: course, log: sync.shots)
+            tracker.rules.practiceWindow = 45
+            tracker.rules.measureToNextSwing = settings.autoMarkOnNextSwing
+        }
+        if ch.contains(.roundStarted) {
+            penalties = [:]; savePenalties()
+            play.newRound()
+            play.roundActive = true
+            Task { await roundSideEffectsOn() }
+        }
+        if ch.contains(.hole) { setHole(sync.currentHole, by: .phone) }
+        if ch.contains(.roundEnded) {
+            play.roundActive = false
+            workout.end()
+            roundSideEffectsOff()
+        }
+        save()
+    }
+
+    /// An iPhone app from before this build sends only the older context.
+    private var legacyTrigger = RoundWorkoutTrigger.load()
+
+    private func mergeLegacy(_ s: SyncState) {
+        if s.token != sync.token {
+            sync.token = s.token
+            if let t = s.token { TokenStore().save(t) } else { TokenStore().clear() }
+        }
+        sync.tee = s.tee
+        if let rp = s.roundPlayerId, roundActive, roundPlayerId == nil { sync.setRoundPlayerId(rp) }
+        switch legacyTrigger.update(with: s, workoutActive: workout.isActive) {
+        case .start: Task { await startRound(hole: s.currentHole, auto: false) }
+        case .end: Task { await endRound() }
+        case .none: break
+        }
+        legacyTrigger.save()
+        save()
+    }
+
+    // MARK: Server (direct from the Watch on Wi-Fi/LTE)
+
+    private func api() -> APIClient { APIClient(tokens: TokenStore()) }
+
+    /// Posts holes not yet on the server (strokes only). The phone does this when it's reachable; the Watch does it
+    /// itself when the phone isn't. Each hole's strokes are posted once by whichever gets there first.
+    func postScores() async {
+        guard !phoneReachable, token != nil, let rp = roundPlayerId else { return }
+        for card in sync.cards.toPost(roundPlayerId: rp) {
+            guard (try? await api().saveScore(roundPlayerId: rp, hole: card.hole, strokes: card.strokes)) != nil else { break }
+            sync.cards.markPosted(roundPlayerId: rp, hole: card.hole, strokes: card.strokes)
+        }
+        save(); send(queued: true)
+    }
+
+    private func uploadLoop() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(45))
+            await postScores()
+        }
+    }
+
+    private func pinsLoop() async {
+        while !Task.isCancelled {
+            if let pins = try? await api().pins() { course.apply(pins: pins); tracker.update(course: course) }
+            try? await Task.sleep(for: .seconds(900))
+        }
+    }
+
+    /// Lightning every minute, fetched by the Watch itself (through the phone when it's near, else Wi-Fi/LTE).
+    private func lightningLoop() async {
+        while !Task.isCancelled {
+            if let r = try? await api().lightning(), r.ok {
+                updateLightning(LightningRule.alert(from: r.strikes ?? []))
+            }
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    func updateLightning(_ alert: LightningRule.Alert?) {
+        lightningAlert = alert
+        let events = lightning.update(alert)
+        // One standard alert at most: the glow's alert covers the first tap if both come at once.
+        if events.contains(.glow) {
+            WKInterfaceDevice.current().play(.notification)
+        } else if events.contains(.tap) {
+            WKInterfaceDevice.current().play(.click)
+        }
+    }
+
+    func dismissLightningGlow() {
+        lightning.dismissGlow()
+        voice.noteInteraction()
+    }
+
     private func windLoop() async {
         while !Task.isCancelled {
             if let w = try? await Wind.fetch() { wind = w }
@@ -116,8 +637,10 @@ final class WatchModel: NSObject {
         }
     }
 
-    /// Keeps the Watch face complication's hole and yardage current while the app runs. Checks every
-    /// few seconds but only writes (and reloads the complication) when it changed enough to matter.
+    // MARK: Complication
+
+    private var publishedSnapshot = ComplicationSnapshot.load(from: ComplicationSnapshot.sharedDefaults)
+
     private func complicationLoop() async {
         while !Task.isCancelled {
             publishComplication()
@@ -126,310 +649,44 @@ final class WatchModel: NSObject {
     }
 
     func publishComplication() {
-        let snap = ComplicationSnapshot(hole: hole.number, par: hole.par, yardages: yardages,
-                                        live: isOnCourse, updated: .now)
+        let snap = ComplicationSnapshot(hole: hole.number, par: hole.par, yardages: yardages, live: isOnCourse, updated: .now)
         guard ComplicationSnapshot.shouldPublish(snap, over: publishedSnapshot) else { return }
         snap.save(to: ComplicationSnapshot.sharedDefaults)
         publishedSnapshot = snap
         WidgetCenter.shared.reloadTimelines(ofKind: "golf.milesgrant.yardage")
     }
 
-    func apply(_ s: SyncState) {
-        token = s.token
-        tee = s.tee
-        roundPlayerId = s.roundPlayerId
-        let newRound = s.roundPlayerId != nil && round.roundPlayerId != nil && s.roundPlayerId != round.roundPlayerId
-        round.merge(phoneScores: s.scores, roundPlayerId: s.roundPlayerId)
-        if newRound { tracker.reset() }
-        if let picks = s.clubPicks { tracker.apply(picks: picks) }
-        saveShots()
-        currentHole = s.currentHole
-        // A round is on (started on the phone): now is the time to ask about lightning alerts.
-        if s.roundPlayerId != nil || !s.scores.isEmpty { askForAlerts() }
-        switch workoutTrigger.update(with: s, workoutActive: workout.isActive) {
-        case .start: Task { await startRoundWorkout() }
-        case .end: workout.end()
-        case .none: break
-        }
-        workoutTrigger.save()
+    // MARK: Saved bits
+
+    private static let penaltiesKey = "watchPenalties.v1"
+    private static func loadPenalties() -> [Int: Int] {
+        guard let d = UserDefaults.standard.data(forKey: penaltiesKey),
+              let p = try? JSONDecoder().decode([Int: Int].self, from: d) else { return [:] }
+        return p
+    }
+    private func savePenalties() {
+        if let d = try? JSONEncoder().encode(penalties) { UserDefaults.standard.set(d, forKey: Self.penaltiesKey) }
     }
 
-    // MARK: Round workout
-
-    /// Start button, the phone starting a round, or the Action button's first press.
-    func startRoundWorkout() async {
-        // Shots from a round many hours ago (Watch used without the phone) don't belong to this one.
-        if tracker.log.isStale(now: .now) { tracker.reset(); saveShots() }
-        await workout.start()
-        if workout.isActive { askForAlerts() }
+    private static let swingLogKey = "swingFeatures.v1"
+    private static func loadSwingLog() -> SwingFeatureLog {
+        guard let d = UserDefaults.standard.data(forKey: swingLogKey),
+              let l = try? JSONDecoder().decode(SwingFeatureLog.self, from: d) else { return SwingFeatureLog() }
+        return l
+    }
+    private func saveSwingLog() {
+        if let d = try? JSONEncoder().encode(swingLog) { UserDefaults.standard.set(d, forKey: Self.swingLogKey) }
     }
 
-    func endRoundWorkout() { workout.end() }
-
-    private func workoutChanged(_ active: Bool) {
-        if active, !swings.isRunning, swings.isAvailable {
-            swings.start(); swingsStartedByWorkout = true
-        } else if !active, swingsStartedByWorkout {
-            swings.stop(); swingsStartedByWorkout = false
-        }
+    #if DEBUG
+    /// Demo-only: put the model into a given state for screenshots.
+    func demoSet(sync s: SyncedState, tracker t: ShotTracker, penalties p: [Int: Int] = [:]) {
+        sync = s; tracker = t; penalties = p
+        play = PlayStateMachine(geometry: geometry, hole: s.currentHole, settings: s.settings)
+        play.roundActive = s.round?.isActive == true
+        play.shotSpot = t.shots.last?.location
     }
-
-    private func askForAlerts() {
-        Task { await lightningNotifier.requestPermission() }
-    }
-
-    func step(_ d: Int) {
-        currentHole = (currentHole - 1 + d + 18) % 18 + 1
-        WKInterfaceDevice.current().play(.click)
-    }
-
-    /// Mark shot button / Action button: a shot here, now (replaces an auto shot from the last ~10 s).
-    @discardableResult
-    func markShot() -> ShotTracker.Outcome? {
-        guard let here else { return nil }
-        let outcome = tracker.feed(mark: .now, location: here)
-        shotsChanged()
-        return outcome
-    }
-
-    /// A swing from the SwingDetector becomes a shot where the Watch is (practice swings are merged away).
-    private func swingDetected(at time: Date) {
-        guard let here else { return }
-        let outcome = tracker.feed(swing: time, location: here)
-        shotsChanged()
-        if case .added(let n) = outcome {
-            let putt = shots.last?.kind == .putt
-            shotToast = ShotToast(text: putt ? "Putt · shot \(n)" : "Shot \(n)", ok: true)
-        }
-    }
-
-    /// Pick (or clear) the club for a shot, here on the Watch.
-    func setClub(_ club: Club?, for shot: TrackedShot) {
-        tracker.setClub(club, shotId: shot.id)
-        saveShots()
-        sendShots(hole: shot.hole)
-    }
-
-    /// Remove a shot that wasn't one (a false swing).
-    func deleteShot(_ shot: TrackedShot) {
-        tracker.delete(shotId: shot.id)
-        saveShots()
-        sendShots(hole: shot.hole)
-    }
-
-    private func shotsChanged() {
-        saveShots()
-        sendShots(hole: currentHole)
-    }
-
-    private func saveShots() {
-        round.shots = tracker.log
-        round.save()
-    }
-
-    /// Hands a hole's shots to the phone (scorecard and round summary). Shots never go to the server.
-    private func sendShots(hole: Int) {
-        let list = tracker.log.shots(hole: hole)
-        guard !list.isEmpty || tracker.log.holes[hole] != nil else { return }
-        wc.send(WatchShots(hole: hole, shots: list))
-    }
-
-    /// Action button during a round (MarkShotIntent): mark, buzz, and show what happened.
-    func markShotFromButton() {
-        guard here != nil else {
-            WKInterfaceDevice.current().play(.failure)
-            shotToast = ShotToast(text: "No GPS yet", ok: false)
-            return
-        }
-        let outcome = markShot()
-        WKInterfaceDevice.current().play(.click)
-        let n: Int = switch outcome { case .added(let n)?, .replaced(let n)?: n; default: shots.count }
-        shotToast = ShotToast(text: "Shot \(n) marked", ok: true)
-    }
-
-    static let maxStrokes = 20
-
-    /// Strokes for the current hole (1–20). Putts already entered are kept, but never more than the strokes.
-    func setScore(_ strokes: Int) {
-        let s = max(1, min(Self.maxStrokes, strokes))
-        guard round.scores[currentHole] != s else { return }
-        round.scores[currentHole] = s
-        if let p = round.putts[currentHole], p > s { round.putts[currentHole] = s }
-        askForAlerts()
-        send(hole: currentHole)
-    }
-
-    /// Putts for the current hole (optional, 0…strokes); nil clears them. Needs strokes first.
-    func setPutts(_ putts: Int?) {
-        guard let strokes = round.scores[currentHole] else { return }
-        let p = putts.map { max(0, min(strokes, $0)) }
-        guard round.putts[currentHole] != p else { return }
-        round.putts[currentHole] = p
-        send(hole: currentHole)
-    }
-
-    /// Hands the hole's score to WatchConnectivity (queued by the system if the phone is away, even
-    /// across relaunches) and marks it "waiting to send" until the phone or the Worker confirms it.
-    private func send(hole: Int) {
-        guard let strokes = round.scores[hole] else { return }
-        let score = WatchScore(hole: hole, strokes: strokes, putts: round.putts[hole])
-        round.pending.insert(hole)
-        round.save()
-        wc.send(score)
-        // If the phone isn't reachable, save straight to the Worker (the phone re-sends when it hears it).
-        if let rp = roundPlayerId, token != nil, !wc.isReachable {
-            Task {
-                if (try? await api().saveScore(roundPlayerId: rp, hole: hole, strokes: strokes)) != nil {
-                    confirm(WatchScore(hole: hole, strokes: strokes))
-                }
-            }
-        }
-    }
-
-    /// A score reached the phone (or the Worker): drop its marker if it is still the latest for that hole.
-    func confirm(_ score: WatchScore) {
-        guard round.scores[score.hole] == score.strokes, round.pending.contains(score.hole) else { return }
-        round.pending.remove(score.hole)
-        round.save()
-    }
-
-    /// After a relaunch: anything still marked unsent that the system no longer has queued goes again.
-    private func resendLost() {
-        let queued = wc.queuedHoles()
-        for hole in round.pending.sorted() where !queued.contains(hole) { send(hole: hole) }
-    }
-
-    private func api() -> APIClient {
-        let store = TokenStore()
-        if let token { store.save(token) }
-        return APIClient(tokens: store)
-    }
-
-    private func lightningLoop() async {
-        // No permission prompt at launch: it is asked once a round is under way.
-        lightningNotifier.attach()
-        while !Task.isCancelled {
-            if let r = try? await api().lightning(), r.ok {
-                lightningAlert = LightningRule.alert(from: r.strikes ?? [])
-                if let event = lightningNotifier.update(lightningAlert) {
-                    WKInterfaceDevice.current().play(event == .allClear ? .success : .notification)
-                }
-            }
-            try? await Task.sleep(for: .seconds(60))
-        }
-    }
+    #endif
 }
 
-/// WatchConnectivity on the Watch side.
-final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
-    var onState: (@MainActor (SyncState) -> Void)?
-    var onDelivered: (@MainActor (WatchScore) -> Void)?
-    var onActivated: (@MainActor () -> Void)?
-    var isReachable: Bool { WCSession.default.isReachable }
-
-    /// Holes with a score still sitting in the system's transferUserInfo queue.
-    func queuedHoles() -> Set<Int> {
-        Set(WCSession.default.outstandingUserInfoTransfers.compactMap { WatchScore(dictionary: $0.userInfo)?.hole })
-    }
-
-    func activate() {
-        WCSession.default.delegate = self
-        WCSession.default.activate()
-    }
-
-    func send(_ score: WatchScore) {
-        let s = WCSession.default
-        guard s.activationState == .activated else { return } // resent by resendLost() once activated
-        // Older queued transfers for the same hole are out of date: only the latest needs to arrive.
-        for t in s.outstandingUserInfoTransfers where WatchScore(dictionary: t.userInfo)?.hole == score.hole { t.cancel() }
-        if s.isReachable {
-            // No reply handler (the phone doesn't send one); the phone's next state confirms delivery.
-            s.sendMessage(score.dictionary(), replyHandler: nil) { _ in s.transferUserInfo(score.dictionary()) }
-        } else {
-            s.transferUserInfo(score.dictionary())
-        }
-    }
-
-    /// A hole's shots: only the latest list for a hole needs to arrive.
-    func send(_ shots: WatchShots) {
-        let s = WCSession.default
-        guard s.activationState == .activated else { return }
-        for t in s.outstandingUserInfoTransfers where WatchShots(dictionary: t.userInfo)?.hole == shots.hole { t.cancel() }
-        if s.isReachable {
-            s.sendMessage(shots.dictionary(), replyHandler: nil) { _ in s.transferUserInfo(shots.dictionary()) }
-        } else {
-            s.transferUserInfo(shots.dictionary())
-        }
-    }
-
-    func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
-        guard error == nil, let score = WatchScore(dictionary: userInfoTransfer.userInfo) else { return }
-        Task { @MainActor in self.onDelivered?(score) }
-    }
-
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        deliver(session.receivedApplicationContext)
-        Task { @MainActor in self.onActivated?() }
-    }
-
-    func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { deliver(context) }
-
-    private func deliver(_ dict: [String: Any]) {
-        guard let s = SyncState(dictionary: dict) else { return }
-        Task { @MainActor in self.onState?(s) }
-    }
-}
-
-#if DEBUG
-extension WatchModel {
-    /// Launch with `-watchDemo YES` (and optionally `-watchPage 1|2`, `-watchLightning YES`, `-watchDemoEmpty YES`,
-    /// `-watchWorkoutDemo YES` for a running round workout, `-watchShotToast YES` for the Action button confirmation) to fill the
-    /// screens with a sample round for layout screenshots, without GPS or the phone.
-    func applyDemoIfAsked() -> Bool {
-        let d = UserDefaults.standard
-        guard d.bool(forKey: "watchDemo") else { return false }
-        if d.bool(forKey: "watchDemoEmpty") {
-            // Empty states: no scores yet, no GPS fix.
-            round = WatchRoundStore()
-            currentHole = 1
-            return true
-        }
-        round = WatchRoundStore(roundPlayerId: nil, currentHole: 3,
-                                scores: [1: 5, 2: 4, 3: 6], putts: [1: 2, 2: 1, 3: 3], pending: [3])
-        currentHole = 3
-        let h = hole
-        // About two thirds of the way from the tee to the green.
-        let t = h.tee(tee).coordinate
-        demoHere = Coordinate(lat: t.lat + (h.green.lat - t.lat) * 0.65, lng: t.lng + (h.green.lng - t.lng) * 0.65)
-        let g = h.green
-        func at(_ f: Double) -> Coordinate { Coordinate(lat: t.lat + (g.lat - t.lat) * f, lng: t.lng + (g.lng - t.lng) * f) }
-        var demo = ShotTracker(course: course, log: ShotLog(currentHole: 2))
-        if let h2 = course.hole(2) {
-            let t2 = h2.tee(tee).coordinate, g2 = h2.green
-            func at2(_ f: Double) -> Coordinate { Coordinate(lat: t2.lat + (g2.lat - t2.lat) * f, lng: t2.lng + (g2.lng - t2.lng) * f) }
-            let start = Date.now.addingTimeInterval(-1500)
-            // Par 3: tee shot just off the green, a chip, two putts.
-            let short = at2(0.8)
-            demo.feed(swing: start, location: at2(0))
-            demo.feed(swing: start + 200, location: Coordinate(lat: short.lat, lng: short.lng + 0.00028))
-            demo.feed(swing: start + 300, location: Coordinate(lat: g2.lat + 0.00006, lng: g2.lng + 0.00004))
-            demo.feed(swing: start + 360, location: Coordinate(lat: g2.lat + 0.000008, lng: g2.lng))
-            for (i, c) in [Club.iron8, .sw].enumerated() { demo.setClub(c, shotId: demo.shots[i].id) }
-        }
-        demo.holeChanged(to: 3)
-        demo.feed(swing: .now.addingTimeInterval(-300), location: t)
-        demo.setClub(.iron9, shotId: demo.shots[0].id)
-        demo.feed(mark: .now.addingTimeInterval(-60), location: at(0.4))
-        tracker = demo
-        wind = Wind(mph: 9, fromDegrees: 120)
-        if d.bool(forKey: "watchWorkoutDemo") { workout.applyDemo() }
-        if d.bool(forKey: "watchShotToast") { markShotFromButton() }
-        if d.bool(forKey: "watchLightning"),
-           let data = try? JSONEncoder().encode([["t": Date.now.timeIntervalSince1970 * 1000, "mi": 12, "brg": 225]]),
-           let strikes = try? JSONDecoder().decode([Strike].self, from: data) {
-            lightningAlert = LightningRule.alert(from: strikes)
-        }
-        return true
-    }
-}
-#endif
+enum WatchPage: Hashable { case main, scorecard, map, round }

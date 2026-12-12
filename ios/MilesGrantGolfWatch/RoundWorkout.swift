@@ -24,7 +24,7 @@ final class RoundWorkout: NSObject {
 
     var isActive: Bool { phase == .running || phase == .paused || phase == .starting }
 
-    /// Called when a workout starts or ends (WatchModel uses it to run swing counting with the round).
+    /// Called when a workout starts or ends (WatchModel runs swing detection with it).
     var onActiveChange: (@MainActor (Bool) -> Void)?
 
     private let store = HKHealthStore()
@@ -93,6 +93,15 @@ final class RoundWorkout: NSObject {
         session.end()
     }
 
+    /// Throw the workout away without saving it (an automatic round start the golfer undid).
+    func discard() {
+        guard let session, isActive else { return }
+        discarding = true
+        phase = .ending
+        session.end()
+    }
+    private var discarding = false
+
     func pause() { if phase == .running { session?.pause() } }
     func resume() { if phase == .paused { session?.resume() } }
 
@@ -130,6 +139,12 @@ final class RoundWorkout: NSObject {
 
     private func finish(at date: Date) async {
         guard let builder else { reset(); return }
+        if discarding {
+            discarding = false
+            builder.discardWorkout()
+            reset()
+            return
+        }
         do {
             try await builder.endCollection(at: date)
             _ = try await builder.finishWorkout()

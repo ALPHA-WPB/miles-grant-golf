@@ -12,7 +12,8 @@ struct MilesGrantGolfWatchApp: App {
         WindowGroup {
             WatchRootView()
                 .environment(model)
-                .tint(Color(red: 0.831, green: 0.686, blue: 0.216))
+                .tint(WatchTheme.gold)
+                .preferredColorScheme(.dark)
                 .task { await model.start() }
         }
     }
@@ -25,7 +26,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
         Task { @MainActor in await RoundWorkout.shared.recover() }
     }
 
-    /// The iPhone asked to start the workout (HKHealthStore.startWatchApp(with:)); see QUESTIONS.md.
+    /// The iPhone asked to start the workout (HKHealthStore.startWatchApp(with:)).
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in await WatchModel.shared.startRoundWorkout() }
     }

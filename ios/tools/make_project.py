@@ -117,7 +117,8 @@ watch = {
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": location_text,
-    "INFOPLIST_KEY_NSMotionUsageDescription": "Counts your golf swings to suggest a score.",
+    "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Listens on the Watch for the club striking the ball, to tell real shots from practice swings. Nothing is recorded, saved or sent.",
+    "INFOPLIST_KEY_NSMotionUsageDescription": "Detects your golf swings to mark each shot.",
     # A round runs as a golf workout (HealthKit entitlement in Config/Watch.entitlements; WKBackgroundModes
     # workout-processing in Config/Watch-Info.plist) so GPS and swing counting keep going with the wrist down.
     "INFOPLIST_FILE": "Config/Watch-Info.plist",
