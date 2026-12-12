@@ -137,7 +137,12 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
 
     func reset() { lock.lock(); frames = 0; slow = 0; worst = 0; last = 0; start = 0; lock.unlock() }
 
+    /// Ground height (scene y) under a scene x/z point, for the camera guard. Nil = no guard.
+    private var ground: (@Sendable (Float, Float) -> Float)?
+    func setGround(_ g: (@Sendable (Float, Float) -> Float)?) { lock.lock(); ground = g; lock.unlock() }
+
     func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        keepCameraUpright(renderer)
         Self.scaleLabels(renderer)
         lock.lock(); defer { lock.unlock() }
         if last > 0 {
@@ -154,6 +159,22 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         let secs = max(0.001, last - start)
         return String(format: "%d frames in %.1f s (%.0f fps), %d slower than 40 fps, worst %.0f ms",
                       frames, secs, Double(frames) / secs, slow, worst * 1000)
+    }
+
+    /// Whatever the fingers do, the camera stays at least 2 m above the ground, never rolls upside down and never
+    /// tips up past a little above the horizon (from under the ground you'd only see the buildings' insides).
+    private func keepCameraUpright(_ renderer: any SCNSceneRenderer) {
+        lock.lock(); let ground = self.ground; lock.unlock()
+        guard let ground, let cam = renderer.pointOfView else { return }
+        var p = cam.simdWorldPosition
+        let floor = ground(p.x, p.z) + 2
+        if p.y < floor { p.y = floor; cam.simdWorldPosition = p }
+        let f = cam.simdWorldFront, u = cam.simdWorldUp
+        guard u.y < -0.05 || f.y > 0.35 || f.y < -0.9995 else { return }
+        var nf = f
+        nf.y = min(max(nf.y, -0.985), 0.35)
+        if simd_length(SIMD2(nf.x, nf.z)) < 0.001 { nf.x = -u.x; nf.z = -u.z }
+        cam.simdLook(at: p + simd_normalize(nf), up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
     }
 
     /// Keeps the yardage labels about the same size on screen wherever the camera is, so "150" is as easy to read
@@ -297,7 +318,7 @@ struct HoleSceneBuilder {
         tris += forest.tris
         scene.rootNode.addChildNode(forest.node)
         scene.rootNode.addChildNode(flagNode())
-        scene.rootNode.addChildNode(teeMarker())
+        for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil { scene.rootNode.addChildNode(teeMarker(kind)) }
         let labels = SCNNode()
         labels.name = "labels"
         let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.18)
@@ -307,6 +328,7 @@ struct HoleSceneBuilder {
         flagLabel.pivot = SCNMatrix4MakeTranslation(0, -labelHeight / 2, 0)   // grows upward from just over the flag
         labels.addChildNode(flagLabel)
         for arc in arcs { labels.addChildNode(arcLabel(meters: arc.meters)) }
+        for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil { labels.addChildNode(teeDot(kind)) }
         scene.rootNode.addChildNode(labels)
         addLights(scene)
         scene.rootNode.addChildNode(cameraNode())
@@ -587,19 +609,47 @@ struct HoleSceneBuilder {
         return node
     }
 
-    private func teeMarker() -> SCNNode {
-        let base = point(teeSpot, lift: 0.15)
+    /// Website tee colours: blue (champ), white with a dark ring (mens), red (womens).
+    static func teeColor(_ kind: TeeKind) -> (fill: UIColor, ring: UIColor) {
+        switch kind {
+        case .champ: (UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1), .white)                        // #3b82f6
+        case .mens: (UIColor(red: 0.973, green: 0.973, blue: 0.965, alpha: 1), UIColor(red: 0.2, green: 0.255, blue: 0.333, alpha: 1)) // #f8f8f6 / #334155
+        case .womens: (UIColor(red: 0.937, green: 0.267, blue: 0.267, alpha: 1), .white)                       // #ef4444
+        }
+    }
+
+    /// The pair of tee markers on one tee box, true size, side by side across the line to the green.
+    private func teeMarker(_ kind: TeeKind) -> SCNNode {
+        let spot = hole.tee(kind).coordinate
+        let base = point(spot, lift: 0.15)
         let node = SCNNode()
-        let color: UIColor = tee == .champ ? .systemBlue : tee == .womens ? .systemRed : .white
-        let t = frame.meters(teeSpot), g = frame.meters(hole.green)
+        let t = frame.meters(spot), g = frame.meters(hole.green)
         let len = max(1, hypot(g.x - t.x, g.y - t.y))
         let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 2.5
         for s in [-1.0, 1.0] {
             let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
-            ball.geometry?.firstMaterial = material(color)
+            ball.geometry?.firstMaterial = material(Self.teeColor(kind).fill)
             ball.position = SCNVector3(base.x + Float(side.x * s), base.y, base.z - Float(side.y * s))
             node.addChildNode(ball)
         }
+        return node
+    }
+
+    /// The website's tee dot (14 px with a 2 px ring), kept about the same size on screen at any distance so all
+    /// three tee boxes show from the whole-hole view.
+    private func teeDot(_ kind: TeeKind) -> SCNNode {
+        let node = SCNNode()
+        node.position = point(hole.tee(kind).coordinate, lift: 1)
+        let colors = Self.teeColor(kind)
+        for (radius, color, order) in [(1.3, colors.ring, 72), (1.0, colors.fill, 73)] {
+            let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = color; m.readsFromDepthBuffer = false
+            let disc = SCNNode(geometry: SCNSphere(radius: radius))
+            disc.geometry?.firstMaterial = m
+            disc.renderingOrder = order
+            node.addChildNode(disc)
+        }
+        node.setValue(Float(0.04), forKey: "mggAngle")
+        node.setValue(Float(2.6), forKey: "mggWidth")
         return node
     }
 

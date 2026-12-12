@@ -105,8 +105,13 @@ struct PlayScreen: View {
                 Color(red: 0.62, green: 0.79, blue: 0.92)
                 if view3D.scene != nil {
                     Hole3DSceneView(controller: view3D,
-                                    onLongPress: { p in view3D.measure(at: p, me: model.gps, hole: hole, tee: model.tee) },
-                                    onTap: { if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() } })
+                                    onLongPress: { p in measure3D(at: p, hole: hole) },
+                                    onTap: { p in
+                                        // Like the website: a touch during the fly-over skips to the whole hole.
+                                        if view3D.flying { view3D.skipFly(); return }
+                                        if measure3D(at: p, hole: hole) { return }
+                                        if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }
+                                    })
                 } else if view3D.failed {
                     VStack(spacing: 10) {
                         Image(systemName: "cube.transparent").font(.largeTitle)
@@ -117,7 +122,15 @@ struct PlayScreen: View {
                 } else {
                     HoleLoadingView(hole: hole)
                 }
-                if let r = view3D.rangefinder { RangefinderBadge(result: r) }
+                if let r = view3D.rangefinder {
+                    VStack {
+                        RangefinderBadge(result: r,
+                                         onView: { view3D.lookFrom(r.spot, green: hole.green) },
+                                         onClose: { view3D.rangefinder = nil })
+                            .padding(.top, topHeight + 12)
+                        Spacer()
+                    }
+                }
             }
         } else if !MapConnectivity.shared.online || MapConnectivity.shared.tiles == .failed {
             // No signal: the hole drawn from the app's own course data (an app extra the website doesn't have).
@@ -130,6 +143,14 @@ struct PlayScreen: View {
                              radar: model.radarOn ? model.radar : nil,
                              padding: UIEdgeInsets(top: topHeight + 20, left: 24, bottom: dockHeight + 40, right: 24),
                              recenter: recenter, onTap: tapMap)
+        }
+    }
+
+    /// Tap rangefinder in 3D. False when the tap wasn't on the ground (sky), so the tap does its usual job.
+    @discardableResult
+    private func measure3D(at p: CGPoint, hole: Hole) -> Bool {
+        view3D.measure(at: p, me: model.gps, hole: hole, tee: model.tee) { from, to in
+            PlaysLike.compute(from: from, to: to, terrain: model.terrain, wind: model.wind)?.yards
         }
     }
 
@@ -538,19 +559,101 @@ struct SwingButton: View {
         let hasGPS = model.gps != nil
         let active = model.shotFrom != nil
         Button { model.markShot() } label: {
-            Text(!hasGPS ? (model.location.coordinate == nil ? "Finding GPS…" : "GPS too rough")
-                 : active ? "TAP AT\nBALL" : "TAP\nBEFORE\nSWING")
-                .font(.system(size: hasGPS ? 18 : 14, weight: .black))
-                .multilineTextAlignment(.center)
-                .foregroundStyle(hasGPS ? .black : MG.mist)
-                .frame(width: 112, height: 112)
-                .background(Circle().fill(!hasGPS ? MG.panel : active ? MG.player : MG.gold))
-                .overlay(Circle().stroke(active ? .white : MG.gold, lineWidth: active ? 4 : 2))
-                .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+            ZStack {
+                if hasGPS && !active {
+                    // Website "swing-idle": every 0.6 s it swaps between gold "TAP BEFORE SWING" and the
+                    // Miles Grant 1972 golf ball on dark green.
+                    TimelineView(.periodic(from: .now, by: 0.6)) { t in
+                        let ball = Int(t.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 1
+                        ZStack {
+                            Circle().fill(MG.gold)
+                            Text("TAP\nBEFORE\nSWING").font(.system(size: 18, weight: .black)).foregroundStyle(.black)
+                                .multilineTextAlignment(.center)
+                            if ball {
+                                Circle().fill(RadialGradient(colors: [Color(red: 0.114, green: 0.353, blue: 0.196),
+                                                                      Color(red: 0.043, green: 0.141, blue: 0.078)],
+                                                             center: .center, startRadius: 0, endRadius: 56))
+                                GolfBallView(logo: true).frame(width: 96, height: 96)
+                            }
+                        }
+                    }
+                } else if active {
+                    Circle().fill(MG.player)
+                    Text("TAP AT\nBALL").font(.system(size: 18, weight: .black)).foregroundStyle(.black).multilineTextAlignment(.center)
+                } else {
+                    Circle().fill(MG.deep)
+                    GolfBallView(logo: false).frame(width: 96, height: 96)
+                    Text(model.location.coordinate == nil ? "Finding GPS…" : "No GPS")
+                        .font(.system(size: 15, weight: .black)).foregroundStyle(Color(red: 0.753, green: 0.149, blue: 0.176))
+                        .shadow(color: .white, radius: 1.5)
+                }
+            }
+            .frame(width: 112, height: 112)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(active ? .white : MG.gold, lineWidth: 4))
+            .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
         }
         .buttonStyle(.plain)
         .disabled(!hasGPS)
         .accessibilityLabel(active ? "Tap at your ball" : "Tap before swing")
+    }
+}
+
+/// The website's Miles Grant golf ball (GolfBall.jsx): a dimpled white ball with "Miles Grant" and "1972"
+/// (the year the course opened), drawn in code so it stays sharp at any size.
+struct GolfBallView: View {
+    var logo = true
+    private static let dimples: [(x: Double, y: Double, r: Double, z: Double, ang: Double)] = {
+        var out: [(Double, Double, Double, Double, Double)] = []
+        let n = 420, golden = Double.pi * (3 - 5.0.squareRoot())
+        for i in 0..<n {
+            let y = 1 - Double(i) / Double(n - 1) * 2, r = (1 - y * y).squareRoot(), th = golden * Double(i)
+            let x = cos(th) * r, z = sin(th) * r
+            guard z >= 0.08 else { continue }
+            let px = x * 0.94, py = -y * 0.94
+            out.append((px, py, 0.066 * (0.9 + 0.1 * Double((i * 7) % 3)), z, atan2(py, px) + .pi / 2))
+        }
+        return out
+    }()
+
+    var body: some View {
+        Canvas { ctx, size in
+            let R = min(size.width, size.height) / 2 * 0.96
+            let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let ball = Path(ellipseIn: CGRect(x: c.x - R, y: c.y - R, width: 2 * R, height: 2 * R))
+            ctx.fill(ball, with: .radialGradient(Gradient(stops: [
+                .init(color: .white, location: 0), .init(color: Color(white: 0.965), location: 0.45),
+                .init(color: Color(white: 0.87), location: 0.78), .init(color: Color(white: 0.67), location: 1)]),
+                center: CGPoint(x: c.x - 0.36 * R, y: c.y - 0.42 * R), startRadius: 0, endRadius: 2.2 * R))
+            var inner = ctx
+            inner.clip(to: ball)
+            for d in Self.dimples {
+                var dc = inner
+                dc.translateBy(x: c.x + d.x * R, y: c.y + d.y * R)
+                dc.rotate(by: .radians(d.ang))
+                let rx = d.r * R, ry = d.r * R * d.z
+                dc.opacity = 0.35 + 0.65 * d.z
+                dc.fill(Path(ellipseIn: CGRect(x: -rx, y: -ry, width: 2 * rx, height: 2 * ry)), with: .color(Color(white: 0.6).opacity(0.45)))
+            }
+            if logo {
+                let k = R / 100
+                ctx.draw(Text("Miles Grant").font(.system(size: 27 * k, weight: .bold, design: .serif).italic())
+                            .foregroundColor(Color(red: 0.059, green: 0.231, blue: 0.133)),
+                         at: CGPoint(x: c.x, y: c.y - 24 * k))
+                var line = Path(); line.move(to: CGPoint(x: c.x - 46 * k, y: c.y - 4 * k)); line.addLine(to: CGPoint(x: c.x + 46 * k, y: c.y - 4 * k))
+                ctx.stroke(line, with: .color(Color(red: 0.722, green: 0.576, blue: 0.184)), lineWidth: 2.2 * k)
+                ctx.draw(Text("1972").font(.system(size: 40 * k, weight: .heavy)).foregroundColor(Color(red: 0.753, green: 0.149, blue: 0.176)),
+                         at: CGPoint(x: c.x, y: c.y + 26 * k))
+            }
+            ctx.fill(ball, with: .radialGradient(Gradient(stops: [.init(color: .clear, location: 0.82), .init(color: Color.black.opacity(0.3), location: 1)]),
+                                                  center: c, startRadius: 0, endRadius: R))
+            var shine = ctx
+            shine.translateBy(x: c.x - 0.36 * R, y: c.y - 0.44 * R)
+            shine.rotate(by: .degrees(-35))
+            shine.opacity = 0.55
+            shine.fill(Path(ellipseIn: CGRect(x: -0.22 * R, y: -0.13 * R, width: 0.44 * R, height: 0.26 * R)), with: .color(.white))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -594,22 +697,45 @@ struct PlaysLikeDetail: View {
     }
 }
 
-/// Distance readout for the press-and-hold rangefinder in 3D.
+/// The 3D rangefinder readout, like the website's label: "152 from you · 148 to pin · plays 155" and a View
+/// button that stands you on that spot looking at the flag. Tap ✕ (or the sky) to clear it.
 struct RangefinderBadge: View {
     let result: Hole3DController.Rangefinder
+    var onView: () -> Void
+    var onClose: () -> Void
     var body: some View {
-        GeometryReader { _ in
-            VStack(spacing: 2) {
-                Text("\(result.fromYou) yds").font(.system(size: 20, weight: .heavy)).foregroundStyle(MG.gold)
-                Text(result.fromTee ? "from the tee" : "from you").font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.mist)
-                Text("\(result.toPin) to pin").font(.system(size: 15, weight: .bold)).foregroundStyle(MG.cream)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(result.fromYou)").font(.system(size: 22, weight: .heavy)).foregroundStyle(MG.amber)
+                    Text(result.fromTee ? "from tee" : "from you").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(result.toPin)").font(.system(size: 18, weight: .heavy)).foregroundStyle(MG.player)
+                    Text("to pin").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
+                    if let p = result.playsLike {
+                        Text("· plays").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist)
+                        Text("\(p)").font(.system(size: 14, weight: .heavy)).foregroundStyle(MG.amber)
+                    }
+                }
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .mgPanel(radius: 12, border: MG.gold)
-            .position(x: result.point.x, y: max(60, result.point.y - 50))
-            Circle().stroke(MG.gold, lineWidth: 3).frame(width: 18, height: 18).position(result.point)
+            Button(action: onView) {
+                Label("View", systemImage: "eye.fill").font(.system(size: 14, weight: .heavy))
+                    .foregroundStyle(.black).padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(MG.goldSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("View from this spot toward the flag")
+            Button(action: onClose) {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(MG.mist)
+                    .frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Clear the measurement")
         }
-        .allowsHitTesting(false)
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 7)
+        .mgPanel(radius: 14, border: MG.gold)
+        .accessibilityElement(children: .contain)
     }
 }
 

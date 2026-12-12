@@ -169,8 +169,12 @@ struct SatelliteHoleMap: UIViewRepresentable {
                 map.addOverlay(l)
             }
             // Tee and pin.
-            let teeMark = MKPointAnnotation(); teeMark.coordinate = t.cl; teeMark.title = "Tee"; teeMark.subtitle = "tee"
-            map.addAnnotation(teeMark)
+            // All three tee boxes, in the website's colours (blue, white, red).
+            for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil {
+                let teeMark = MKPointAnnotation(); teeMark.coordinate = hole.tee(kind).coordinate.cl
+                teeMark.title = "\(kind.label) tee"; teeMark.subtitle = "tee-\(kind.rawValue)"
+                map.addAnnotation(teeMark)
+            }
             let pin = MKPointAnnotation(); pin.coordinate = hole.green.cl; pin.title = hole.pinSetAt == nil ? "Green" : "Pin"; pin.subtitle = "pin"
             map.addAnnotation(pin)
             // Rangefinder: from you (or the tee) to the point, then on to the pin.
@@ -229,9 +233,11 @@ struct SatelliteHoleMap: UIViewRepresentable {
                 host = UIHostingController(rootView: Image(systemName: "flag.fill").font(.system(size: 24)).foregroundStyle(.red)
                     .shadow(radius: 2)).view
                 v.centerOffset = CGPoint(x: 8, y: -12)
-            case "tee":
-                host = UIHostingController(rootView: Circle().fill(.white).frame(width: 14, height: 14)
-                    .overlay(Circle().stroke(.black, lineWidth: 2))).view
+            case let k where k.hasPrefix("tee-"):
+                let colors = HoleSceneBuilder.teeColor(TeeKind(rawValue: String(k.dropFirst(4))) ?? .mens)
+                host = UIHostingController(rootView: Circle().fill(Color(colors.fill)).frame(width: 14, height: 14)
+                    .overlay(Circle().stroke(Color(colors.ring), lineWidth: 2))
+                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1)).view
             default:
                 let text = (annotation.title ?? nil) ?? ""
                 let color: Color = kind == "shot" ? MG.player : kind == "range" ? MG.gold : MG.cream

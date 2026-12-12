@@ -5,7 +5,9 @@ import MGGKit
 /// Full-screen 3D hole, the iPhone version of the website's 3D view: opens with a fly-over, then a slider up the
 /// left edge flies along the hole (tee at the bottom, flag at the top), FLY replays it, and the button pad turns,
 /// tilts, raises and moves the camera. ANGLE cycles STD / LOW / GROUND / TOP, RESET goes back to the whole hole.
-/// Your position, your shots and a press-and-hold rangefinder are drawn in the scene.
+/// Your position and your shots are drawn in the scene. Tap (or press and hold) the ground to measure: distance from
+/// you (or the tee) to that spot and on to the pin, with a View button that stands you there looking at the flag.
+/// The camera can never go below the ground or turn upside down.
 /// Heights are true scale (1 m LiDAR ground), never exaggerated.
 @MainActor
 @Observable
@@ -26,14 +28,17 @@ final class Hole3DController {
     var angle: Angle = Angle(rawValue: UserDefaults.standard.integer(forKey: "mgg3dAngle")) ?? .std {
         didSet { UserDefaults.standard.set(angle.rawValue, forKey: "mgg3dAngle") }
     }
-    /// Press-and-hold rangefinder result shown over the scene.
-    var rangefinder: Rangefinder?
+    /// Tap rangefinder result shown over the scene.
+    var rangefinder: Rangefinder? {
+        didSet { if rangefinder == nil { clearMeasureMarks() } }
+    }
 
     struct Rangefinder: Equatable {
-        var point: CGPoint
+        var spot: Coordinate
         var fromYou: Int
         var toPin: Int
         var fromTee: Bool
+        var playsLike: Int?
     }
 
     weak var view: SCNView?
@@ -68,7 +73,12 @@ final class Hole3DController {
         let overlays = SCNNode(); overlays.name = "overlays"
         scene.rootNode.addChildNode(overlays)
         setWind(wind)
-        if reduceMotion { place(at: 1) } else { fly() }
+        let ground: @Sendable (Float, Float) -> Float = { [b = UncheckedBuilder(built.builder)] x, z in
+            guard let b = b.value else { return -1000 }
+            return Float(b.groundHeight(b.coordinate(scene: SCNVector3(x, 0, z))))
+        }
+        stats.setGround(ground)
+        if reduceMotion { holeView() } else { fly() }
     }
 
     func setWind(_ wind: Wind?) {
@@ -111,31 +121,68 @@ final class Hole3DController {
                 if t >= 1 { break }
                 try? await Task.sleep(for: .milliseconds(16))
             }
+            guard !Task.isCancelled else { return }
+            // A short beat on the flag, then a quick move back up to the whole hole, ready to tap and measure.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            self?.holeView(duration: 1.1)
             self?.flying = false
         }
+    }
+
+    /// A touch during the fly-over skips straight to the whole-hole view (like the website).
+    func skipFly() {
+        guard flying else { return }
+        holeView(duration: 0.6)
     }
 
     /// TEE: back to the start of the fly-along (behind the tee, looking down the hole).
     func teeView() { flyTask?.cancel(); flying = false; place(at: 0) }
 
-    /// RESET / ANGLE: the whole hole, tee to green, at the chosen angle (GROUND = the fly-over start).
-    func holeView() {
+    /// RESET / ANGLE / after the fly-over: the whole hole, tee to green, from above at the chosen angle
+    /// (GROUND = the fly-over start when picked with ANGLE or RESET). `duration` > 0 glides there.
+    func holeView(duration: Double = 0) {
         flyTask?.cancel(); flying = false
-        guard angle != .ground else { place(at: 0); return }
+        let view = angle == .ground && duration > 0 ? Angle.std : angle
+        guard view != .ground else { place(at: 0); return }
         guard let cam = camera, let path else { return }
         let mid = (path.tee + path.green) / 2
         let dir = (path.green - path.tee) / path.length
-        let pitch = angle.pitch * .pi / 180
+        let pitch = view.pitch * .pi / 180
         let distance = max(180, path.length * 1.05)
         let midHeight = builder.map { b in b.groundHeight(b.coordinateFromLocal(x: mid.x, y: mid.y)) } ?? 0
         let back = SIMD2(-dir.x, -dir.y) * distance * sin(pitch)
         let eye = SIMD3(mid.x + back.x, mid.y + back.y, midHeight + distance * cos(pitch))
-        cam.removeAllActions()
-        cam.position = HoleSceneBuilder.scenePoint(eye)
         // Looking straight down needs "up" pointed along the hole so the green stays at the top.
         let target = HoleSceneBuilder.scenePoint(SIMD3(mid.x + dir.x * 0.01, mid.y + dir.y * 0.01, midHeight))
-        cam.look(at: target, up: SCNVector3(Float(dir.x), 0, Float(-dir.y)), localFront: SCNVector3(0, 0, -1))
+        move(cam, to: HoleSceneBuilder.scenePoint(eye), duration: duration) {
+            $0.look(at: target, up: SCNVector3(Float(dir.x), 0, Float(-dir.y)), localFront: SCNVector3(0, 0, -1))
+        }
         progress = 0
+    }
+
+    /// Sets (or glides) the camera to a new position and aim.
+    private func move(_ cam: SCNNode, to position: SCNVector3, duration: Double, aim: (SCNNode) -> Void) {
+        cam.removeAllActions()
+        let probe = SCNNode()
+        probe.position = position
+        aim(probe)
+        guard duration > 0 else { cam.position = position; cam.orientation = probe.orientation; return }
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = duration
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        cam.position = position
+        cam.orientation = probe.orientation
+        SCNTransaction.commit()
+    }
+
+    /// VIEW on the rangefinder: stand at the measured spot at eye level (2 m, like the website) looking at the flag.
+    func lookFrom(_ spot: Coordinate, green: Coordinate) {
+        flyTask?.cancel(); flying = false
+        guard let cam = camera, let b = builder else { return }
+        let eye = b.point(spot, lift: 2)
+        let flag = b.point(green, lift: 1.3)
+        move(cam, to: eye, duration: 1.6) { $0.look(at: flag, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1)) }
     }
 
     func cycleAngle() {
@@ -235,17 +282,53 @@ final class Hole3DController {
         return node
     }
 
-    /// Press-and-hold on the 3D ground: distance from you (or the tee when you're not on this hole) and on to the pin.
-    func measure(at point: CGPoint, me: Coordinate?, hole: Hole, tee: TeeKind) {
-        guard let view, let b = builder else { return }
+    /// Tap (or press and hold) on the 3D ground: distance from you (or the tee when you're not on this hole) to that
+    /// spot and on to the pin, like the website's rangefinder. Returns false when the touch wasn't on the ground.
+    @discardableResult
+    func measure(at point: CGPoint, me: Coordinate?, hole: Hole, tee: TeeKind,
+                 playsLike: (Coordinate, Coordinate) -> Int?) -> Bool {
+        guard let view, let b = builder else { return false }
         let hits = view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue, .ignoreHiddenNodes: true])
-        guard let hit = hits.first(where: { $0.node.name?.hasPrefix("ground") == true }) ?? hits.first else { rangefinder = nil; return }
+        guard let hit = hits.first(where: { $0.node.name?.hasPrefix("ground") == true }) else { return false }
         let c = b.coordinate(scene: hit.worldCoordinates)
         let onHole = me.map { Course.isOnCourse($0) && Geo.yards($0, hole.green) < 700 } ?? false
         let from = onHole ? me! : hole.tee(tee).coordinate
-        rangefinder = Rangefinder(point: point, fromYou: Int(Geo.yards(from, c).rounded()),
-                                  toPin: Int(Geo.yards(c, hole.green).rounded()), fromTee: !onHole)
+        let toPin = Int(Geo.yards(c, hole.green).rounded())
+        let plays = playsLike(c, hole.green).flatMap { abs($0 - toPin) >= 2 ? $0 : nil }
+        rangefinder = Rangefinder(spot: c, fromYou: Int(Geo.yards(from, c).rounded()), toPin: toPin,
+                                  fromTee: !onHole, playsLike: plays)
+        drawMeasure(from: from, spot: c, green: hole.green, builder: b)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        return true
     }
+
+    /// Gold dot on the spot, a solid line from you (or the tee) and a thinner one on to the pin.
+    private func drawMeasure(from: Coordinate, spot: Coordinate, green: Coordinate, builder b: HoleSceneBuilder) {
+        clearMeasureMarks()
+        guard let scene else { return }
+        let node = SCNNode(); node.name = "measure"
+        node.addChildNode(line(from: from, to: spot, builder: b, color: UIColor(MG.gold)))
+        let on = line(from: spot, to: green, builder: b, color: UIColor(MG.gold).withAlphaComponent(0.6))
+        on.childNodes.forEach { $0.scale = SCNVector3(0.6, 1, 0.6) }
+        node.addChildNode(on)
+        let dot = SCNNode(geometry: SCNSphere(radius: 1.4))
+        let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = UIColor(MG.gold); m.readsFromDepthBuffer = false
+        dot.geometry?.firstMaterial = m
+        dot.renderingOrder = 95
+        dot.position = b.point(spot, lift: 1)
+        node.addChildNode(dot)
+        scene.rootNode.addChildNode(node)
+    }
+
+    private func clearMeasureMarks() {
+        scene?.rootNode.childNode(withName: "measure", recursively: false)?.removeFromParentNode()
+    }
+}
+
+/// Lets the render thread read the ground height of the loaded hole.
+private struct UncheckedBuilder: @unchecked Sendable {
+    let value: HoleSceneBuilder?
+    init(_ value: HoleSceneBuilder?) { self.value = value }
 }
 
 private struct BuiltHole: @unchecked Sendable {
@@ -258,11 +341,11 @@ extension HoleSceneBuilder {
 }
 
 /// The SceneKit view itself, edge to edge. One finger drags to look around, two fingers pinch and pan
-/// (SceneKit's camera control); press and hold measures.
+/// (SceneKit's camera control, kept above the ground by FrameStats); a tap or press and hold measures.
 struct Hole3DSceneView: UIViewRepresentable {
     let controller: Hole3DController
     var onLongPress: (CGPoint) -> Void
-    var onTap: () -> Void
+    var onTap: (CGPoint) -> Void
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView()
@@ -298,14 +381,13 @@ struct Hole3DSceneView: UIViewRepresentable {
         @MainActor @objc func pressed(_ g: UILongPressGestureRecognizer) {
             if g.state == .began { parent.onLongPress(g.location(in: g.view)) }
         }
-        @MainActor @objc func tapped(_ g: UITapGestureRecognizer) { parent.onTap() }
+        @MainActor @objc func tapped(_ g: UITapGestureRecognizer) { parent.onTap(g.location(in: g.view)) }
     }
 }
 
-/// The website's 3D controls: fly-along slider with TEE and FLY on the left edge, and the button pad
-/// (ANGLE, tilt, RESET, raise/lower, look up/down; turn and forward/back) along the bottom left.
-/// `accessory` (the swing button) sits above the pad on the right, so slider + pad + swing button fit
-/// across even the narrowest iPhone instead of pushing the whole Play screen wider than the phone.
+/// The 3D controls, as the owner asked (2026-12-12): up the left edge ANGLE, then the fly-along slider (tee at the
+/// bottom, flag at the top), then FLY. No button pad: drag to look around, pinch to zoom, tap the ground to measure.
+/// `accessory` (the swing button) sits alone at the bottom right.
 struct Hole3DControls<Accessory: View>: View {
     let controller: Hole3DController
     @ViewBuilder var accessory: () -> Accessory
@@ -313,6 +395,12 @@ struct Hole3DControls<Accessory: View>: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             VStack(spacing: 8) {
+                square { controller.cycleAngle() } content: {
+                    MGLabel(text: "Angle", color: MG.mist, size: 8)
+                    Text(controller.angle.label).font(.system(size: controller.angle.label.count > 4 ? 9 : 13, weight: .heavy))
+                        .foregroundStyle(MG.goldSoft)
+                }
+                .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
                 slider
                 square { controller.fly() } content: {
                     Image(systemName: "play.fill").font(.system(size: 18, weight: .bold))
@@ -321,10 +409,7 @@ struct Hole3DControls<Accessory: View>: View {
                 .accessibilityLabel("Replay the fly-over")
             }
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 10) {
-                accessory()
-                pad
-            }
+            accessory()
         }
     }
 
@@ -355,36 +440,6 @@ struct Hole3DControls<Accessory: View>: View {
         }
     }
 
-    private var pad: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                square { controller.cycleAngle() } content: {
-                    MGLabel(text: "Angle", color: MG.mist, size: 8)
-                    Text(controller.angle.label).font(.system(size: controller.angle.label.count > 4 ? 9 : 13, weight: .heavy))
-                        .foregroundStyle(MG.goldSoft)
-                }
-                .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
-                held(Image(systemName: "arrowtriangle.up.fill"), label: "Move forward") { controller.hold(forward: $0 ? 40 : 0) }
-                square { controller.holeView() } content: {
-                    Image(systemName: "arrowtriangle.up.fill").font(.system(size: 10)).foregroundStyle(MG.red)
-                    MGLabel(text: "Reset", color: MG.cream, size: 8)
-                }
-                .accessibilityLabel("Reset to the tee-to-green view")
-                held(Image(systemName: "arrow.up.to.line"), label: "Raise the camera") { controller.hold(height: $0 ? 20 : 0) }
-                held(Image(systemName: "eye").overlay(alignment: .top) { Image(systemName: "chevron.up").font(.system(size: 9)).offset(y: -9) },
-                     label: "Tilt the view up") { controller.hold(tilt: $0 ? 30 : 0) }
-            }
-            HStack(spacing: 6) {
-                held(Image(systemName: "arrowtriangle.left.fill"), label: "Turn left") { controller.hold(turn: $0 ? -45 : 0) }
-                held(Image(systemName: "arrowtriangle.down.fill"), label: "Move back") { controller.hold(forward: $0 ? -40 : 0) }
-                held(Image(systemName: "arrowtriangle.right.fill"), label: "Turn right") { controller.hold(turn: $0 ? 45 : 0) }
-                held(Image(systemName: "arrow.down.to.line"), label: "Lower the camera") { controller.hold(height: $0 ? -20 : 0) }
-                held(Image(systemName: "eye").overlay(alignment: .bottom) { Image(systemName: "chevron.down").font(.system(size: 9)).offset(y: 9) },
-                     label: "Tilt the view down") { controller.hold(tilt: $0 ? -30 : 0) }
-            }
-        }
-    }
-
     private func square<C: View>(_ action: @escaping () -> Void, @ViewBuilder content: () -> C) -> some View {
         Button(action: action) {
             VStack(spacing: 2) { content() }
@@ -395,15 +450,6 @@ struct Hole3DControls<Accessory: View>: View {
         .buttonStyle(.plain)
     }
 
-    /// A button that keeps moving the camera while it's held down.
-    private func held(_ icon: some View, label: String, _ change: @escaping (Bool) -> Void) -> some View {
-        HeldButton(change: change) {
-            icon.font(.system(size: 16, weight: .bold)).foregroundStyle(MG.cream)
-                .frame(width: 50, height: 46)
-                .mgPanel(radius: 12)
-        }
-        .accessibilityLabel(label)
-    }
 }
 
 /// Calls `change(true)` while pressed and `change(false)` on release.
