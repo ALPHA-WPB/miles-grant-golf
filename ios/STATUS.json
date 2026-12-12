@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-12T22:20:00Z",
+  "updated": "2026-12-12T22:30:00Z",
   "branch": "main",
   "phase": "iPhone recode on TestFlight; Watch redo next",
   "summary": "The December 12 iPhone recode is mostly built and merged to main: 3D touch and fly-over, grass look, shot card, round summary and report, Weather tab with radar, MG GOLF opening screen, tour, glossary, Lock Screen swing button, club tracking and green slope. Left: account screens, then the final TestFlight upload. The Watch app is being redone in parallel and builds on the Mac after the iPhone upload.",
@@ -66,7 +66,8 @@
     },
     {
       "title": "Watch redo TestFlight build uploaded",
-      "state": "todo"
+      "state": "done",
+      "note": "build 202612122206 (iPhone + redone Watch app) uploaded 2026-12-12"
     },
     {
       "title": "Lightning push alerts when the app is closed",
@@ -104,7 +105,7 @@
     "archive": {
       "result": "pass",
       "at": "2026-12-12T22:17:00Z",
-      "detail": "Release archive 202612122206 (iPhone + Watch), exported for App Store Connect, not uploaded"
+      "detail": "Release archive 202612122206 (iPhone + Watch), uploaded to App Store Connect"
     }
   },
   "tests": {
@@ -117,7 +118,7 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612121828 uploaded 2026-12-12; Watch redo build 202612122206 exported, waiting for Richard to say upload",
+  "testflight": "Build 202612122206 (iPhone + redone Watch app) uploaded 2026-12-12",
   "next": [
     "Finish iPhone account screens and upload the TestFlight build",
     "Build, test and upload the redone Watch app",
@@ -125,6 +126,10 @@
     "App Store listing and privacy page"
   ],
   "log": [
+    {
+      "at": "2026-12-12T22:30:00Z",
+      "text": "TestFlight build 202612122206 uploaded (iPhone app with the redone Watch app). Watch screenshots and 3D memory check still wait on a Mac restart."
+    },
     {
       "at": "2026-12-12T22:20:00Z",
       "text": "Watch redo built on the Mac mini: 162 tests pass (fixed full swings read as putts, cart bumps read as putts, At ball flashing while walking), Watch and iPhone build with 0 warnings, iPhone wired to the Watch. Build 202612122206 exported, not uploaded. Screenshots and 3D memory check wait on a Simulator restart."
