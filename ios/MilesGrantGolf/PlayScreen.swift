@@ -20,6 +20,18 @@ struct PlayScreen: View {
     @State private var showPicker = false
     @State private var showForecast = false
     @State private var showRadar = false
+    @State private var askClubs = false
+    @AppStorage("slopeAuto") private var slopeAuto = true
+    @State private var slopeOn = false
+    @State private var slopeHiddenHole: Int?
+    @State private var slopeMaps: [Int: SlopeMap] = [:]
+    private static let greens = GreenArea.all(for: Course.bundled())
+
+    /// Shown when switched on, or automatically within about 40 yards of the green (unless closed on this hole).
+    private var slopeShown: Bool {
+        guard slopeHiddenHole != model.currentHole else { return false }
+        return slopeOn || (slopeAuto && (model.yardsToPin ?? 999) <= 40)
+    }
     @State private var showScorecard = false
     @State private var showPlaysLike = false
     @State private var showPinSetter = false
@@ -51,6 +63,11 @@ struct PlayScreen: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     .zIndex(5)
             }
+            if model.clubPickIndex != nil, model.shotFlash == nil {
+                ClubPicker { model.setClub($0) }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(5)
+            }
             if showScorecard {
                 ScorecardPopup { showScorecard = false }
                     .transition(.opacity)
@@ -77,6 +94,27 @@ struct PlayScreen: View {
         .animation(.snappy, value: model.shotFlash)
         .sheet(isPresented: $showPinSetter) { PinSetterView() }
         .sheet(isPresented: $showRadar) { RadarSheet() }
+        .animation(.snappy, value: model.clubPickIndex)
+        .task(id: "\(model.currentHole)-\(slopeShown)-\(model.terrain != nil)") {
+            let n = model.currentHole
+            guard slopeShown, slopeMaps[n] == nil, let t = model.terrain, let g = Self.greens[n] else { return }
+            if let m = await Task.detached(priority: .userInitiated, operation: { SlopeMap.compute(green: g, terrain: t) }).value { slopeMaps[n] = m }
+        }
+        .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
+        // Club tracking is off by default; ask once, after the tour question has been answered.
+        .task {
+            let d = UserDefaults.standard
+            guard !d.bool(forKey: "clubAsked") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            while Tour.shouldAsk && !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
+            if !Task.isCancelled && !d.bool(forKey: "clubAsked") { askClubs = true }
+        }
+        .alert("Track your clubs?", isPresented: $askClubs) {
+            Button("Yes, track clubs") { UserDefaults.standard.set(true, forKey: "clubTracking"); UserDefaults.standard.set(true, forKey: "clubAsked") }
+            Button("Not now", role: .cancel) { UserDefaults.standard.set(true, forKey: "clubAsked") }
+        } message: {
+            Text("After each measured shot you can tap the club you hit. The app then suggests a club for the distance you have left. You can change this on the Me tab.")
+        }
         .task(id: model.shotFlash?.id) {
             guard model.shotFlash != nil else { return }
             try? await Task.sleep(for: .seconds(7))
@@ -211,7 +249,17 @@ struct PlayScreen: View {
                                          onCloseView: { view3D.endView() },
                                          onClose: { view3D.rangefinder = nil })
                     }
+                    if slopeShown, let map = slopeMaps[hole.number] {
+                        GreenSlopeCard(map: map, facing: Geo.bearing(model.location.isOnCourse ? model.gps! : hole.tee(model.tee).coordinate, hole.green)) {
+                            slopeOn = false; slopeHiddenHole = hole.number
+                        }
+                    }
                     if model.longestToday > 0 { LongestPill(yards: model.longestToday) }
+                    if let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
+                        Text("Your \(c.club.label) ≈ \(Dist.text(c.typical))").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
+                            .padding(.horizontal, 10).padding(.vertical, 5).mgPanel(radius: 12)
+                            .accessibilityLabel("Suggested club: your \(c.club.label), about \(c.typical) yards")
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 edgeStrip
@@ -371,6 +419,11 @@ struct PlayScreen: View {
                 if !soundOn { Speech.shared.stop() }
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+            stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
+                .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
+                if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else { slopeOn = true; slopeHiddenHole = nil }
+            }
+            .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
         }
         .frame(width: 54)
     }
@@ -925,5 +978,35 @@ struct HoleLoadingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.043, green: 0.133, blue: 0.082))
+    }
+}
+
+/// Quick club picker after TAP AT BALL (club tracking on).
+struct ClubPicker: View {
+    var onPick: (Club?) -> Void
+    private let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+    var body: some View {
+        VStack {
+            Spacer()
+            VStack(spacing: 12) {
+                Text("Which club?").font(.system(size: 20, weight: .heavy)).foregroundStyle(MG.cream)
+                LazyVGrid(columns: cols, spacing: 8) {
+                    ForEach(ClubLog.picker) { c in
+                        Button { onPick(c) } label: {
+                            Text(c == .driver ? "Dr" : c == .hybrid ? "Hy" : c == .putter ? "Putt" : c.label)
+                                .font(.system(size: 17, weight: .heavy)).foregroundStyle(.black)
+                                .frame(maxWidth: .infinity).frame(height: 46)
+                                .background(MG.gold, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(c.label)
+                    }
+                }
+                Button("Skip") { onPick(nil) }.font(.system(size: 16, weight: .bold)).foregroundStyle(MG.mist)
+            }
+            .padding(16)
+            .mgPanel(radius: 20, border: MG.gold, fill: MG.deep.opacity(0.96))
+            .padding(.horizontal, 12).padding(.bottom, 90)
+        }
     }
 }

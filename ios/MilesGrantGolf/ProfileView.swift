@@ -3,6 +3,8 @@ import AuthenticationServices
 import MGGKit
 
 struct ProfileView: View {
+    @AppStorage("clubTracking") private var clubTracking = false
+    @AppStorage("slopeAuto") private var slopeAuto = true
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var history: [Round] = []
@@ -87,6 +89,14 @@ struct ProfileView: View {
                     Picker("Your tees", selection: $model.tee) {
                         ForEach(TeeKind.allCases) { Text($0.label).tag($0) }
                     }
+                }
+                Section {
+                    Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
+                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
+                } header: {
+                    Text("Settings")
+                } footer: {
+                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green.")
                 }
                 Section {
                     Text("Unofficial app. Not affiliated with Miles Grant Country Club.")

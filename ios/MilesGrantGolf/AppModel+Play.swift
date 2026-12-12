@@ -9,6 +9,8 @@ struct PhoneShot: Codable, Hashable, Sendable {
     var to: Coordinate
     var yards: Int
     var time: Date = .now
+    /// The club, when club tracking is on and one was picked.
+    var club: Club?
 }
 
 /// The big card shown after a shot ("Shot 2 · 187 yds · 143 to the pin").
@@ -71,7 +73,7 @@ extension AppModel {
     var roundShots: [Int: [TrackedShot]] {
         var all = shots
         for (h, list) in phoneShots where !list.isEmpty {
-            all[h] = list.map { TrackedShot(hole: h, time: $0.time, location: $0.from, source: .manual, kind: .full, yards: $0.yards) }
+            all[h] = list.map { TrackedShot(hole: h, time: $0.time, location: $0.from, source: .manual, kind: .full, club: $0.club, yards: $0.yards) }
         }
         return all
     }
@@ -88,6 +90,7 @@ extension AppModel {
             list.append(PhoneShot(from: from, to: here, yards: yards))
             phoneShots[currentHole] = list
             let callout = onCourse ? ShotLog.record(yards: yards) : nil
+            if onCourse && ClubLog.enabled { clubPickIndex = list.count - 1 }
             shotFlash = ShotFlashInfo(shotNumber: list.count, yards: yards, toPin: toPin, callout: callout)
             if onCourse && yards <= 1000 && yards > longestToday {
                 longestToday = yards
@@ -103,6 +106,17 @@ extension AppModel {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
         shotFrom = here
+        saveRound()
+        refreshLiveActivity()
+    }
+
+    /// Club picked after a shot (club tracking): saved with the shot and in the club history.
+    func setClub(_ club: Club?) {
+        defer { clubPickIndex = nil }
+        guard let i = clubPickIndex, var list = phoneShots[currentHole], list.indices.contains(i), let club else { return }
+        list[i].club = club
+        phoneShots[currentHole] = list
+        ClubLog.record(club, yards: list[i].yards)
         saveRound()
     }
 
@@ -338,4 +352,42 @@ enum ShotLog {
 
     /// Shot count logged overall (for the Me tab and the share report).
     static var total: Int { (UserDefaults.standard.array(forKey: allKey) as? [Int])?.count ?? 0 }
+}
+
+/// Club tracking (owner, 2026-12-12): off by default, asked once, switch on the Me tab. Keeps each club's shot
+/// distances on this phone and suggests a club for the distance you have left.
+@MainActor
+enum ClubLog {
+    static var enabled: Bool { UserDefaults.standard.bool(forKey: "clubTracking") }
+    private static let key = "clubLog"
+    /// The clubs offered after a shot, in bag order.
+    static let picker: [Club] = [.driver, .wood3, .wood5, .hybrid, .iron4, .iron5, .iron6, .iron7, .iron8, .iron9, .pw, .gw, .sw, .lw, .putter]
+
+    static func record(_ club: Club, yards: Int) {
+        guard club != .putter, yards > 0, yards <= 400 else { return }
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: [Int]] ?? [:]
+        var list = all[club.rawValue] ?? []
+        list.append(yards)
+        if list.count > 60 { list.removeFirst(list.count - 60) }
+        all[club.rawValue] = list
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// Typical (median) distance for each club with at least 3 shots.
+    static var typical: [Club: Int] {
+        let all = UserDefaults.standard.dictionary(forKey: key) as? [String: [Int]] ?? [:]
+        var out: [Club: Int] = [:]
+        for (k, v) in all where v.count >= 3 {
+            guard let c = Club(rawValue: k) else { continue }
+            out[c] = v.sorted()[v.count / 2]
+        }
+        return out
+    }
+
+    /// The club whose typical distance is closest to `yards` (within 15 yards), from your own history.
+    static func suggest(for yards: Int) -> (club: Club, typical: Int)? {
+        guard enabled, yards >= 40, yards <= 320 else { return nil }
+        guard let best = typical.min(by: { abs($0.value - yards) < abs($1.value - yards) }), abs(best.value - yards) <= 15 else { return nil }
+        return (best.key, best.value)
+    }
 }
