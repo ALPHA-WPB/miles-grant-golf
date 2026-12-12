@@ -10,7 +10,7 @@ import './openingScene.js';
 // birds and drifting clouds; cup sound on open, driver sound on sign-in; Sound on/off pill.
 const css = `
   .mg-open { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(8rem,1fr) auto;
-    isolation: isolate; color: #fcf8ef; font-family: system-ui, -apple-system, 'Inter', sans-serif; overflow: hidden; }
+    isolation: isolate; color: #fcf8ef; font-family: system-ui, -apple-system, 'Inter', sans-serif; overflow-x: hidden; }
   .mg-open *, .mg-open *::before, .mg-open *::after { box-sizing: border-box; }
   .mg-open p, .mg-open h1 { margin: 0; }
   .mg-open button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -43,6 +43,7 @@ const css = `
   .mg-ver { font-size: .7rem; color: #cfc8b6; margin-top: .35rem; }
   @media (hover:hover) { .mg-open button:hover { filter: brightness(1.1); } }
   @media (max-height:600px) { .mg-brand { margin: .8rem 0 .3rem; } .mg-logo { font-size: 3.6rem; } }
+  @media (max-height:450px) { .mg-open { grid-template-rows: auto auto auto; } .mg-brand { margin: .2rem 0 .6rem; } .mg-logo { font-size: 2.6rem; } .mg-actions button, .mg-input { min-height: 2.4rem; } }
 `;
 
 function soundPref() {
