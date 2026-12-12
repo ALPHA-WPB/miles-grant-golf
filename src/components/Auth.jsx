@@ -10,11 +10,11 @@ import './openingScene.js';
 // birds and drifting clouds; cup sound on open, driver sound on sign-in; Sound on/off pill.
 const css = `
   .mg-open { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto minmax(8rem,1fr) auto;
-    isolation: isolate; color: #fcf8ef; font-family: system-ui, -apple-system, 'Inter', sans-serif; overflow-x: hidden; }
+    isolation: isolate; color: #ffffff; font-family: system-ui, -apple-system, 'Inter', sans-serif; overflow-x: hidden; }
   .mg-open *, .mg-open *::before, .mg-open *::after { box-sizing: border-box; }
   .mg-open p, .mg-open h1 { margin: 0; }
   .mg-open button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .mg-open button:focus-visible, .mg-open input:focus-visible { outline: 2px solid #efd099; outline-offset: 3px; }
+  .mg-open button:focus-visible, .mg-open input:focus-visible { outline: 2px solid #d4af37; outline-offset: 3px; }
   .mg-back, .mg-back > * { position: absolute; inset: 0; width: 100%; height: 100%; }
   .mg-back { pointer-events: none; z-index: -1; background: #192016; }
   .mg-back img { object-fit: cover; object-position: 64% center; }
@@ -22,7 +22,7 @@ const css = `
   .mg-bar { padding: max(1.1rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) 0 max(1.1rem, env(safe-area-inset-left));
     display: flex; justify-content: flex-end; gap: .5rem; }
   .mg-pill { background: #171c15b8; border: 1px solid #fff4df42; border-radius: 999px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    color: #fcf8ef; min-height: 2.8rem; padding: .35rem .9rem; font-size: .8rem; font-weight: 650; white-space: nowrap; }
+    color: #ffffff; min-height: 2.8rem; padding: .35rem .9rem; font-size: .8rem; font-weight: 650; white-space: nowrap; }
   .mg-brand { display: grid; place-items: center; align-self: start; margin: clamp(2.2rem,9vh,6.85rem) 0 1.6rem; user-select: none; text-shadow: 0 3px 30px #17180f99; }
   .mg-logo { margin: 0; text-align: center; font-weight: 900; letter-spacing: -.085em; line-height: .77; font-size: clamp(4.9rem,12vw,10rem); }
   .mg-logo span { display: block; font-size: .35em; padding-left: .45em; letter-spacing: .46em; margin-top: .57em; }
@@ -32,13 +32,13 @@ const css = `
   .mg-actions button:disabled { opacity: .6; cursor: default; }
   .mg-google { background: #fff; color: #242424; }
   .mg-apple { background: #171a16; color: #fff; border-color: #ffffff69 !important; }
-  .mg-second { background: #1d251ac9; color: #fcf8ef; border-color: #eae2cc66 !important; }
-  .mg-gold { background: #efd099; color: #1a1f14; }
-  .mg-link { background: none; border: none; color: #ede6d5; font-size: .8rem; text-decoration: underline; text-underline-offset: .17em; padding: .35rem; }
+  .mg-second { background: #1d251ac9; color: #ffffff; border-color: #eae2cc66 !important; }
+  .mg-gold { background: #d4af37; color: #0f2818; }
+  .mg-link { background: none; border: none; color: #f2f2ec; font-size: .8rem; text-decoration: underline; text-underline-offset: .17em; padding: .35rem; }
   .mg-provider { position: absolute; width: 1.14rem; height: 1.14rem; left: .9rem; top: 50%; transform: translateY(-50%); }
-  .mg-status { font-size: .9rem; font-weight: 700; color: #efd099; margin: 0 0 .5rem; line-height: 1.3; min-height: 1em; text-shadow: 0 1px 3px #000, 0 0 14px #000c; }
+  .mg-status { font-size: .9rem; font-weight: 700; color: #d4af37; margin: 0 0 .5rem; line-height: 1.3; min-height: 1em; text-shadow: 0 1px 3px #000, 0 0 14px #000c; }
   .mg-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; }
-  .mg-input { width: 100%; min-height: 2.9rem; border-radius: .55rem; border: 1px solid #eae2cc66; background: #10170ee0; color: #fcf8ef; padding: 0 .9rem; font-size: 16px; }
+  .mg-input { width: 100%; min-height: 2.9rem; border-radius: .55rem; border: 1px solid #eae2cc66; background: #10170ee0; color: #ffffff; padding: 0 .9rem; font-size: 16px; }
   .mg-input::placeholder { color: #a9b29c; }
   .mg-ver { font-size: .7rem; color: #cfc8b6; margin-top: .35rem; }
   @media (hover:hover) { .mg-open button:hover { filter: brightness(1.1); } }
@@ -239,7 +239,7 @@ export default function Auth({ onGuest, onShowInstructions }) {
             <button className="mg-second" type="button" onClick={() => { playDriver(); onGuest(); }} disabled={loading}>Continue as guest</button>
           </div>
         )}
-        <LegalFooter style={{ marginTop: 12, fontSize: 11, color: '#ede6d5' }} />
+        <LegalFooter style={{ marginTop: 12, fontSize: 11, color: '#f2f2ec' }} />
         <p className="mg-ver">
           <button type="button" className="mg-link" onClick={() => setContact(true)}>Contact the creator</button>
           {' · '}Version {APP_VERSION}
