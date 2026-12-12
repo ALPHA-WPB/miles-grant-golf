@@ -157,7 +157,7 @@ struct WatchLightningIntent: AppIntent {
         guard let r = try? await APIClient().lightning(), r.ok else {
             return .result(dialog: "I couldn't check for lightning just now. Check your connection and try again.")
         }
-        model.lightningAlert = LightningRule.alert(from: r.strikes ?? [])
+        model.updateLightning(LightningRule.alert(from: r.strikes ?? []))
         return .result(dialog: IntentDialog(stringLiteral: Voice.lightning(model.lightningAlert)))
     }
 }

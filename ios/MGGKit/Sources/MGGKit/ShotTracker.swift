@@ -49,7 +49,8 @@ public enum Club: String, Codable, CaseIterable, Sendable, Identifiable {
 /// end of the hole is known) how far it went.
 public struct TrackedShot: Codable, Hashable, Sendable, Identifiable {
     public enum Source: String, Codable, Sendable { case auto, manual }
-    public enum Kind: String, Codable, Sendable { case full, putt }
+    /// `chip` covers chips and pitches (partial swings).
+    public enum Kind: String, Codable, Sendable { case full, chip, putt }
 
     public var id: String
     public var hole: Int
@@ -62,12 +63,26 @@ public struct TrackedShot: Codable, Hashable, Sendable, Identifiable {
     public var clubSetAt: Date?
     /// To the next shot, or to the pin for the hole's last shot once the hole is over. Nil while unknown.
     public var yards: Int?
+    /// A chip or putt the Watch wasn't sure about: counted, with a one-tap confirm/undo (nil = sure).
+    public var pending: Bool?
+    /// Swing detection confidence 0...1 (nil for shots marked by hand).
+    public var confidence: Double?
+    /// The real swing felt for a shot that was marked by hand first (At ball, Action button).
+    public var swungAt: Date?
+    /// Sound check (beta): how the strike sounded, when the Watch was sure.
+    public var strike: StrikeGrade?
+    /// The swing detector felt a real strike (motion jolt and/or a click on the microphone). Nil: unknown.
+    public var impactFelt: Bool?
 
     public init(id: String = UUID().uuidString, hole: Int, time: Date, location: Coordinate, source: Source,
-                kind: Kind, club: Club? = nil, clubSetAt: Date? = nil, yards: Int? = nil) {
+                kind: Kind, club: Club? = nil, clubSetAt: Date? = nil, yards: Int? = nil, pending: Bool? = nil,
+                confidence: Double? = nil, swungAt: Date? = nil, strike: StrikeGrade? = nil) {
         self.id = id; self.hole = hole; self.time = time; self.location = location; self.source = source
         self.kind = kind; self.club = club; self.clubSetAt = clubSetAt; self.yards = yards
+        self.pending = pending; self.confidence = confidence; self.swungAt = swungAt; self.strike = strike
     }
+
+    public var isPending: Bool { pending == true }
 }
 
 /// A hole's green: the traced outline from the 3D course data, or a circle round the middle if there is none.
@@ -212,7 +227,28 @@ public struct ShotTracker: Sendable {
         public var practiceYards: Double = 10
         /// A manual mark this close in time to an auto shot is the same shot (the mark replaces it).
         public var mergeWindow: TimeInterval = 10
+        /// A swing this close to a shot marked by hand (At ball) that hasn't been swung yet is that shot's swing.
+        public var markedSpotYards: Double = 15
+        /// ...if it comes within this long of the mark.
+        public var markedSpotWindow: TimeInterval = 5 * 60
+        /// A shot is measured to the next swing's spot even if At ball wasn't tapped (Watch setting "Auto-mark on next
+        /// swing"). Off: only a spot marked by hand ends a shot; otherwise its distance stays unknown.
+        public var measureToNextSwing = true
         public init() {}
+    }
+
+    /// What the swing detector knows about a swing, beyond its time and place.
+    public struct SwingInfo: Equatable, Sendable {
+        public var kind: TrackedShot.Kind
+        /// A real strike was felt (motion jolt and/or a click on the microphone lined up with it). Nil: unknown.
+        public var impact: Bool?
+        public var confidence: Double
+        public var strike: StrikeGrade?
+        /// Chips and putts: counted, but with a confirm/undo.
+        public var pending: Bool
+        public init(kind: TrackedShot.Kind, impact: Bool?, confidence: Double, strike: StrikeGrade? = nil, pending: Bool = false) {
+            self.kind = kind; self.impact = impact; self.confidence = confidence; self.strike = strike; self.pending = pending
+        }
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -222,6 +258,8 @@ public struct ShotTracker: Sendable {
         case replaced(Int)
         /// Swing absorbed by a manual mark made just before.
         case ignored
+        /// The swing of a shot already marked by hand at the ball (its number): nothing new to count.
+        case swungMarked(Int)
     }
 
     public private(set) var log: ShotLog
@@ -246,30 +284,63 @@ public struct ShotTracker: Sendable {
 
     public func isOnGreen(_ c: Coordinate, hole: Int) -> Bool { greens[hole]?.contains(c) ?? false }
 
-    /// A swing the Watch felt at `time`, where the Watch was then.
+    /// A swing the Watch felt at `time`, where the Watch was then. `info` (from the swing classifier) says what kind of
+    /// swing and whether a real strike was felt; without it, a swing on the green is a putt and anything else a full shot.
     @discardableResult
-    public mutating func feed(swing time: Date, location: Coordinate) -> Outcome {
+    public mutating func feed(swing time: Date, location: Coordinate, info: SwingInfo? = nil) -> Outcome {
         let h = log.currentHole
         var list = log.shots(hole: h)
-        let kind: TrackedShot.Kind = isOnGreen(location, hole: h) ? .putt : .full
+        let onGreen = isOnGreen(location, hole: h)
+        let kind: TrackedShot.Kind = onGreen ? .putt : (info?.kind == .putt ? .chip : info?.kind ?? .full)
         if let last = list.last {
             let dt = time.timeIntervalSince(last.time)
+            if last.source == .manual, last.swungAt == nil, dt >= 0, dt <= rules.markedSpotWindow,
+               Geo.yards(last.location, location) <= rules.markedSpotYards {
+                // The shot was marked at the ball (At ball / Action button): this is its swing.
+                list[list.count - 1].swungAt = time
+                list[list.count - 1].confidence = info?.confidence
+                if let strike = info?.strike { list[list.count - 1].strike = strike }
+                store(list, hole: h)
+                return .swungMarked(list.count)
+            }
             if last.source == .manual, abs(dt) <= rules.mergeWindow { return .ignored }
             if last.source == .auto, dt >= 0, dt <= rules.practiceWindow,
                Geo.yards(last.location, location) <= rules.practiceYards {
-                // The earlier one was a practice swing: keep this one (and any club already picked).
-                list[list.count - 1].time = time
-                list[list.count - 1].location = location
-                list[list.count - 1].kind = kind
-                store(list, hole: h)
-                return .replaced(list.count)
+                // Practice swings: keep the one with a real strike; with none (or both), keep the later one.
+                let lastHit = last.impactFelt == true
+                if lastHit, info?.impact == false { return .ignored }
+                if !(lastHit && info?.impact == true) {
+                    list[list.count - 1].time = time
+                    list[list.count - 1].location = location
+                    list[list.count - 1].kind = kind
+                    list[list.count - 1].confidence = info?.confidence
+                    list[list.count - 1].strike = info?.strike
+                    list[list.count - 1].pending = info?.pending == true ? true : nil
+                    list[list.count - 1].impactFelt = info?.impact
+                    store(list, hole: h)
+                    return .replaced(list.count)
+                }
             }
         }
-        list.append(TrackedShot(hole: h, time: time, location: location, source: .auto, kind: kind,
-                                club: kind == .putt ? .putter : nil))
+        var shot = TrackedShot(hole: h, time: time, location: location, source: .auto, kind: kind,
+                               club: kind == .putt ? .putter : nil, pending: info?.pending == true ? true : nil,
+                               confidence: info?.confidence, strike: info?.strike)
+        shot.impactFelt = info?.impact
+        list.append(shot)
         store(list, hole: h)
         return .added(list.count)
     }
+
+    /// Confirm a pending chip or putt (it stays counted, without the question mark).
+    public mutating func confirm(shotId: String) {
+        for (h, list) in log.holes {
+            guard let i = list.firstIndex(where: { $0.id == shotId }) else { continue }
+            log.holes[h]![i].pending = nil
+        }
+    }
+
+    /// The last shot on the current hole that is still waiting for a confirm/undo.
+    public var pendingShot: TrackedShot? { shots.last { $0.isPending } }
 
     /// A shot marked by hand (Mark shot button or the Action button). Replaces an auto shot within the merge window.
     @discardableResult
@@ -278,6 +349,8 @@ public struct ShotTracker: Sendable {
         var list = log.shots(hole: h)
         let kind: TrackedShot.Kind = isOnGreen(location, hole: h) ? .putt : .full
         if let i = list.lastIndex(where: { $0.source == .auto && abs(time.timeIntervalSince($0.time)) <= rules.mergeWindow }) {
+            // The auto shot was a real swing: the mark only moves it, so a later swing here is a new shot.
+            list[i].swungAt = list[i].swungAt ?? list[i].time
             list[i].time = time
             list[i].location = location
             list[i].source = .manual
@@ -332,7 +405,8 @@ public struct ShotTracker: Sendable {
         guard var list = log.holes[hole], !list.isEmpty else { return }
         for i in list.indices {
             if i + 1 < list.count {
-                list[i].yards = Int(Geo.yards(list[i].location, list[i + 1].location).rounded())
+                list[i].yards = !rules.measureToNextSwing && list[i + 1].source == .auto ? nil
+                    : Int(Geo.yards(list[i].location, list[i + 1].location).rounded())
             } else if log.closed.contains(hole), let pin = pins[hole] {
                 list[i].yards = Int(Geo.yards(list[i].location, pin).rounded())
             } else {

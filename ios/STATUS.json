@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-08T18:03:18Z",
+  "updated": "2026-12-12T15:40:00Z",
   "branch": "ios-app",
-  "phase": "TestFlight prep",
-  "summary": "Scorecard now takes optional putts and shows net scores from your handicap; finishing a round opens a summary (gross, net, putts, vs par, front and back nine).",
+  "phase": "Testing on Richard's iPhone and Watch",
+  "summary": "All planned features are built: iPhone + Watch yardages, 3D flyover, plays-like, wind, lightning alerts, scoring with putts and net, shot tracking, Watch workout and Action Button, Live Activity, widgets, Siri, offline map. The iPhone recode (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules) is merged into ios-app. Next: Richard tries it from TestFlight on the course.",
   "milestones": [
     {
       "title": "Xcode project with iPhone + Watch apps",
@@ -11,7 +11,7 @@
     {
       "title": "Shared library: course data, yardages, pins, lightning, API client",
       "state": "done",
-      "note": "31 tests pass"
+      "note": "111 tests pass"
     },
     {
       "title": "iPhone app: hole map, yardages, scorecard, leaderboard, sign-in",
@@ -34,8 +34,8 @@
     },
     {
       "title": "Worker change so the apps can sign in",
-      "state": "blocked",
-      "note": "written on this branch; needs Richard's OK to deploy"
+      "state": "done",
+      "note": "live since 2026-12-09 (PR 7); delete account live too (PR 8)"
     },
     {
       "title": "Wind lines on the hole map",
@@ -69,8 +69,8 @@
     },
     {
       "title": "Lightning push alerts when the app is closed",
-      "state": "doing",
-      "note": "app side done; server side PR 9 needs an APNs key from Richard"
+      "state": "blocked",
+      "note": "server side PR 9 waits for an APNs key and a database step"
     },
     {
       "title": "Siri and Shortcuts",
@@ -99,36 +99,36 @@
     },
     {
       "title": "TestFlight build",
-      "state": "in_progress",
-      "note": "build 202612010113 uploaded; Apple is processing it"
+      "state": "done",
+      "note": "builds upload automatically with the App Store Connect API key; latest 202612081803"
+    },
+    {
+      "title": "Apple Watch app redo (Richard's spec of 2026-12-12)",
+      "state": "in progress",
+      "note": "New screens, swing + sound check, green view, map, scoring card and sync written on branch claude/project-thread-xf8xvx; first Mac build, tests and screenshot matrix after the iPhone TestFlight build"
     }
   ],
   "blockers": [
     {
-      "title": "Approve deploying the Worker sign-in change",
+      "title": "Add Richard's Apple ID as a TestFlight tester and answer export compliance",
       "needs": "Richard",
-      "since": "2026-11-29T00:39:23Z"
+      "since": "2026-12-10T02:00:00Z"
     },
     {
-      "title": "Merge PR 7 then PR 8 (app sign-in and delete account on the server)",
+      "title": "APNs key for push lightning alerts (docs/apns.md)",
       "needs": "Richard",
-      "since": "2026-12-01T09:12:27Z"
-    },
-    {
-      "title": "Create an APNs key, add 2 Worker secrets, OK the push_devices migration, merge the push PR (docs/apns.md)",
-      "needs": "Richard",
-      "since": "2026-12-01T16:45:00Z"
+      "since": "2026-12-01T12:00:00Z"
     }
   ],
   "build": {
     "ios": {
       "result": "pass",
-      "at": "2026-12-01T08:49:11Z",
+      "at": "2026-12-12T13:44:15Z",
       "detail": "iPhone 13 Pro Max simulator"
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-01T08:49:11Z",
+      "at": "2026-12-12T13:44:15Z",
       "detail": "Apple Watch Ultra 3 simulator"
     },
     "device": {
@@ -143,27 +143,38 @@
     }
   },
   "tests": {
-    "passed": 92,
+    "passed": 111,
     "failed": 0,
-    "at": "2026-12-08T18:03:18Z"
+    "at": "2026-12-12T13:44:15Z"
   },
   "xcode": "26.6",
   "minimumOS": {
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612010113 uploaded 2026-12-01; processing at Apple",
+  "testflight": "Build 202612081803 uploaded 2026-12-08; uploads now automatic (API key)",
   "next": [
-    "Richard: publish the privacy policy page at www.milesgrant.golf/privacy (draft in docs/privacy-policy.md)",
-    "Richard: paste ios/AppStore/listing.md into App Store Connect and upload the screenshots",
-    "Richard: add himself as a tester in TestFlight and install the build on his iPhone and Watch",
-    "Next TestFlight build: signed archive so the complication keeps its App Group (needs a registered device)",
-    "Deploy the Worker sign-in change",
-    "Plug in an iPhone to run the app on a real device",
-    "Check the lightning-alert permission prompt by hand",
-    "Optional: add putts and handicap to the Worker/D1 (needs Richard's OK) so they sync to the website"
+    "Richard: install from TestFlight on his iPhone (tester group + compliance answer in App Store Connect)",
+    "Push lightning alerts: APNs key, then PR 9",
+    "Privacy page and App Store listing before public release"
   ],
   "log": [
+    {
+      "at": "2026-12-12T15:40:00Z",
+      "text": "Watch redo: new Watch app written (smart main screen, auto swing marking with sound check, green slope view, Crown map with Apple satellite and low-detail 3D, scoring card, lightning glow) plus iPhone Watch settings and club distances. Not built yet: the Mac is busy with the iPhone build."
+    },
+    {
+      "at": "2026-12-12T13:47:32Z",
+      "text": "ios-app now includes the iPhone recode from main (3D touch and fly-over, grass look, shot card, Weather tab with radar, opening scene, tour, glossary, rules). Tests 111/111, both apps build."
+    },
+    {
+      "at": "2026-12-12T13:44:15Z",
+      "text": "More automatic checks: the app's server calls (leaderboard, rounds, scores, push sign-up, errors) and phone-to-Watch messages are now tested without touching the real server or your saved sign-in. Tests 111/111, both apps build."
+    },
+    {
+      "at": "2026-12-10T14:02:42Z",
+      "text": "Server sign-in and delete account are live; TestFlight uploads now automatic; daily build at 8:30 AM"
+    },
     {
       "at": "2026-12-08T18:03:18Z",
       "text": "Course map works with no signal: the hole is drawn from the app's own course data when satellite imagery can't load"
@@ -301,5 +312,13 @@
       "text": "Created the Xcode project, shared library, iPhone and Watch apps"
     }
   ],
-  "percent": 82
+  "percent": 90,
+  "watchTryOnCourse": [
+    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked · Undo'. Practice swings next to the ball should not add shots.",
+    "At ball: walk to your ball and stop; the At ball button flashes gold. Tap it (or just swing) and the Watch shows and says the last shot's distance, e.g. 'Drive, 247 yards'.",
+    "Green view: walk onto a green; the slope map (3-inch bands, true scale), arrows and the estimated break line to the pin appear by themselves.",
+    "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
+    "Scoring card: walk off the green; the Watch asks '5 on Hole 7?' with the shots and putts it counted. Adjust with + and -, then Save.",
+    "Sound check (beta): after a full swing the result shows Pure, Good, Thin or Fat. Tell Claude if it is wrong a lot."
+  ]
 }
