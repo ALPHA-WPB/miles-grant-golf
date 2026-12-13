@@ -197,6 +197,35 @@ enum HouseShapes {
         return [Float((v >> 16) & 255) / 255, Float((v >> 8) & 255) / 255, Float(v & 255) / 255, 1]
     }
 
+    /// Detail on one outside wall from a to b (scene x, z), standing on the ground at height `ground`, with the eave
+    /// `eave` high (scene y): a darker band where the wall meets the ground (the soft contact shade real walls have),
+    /// and dark window panes at a usual Florida size (1 m wide, 1.1 m tall, sill 1 m up), one every 3.4 m or so on
+    /// walls at least 2.2 m long. Drawn 2.5 cm out from the wall so they never flicker into it.
+    static func wallDetail(_ m: inout ColorMesh, from a: SIMD3<Float>, to b: SIMD3<Float>, ground: Float, eave: Float,
+                           wall: SIMD4<Float>) {
+        let along = SIMD3(b.x - a.x, 0, b.z - a.z)
+        let len = simd_length(along)
+        guard len > 0.3 else { return }
+        let out = simd_normalize(simd_cross(along, SIMD3(0, 1, 0))) * 0.025
+        func at(_ t: Float, _ y: Float) -> SIMD3<Float> { SIMD3(a.x + along.x * t, y, a.z + along.z * t) + out }
+        let n = simd_normalize(out)
+        let dark = SIMD4(wall.x * 0.62, wall.y * 0.62, wall.z * 0.62, 1)
+        let y1 = ground + 0.06, y2 = min(ground + 0.75, eave - 0.25)
+        if y2 > y1 {
+            m.quad(at(0, ground - 0.4), at(1, ground - 0.4), at(1, y1), at(0, y1), dark)
+            let i0 = m.vertex(at(0, y1), n, dark), i1 = m.vertex(at(1, y1), n, dark)
+            let i2 = m.vertex(at(1, y2), n, wall), i3 = m.vertex(at(0, y2), n, wall)
+            m.triangle(i0, i1, i2); m.triangle(i0, i2, i3)
+        }
+        guard len >= 2.2, eave - ground >= 2.5 else { return }
+        let glass = SIMD4<Float>(0.17, 0.20, 0.23, 1)
+        let count = max(1, Int((len - 0.4) / 3.4)), half = 0.5 / len
+        for k in 0..<count {
+            let c = (Float(k) + 0.5) / Float(count)
+            m.quad(at(c - half, ground + 1.0), at(c + half, ground + 1.0), at(c + half, ground + 2.1), at(c - half, ground + 2.1), glass)
+        }
+    }
+
     /// A house: straight walls up from the lowest ground under it, and a flat roof in its measured roof colour.
     static func house(_ m: inout ColorMesh, ring: [SIMD2<Float>], base: Float, height: Float, wall: SIMD4<Float>, roof: SIMD4<Float>) {
         guard ring.count >= 3 else { return }
@@ -209,6 +238,7 @@ enum HouseShapes {
             let a = pts[i], b = pts[(i + 1) % pts.count]
             // Counter-clockwise (east, north) ring: outward face is a, b, top b, top a (scene z = -north).
             m.quad([a.x, base, -a.y], [b.x, base, -b.y], [b.x, top, -b.y], [a.x, top, -a.y], wall)
+            wallDetail(&m, from: [a.x, base, -a.y], to: [b.x, base, -b.y], ground: base, eave: top, wall: wall)
         }
         let tris = Triangulator.triangulate(pts.map { (x: Double($0.x), y: Double($0.y)) })
         var first: UInt32 = 0
@@ -303,6 +333,8 @@ enum HouseShapes {
                 let t0 = world(u0.x, u0.y, g.at(u0.x, u0.y) - 0.03), t1 = world(u1.x, u1.y, g.at(u1.x, u1.y) - 0.03)
                 m.quad(b0, b1, t1, t0, k)
             }
+            let eave = Float(base + min(g.at(p.x, p.y), g.at(q.x, q.y)) - 0.03)
+            wallDetail(&m, from: world(p.x, p.y, 0), to: world(q.x, q.y, 0), ground: Float(base), eave: eave, wall: k)
         }
     }
 
