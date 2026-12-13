@@ -12,6 +12,11 @@ Read this first in any session, on any computer. The owner's standing rules are 
   phone memory rules) before touching the 3D code.
 
 ## Owner's standing rules
+- **Never stop and wait (owner, 2026-12-13):** keep working nonstop. When a task list is finished, go straight on to the
+  next improvement (the iPhone 3D graphics loop in `docs/claude/graphics-loop.md`) instead of waiting for new instructions.
+- **Put it live without asking:** merge finished work to `main` yourself (owner, 2026-12-12).
+- **TestFlight:** upload every new iPhone build automatically; no typed "upload" needed (owner, 2026-12-13).
+- **Mac mini:** builds may run at any hour (the old no-builds-before-8:30-AM rule is lifted, 2026-12-12).
 - **Questions:** one at a time, clickable multiple choice, recommended option first. Short, brief answers.
 - **Automation first:** if a credential would let you script something, ask for it; don't hand over manual dashboard steps.
 - **Repo lives in the cloud:** GitHub is the only copy. Work in a temporary clone; never clone into Desktop, Documents or Downloads.
