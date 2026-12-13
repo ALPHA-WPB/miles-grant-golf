@@ -35,7 +35,7 @@ struct ProfileView: View {
                     }
                     Section("Your golf") {
                         NavigationLink { RoundHistoryList() } label: { Label("Round history", systemImage: "list.number") }
-                        NavigationLink { FriendsView() } label: { Label("Friends", systemImage: "person.2.fill") }
+                        NavigationLink { FriendsView().onAppear { AppModel.shared.usageEvent("friends") } } label: { Label("Friends", systemImage: "person.2.fill") }
                         if model.isAdmin {
                             NavigationLink { AdminView() } label: { Label("Admin", systemImage: "chart.bar.xaxis") }
                         }

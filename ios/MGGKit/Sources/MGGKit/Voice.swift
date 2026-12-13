@@ -26,7 +26,8 @@ public enum Voice {
 
         /// Builds it from the course: `spot` is where you are, or nil to measure from your tee.
         public init(course: Course, hole: Hole, spot: Coordinate?, tee: TeeKind) {
-            let from = spot.flatMap { Course.isOnCourse($0) ? $0 : nil }
+            // Owner, 2026-12-13: always from where you are, on the course or not (no GPS: from your tee).
+            let from = spot
             let origin = from ?? hole.tee(tee).coordinate
             let y = course.yardages(from: origin, to: hole)
             let center = hole.greenCenter ?? hole.green
@@ -37,6 +38,9 @@ public enum Voice {
         /// "Hole 7: 142 to the middle, 130 to the front, 155 to the back. The pin is 147."
         /// From the tee it adds "From the white tee." so you know it isn't your GPS spot.
         public var spoken: String {
+            if middle >= 1760 {   // a mile or more away: just the distance, in miles
+                return "Hole \(hole): \(String(format: "%.1f", Double(pin ?? middle) / 1760)) miles to the green."
+            }
             var s = "Hole \(hole): \(middle) to the middle, \(front) to the front, \(back) to the back."
             if let pin { s += " The pin is \(pin)." }
             if let fromTee { s += " From the \(fromTee.label.lowercased()) tee." }
@@ -45,7 +49,8 @@ public enum Voice {
 
         /// Short version for the Siri card or a Watch screen: "142 · F 130 · B 155".
         public var short: String {
-            "\(pin ?? middle) · F \(front) · B \(back)"
+            if middle >= 1760 { return DistanceText.text(pin ?? middle) }
+            return "\(pin ?? middle) · F \(front) · B \(back)"
         }
     }
 
@@ -151,4 +156,15 @@ public enum Voice {
     private static func article(_ word: String) -> String {
         "aeiou".contains(word.lowercased().first ?? "x") ? "an" : "a"
     }
+}
+
+/// Distances as people say them (owner, 2026-12-13): yards under a mile, miles (one decimal) from a mile up.
+public enum DistanceText {
+    /// ("142", "yards", "yds") or ("3.4", "miles", "mi").
+    public static func parts(_ yards: Int) -> (value: String, unit: String, short: String) {
+        if yards < 1760 { return ("\(yards)", "yards", "yds") }
+        return (String(format: "%.1f", Double(yards) / 1760), "miles", "mi")
+    }
+    /// "142 yds" or "3.4 mi".
+    public static func text(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.short)" }
 }

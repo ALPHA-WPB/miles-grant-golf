@@ -124,6 +124,7 @@ final class Hole3DController {
     func setWind(_ wind: Wind?) {
         guard let scene, let builder else { return }
         scene.rootNode.childNode(withName: "wind", recursively: false)?.removeFromParentNode()
+        TreeKit.setWind(scene, mph: wind?.mph ?? 0)   // the leaves sway with the live wind
         guard let wind, wind.mph >= 1 else { return }
         scene.rootNode.addChildNode(builder.windNode(wind))
     }
@@ -151,7 +152,20 @@ final class Hole3DController {
                 try? await Task.sleep(for: .milliseconds(8))
             }
             guard !Task.isCancelled else { return }
-            try? await Task.sleep(for: .milliseconds(600))
+            // Round the pin so the whole green shows, then up to the whole hole.
+            let orbitStart = Date()
+            while !Task.isCancelled, !flight.orbit.isEmpty {
+                let t = Date().timeIntervalSince(orbitStart) / HoleFlight.orbitDuration
+                if let cam = self?.camera {
+                    let p = flight.orbitPose(at: min(1, t))
+                    cam.simdPosition = p.position
+                    cam.simdOrientation = p.orientation
+                }
+                if t >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             self?.flying = false
             self?.holeView(duration: 1.1)
@@ -185,6 +199,7 @@ final class Hole3DController {
 
     func cycleAngle() {
         angle = Angle(rawValue: (angle.rawValue + 1) % Angle.allCases.count) ?? .std
+        AppModel.shared.usageEvent("angle", hole: AppModel.shared.currentHole)
         endView(goBack: false)
         holeView(duration: 0.5)
     }
@@ -291,6 +306,7 @@ final class Hole3DController {
         let yaw = atan2(d.x, -d.z), dip = atan2(-d.y, max(1, simd_length(SIMD2(d.x, d.z))))
         viewBase = HoleFlight.orientation(yaw: yaw, dip: dip)
         move(cam, to: eye, orientation: viewBase, duration: 1.4)
+        if !viewing { AppModel.shared.usageEvent("view_from_here", hole: AppModel.shared.currentHole) }
         viewing = true
         lastMove = Date().addingTimeInterval(1.4)
         attitudeStart = nil
@@ -626,11 +642,15 @@ struct Hole3DSceneView: UIViewRepresentable {
         let v = SCNView()
         v.backgroundColor = UIColor(red: 0.62, green: 0.79, blue: 0.92, alpha: 1)
         v.allowsCameraControl = false
-        v.antialiasingMode = .multisampling4X
-        // 120 fps on ProMotion phones (CADisableMinimumFrameDurationOnPhone in Info.plist), 60 elsewhere.
-        v.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+        // 120 fps on ProMotion phones (CADisableMinimumFrameDurationOnPhone in Info.plist), 60 elsewhere; see fitQuality.
         v.delegate = controller.stats
         v.rendersContinuously = false
+        // Step quality down a notch when the phone gets hot, and back up when it cools (owner's list A5).
+        Self.fitQuality(v)
+        context.coordinator.thermal = NotificationCenter.default.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak v] _ in
+            MainActor.assumeIsolated { if let v { Self.fitQuality(v) } }
+        }
         let c = context.coordinator
         let pan = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.pan(_:)))
         pan.maximumNumberOfTouches = 1
@@ -658,8 +678,29 @@ struct Hole3DSceneView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
+    /// 4x multisampling at the screen's full rate (120 fps on ProMotion); 2x at 60 fps when the phone is hot
+    /// (.serious); no multisampling at 30 fps at .critical.
+    @MainActor static func fitQuality(_ v: SCNView) {
+        switch ProcessInfo.processInfo.thermalState {
+        case .critical:
+            v.antialiasingMode = .none
+            v.preferredFramesPerSecond = 30
+        case .serious:
+            v.antialiasingMode = .multisampling2X
+            v.preferredFramesPerSecond = 60
+        default:
+            v.antialiasingMode = .multisampling4X
+            v.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+        }
+    }
+
+    static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) {
+        if let t = coordinator.thermal { NotificationCenter.default.removeObserver(t) }
+    }
+
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: Hole3DSceneView
+        var thermal: (any NSObjectProtocol)?
         init(parent: Hole3DSceneView) { self.parent = parent }
         @MainActor @objc func pan(_ g: UIPanGestureRecognizer) { parent.controller.pan(g) }
         @MainActor @objc func tilt(_ g: UIPanGestureRecognizer) { parent.controller.tilt(g) }
@@ -692,7 +733,7 @@ struct Hole3DControls<Accessory: View>: View {
                         .foregroundStyle(MG.goldSoft)
                 }
                 .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
-                square { controller.fly() } content: {
+                square { AppModel.shared.usageEvent("fly_replay", hole: AppModel.shared.currentHole); controller.fly() } content: {
                     Image(systemName: "play.fill").font(.system(size: 14, weight: .bold))
                     MGLabel(text: "Fly", color: MG.cream, size: 8)
                 }

@@ -234,7 +234,7 @@ struct SatelliteHoleMap: UIViewRepresentable {
             let r = MKPolylineRenderer(polyline: line)
             switch line.title {
             case "arc":
-                r.strokeColor = UIColor.white.withAlphaComponent(0.45); r.lineWidth = 1.5
+                r.strokeColor = UIColor.white.withAlphaComponent(0.3); r.lineWidth = 1
             case "shot":
                 r.strokeColor = UIColor(MG.player); r.lineWidth = 3
             case "live":
@@ -247,6 +247,17 @@ struct SatelliteHoleMap: UIViewRepresentable {
             return r
         }
 
+        /// Zoomed right out: more than about 600 m of map across the screen.
+        static func zoomedOut(_ map: MKMapView) -> Bool {
+            let r = map.region
+            return r.span.longitudeDelta * 111_320 * cos(r.center.latitude * .pi / 180) > 600
+        }
+
+        func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+            let hide = Self.zoomedOut(mapView)
+            for a in mapView.annotations where (a.subtitle ?? nil) == "arc" { mapView.view(for: a)?.isHidden = hide }
+        }
+
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard !(annotation is MKUserLocation), let kind = annotation.subtitle ?? nil else { return nil }
             let v = MKAnnotationView(annotation: annotation, reuseIdentifier: nil)
@@ -254,8 +265,8 @@ struct SatelliteHoleMap: UIViewRepresentable {
             let host: UIView
             switch kind {
             case "pin":
-                host = UIHostingController(rootView: Image(systemName: "flag.fill").font(.system(size: 24)).foregroundStyle(.red)
-                    .shadow(radius: 2)).view
+                host = UIHostingController(rootView: Image(systemName: "flag.fill").font(.system(size: 24)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.8), radius: 2)).view
                 v.centerOffset = CGPoint(x: 8, y: -12)
             case let k where k.hasPrefix("tee-"):
                 let colors = HoleSceneBuilder.teeColor(TeeKind(rawValue: String(k.dropFirst(4))) ?? .mens)
@@ -268,12 +279,24 @@ struct SatelliteHoleMap: UIViewRepresentable {
                     }
                 }
                 .shadow(color: .black.opacity(0.7), radius: 1.5, y: 0.5)).view
+            case "arc":
+                // Owner, 2026-12-13: the 100/150/200 numbers very small and subtle, gone when zoomed right out.
+                let text = (annotation.title ?? nil) ?? ""
+                host = UIHostingController(rootView: Text(text).font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6)).shadow(color: .black.opacity(0.6), radius: 1)).view
+                v.isHidden = Self.zoomedOut(mapView)
+            case "range":
+                // The moving distance label: small (the distance to the pin is shown at the top too).
+                let text = (annotation.title ?? nil) ?? ""
+                host = UIHostingController(rootView: Text(text).font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(MG.gold).padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(Color.black.opacity(0.55), in: Capsule())).view
             default:
                 let text = (annotation.title ?? nil) ?? ""
-                let color: Color = kind == "shot" ? MG.player : kind == "range" ? MG.gold : MG.cream
-                host = UIHostingController(rootView: Text(text).font(.system(size: kind == "arc" ? 12 : 14, weight: .heavy))
-                    .foregroundStyle(color).padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.black.opacity(kind == "arc" ? 0.35 : 0.7), in: Capsule())).view
+                let color: Color = kind == "shot" ? MG.player : MG.cream
+                host = UIHostingController(rootView: Text(text).font(.system(size: 12, weight: .heavy))
+                    .foregroundStyle(color).padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Color.black.opacity(0.6), in: Capsule())).view
             }
             host.backgroundColor = .clear
             host.sizeToFit()

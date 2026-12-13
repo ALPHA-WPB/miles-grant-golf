@@ -179,7 +179,7 @@ struct PlayScreen: View {
                     }
                     .foregroundStyle(MG.deep)
                 } else {
-                    HoleLoadingView(hole: hole)
+                    HoleLoadingView(hole: hole, tee: model.tee)
                 }
             }
         } else if !MapConnectivity.shared.online || MapConnectivity.shared.tiles == .failed {
@@ -326,15 +326,15 @@ struct PlayScreen: View {
                     Text(t.unit).font(.system(size: 14, weight: .semibold)).foregroundStyle(MG.cream)
                 } else {
                     Text("—").font(.system(size: 36, weight: .heavy)).foregroundStyle(MG.muted)
-                    Text(model.location.coordinate == nil ? "No GPS" : model.location.isOnCourse ? "off this hole" : "Not on the course")
+                    Text("No GPS")
                         .font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
                         .foregroundStyle(MG.mist)
                 }
                 if model.yardsToFront != nil || model.yardsToBack != nil {
                     HStack(spacing: 4) {
-                        Text("F \(model.yardsToFront.map(String.init) ?? "—")").foregroundStyle(MG.player)
+                        Text("F \(model.yardsToFront.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.player)
                         Text("·").foregroundStyle(MG.mist.opacity(0.5))
-                        Text("B \(model.yardsToBack.map(String.init) ?? "—")").foregroundStyle(MG.mist)
+                        Text("B \(model.yardsToBack.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.mist)
                     }
                     .font(.system(size: 14, weight: .bold))
                 }
@@ -422,6 +422,7 @@ struct PlayScreen: View {
             stripButton(label: is3D ? "Sat" : "3D", value: nil, icon: AnyView(Image(systemName: is3D ? "globe.americas.fill" : "cube.fill")
                 .font(.system(size: 15)).foregroundStyle(MG.cream))) {
                 model.radarOn = false
+                if is3D { model.usageEvent("sat_view", hole: model.currentHole) }
                 mapMode = is3D ? "2d" : "3d"
             }
             .accessibilityLabel(is3D ? "Show the satellite map" : "Show the 3D hole")
@@ -433,7 +434,9 @@ struct PlayScreen: View {
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
-                if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else { slopeOn = true; slopeHiddenHole = nil }
+                if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else {
+                    slopeOn = true; slopeHiddenHole = nil; model.usageEvent("green_slope", hole: model.currentHole)
+                }
             }
             .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
         }
@@ -669,13 +672,7 @@ struct TempButton: View {
 }
 
 /// Distances: yards up to 0.999 mile, then miles with one decimal ("1.4 mi").
-enum Dist {
-    static func parts(_ yards: Int) -> (value: String, unit: String, short: String) {
-        if yards < 1760 { return ("\(yards)", "yards", "yds") }
-        return (String(format: "%.1f", Double(yards) / 1760), "miles", "mi")
-    }
-    static func text(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.short)" }
-}
+typealias Dist = DistanceText
 
 /// Compass heading for the wind arrow (true north when available).
 @MainActor
@@ -978,19 +975,67 @@ struct RangefinderBadge: View {
     }
 }
 
-/// Shown while a hole's 3D scene is being built.
+/// Shown while a hole's 3D scene is being built: the website's loader (owner, 2026-12-13). The Miles Grant 1972
+/// ball spins and bobs inside a gold ring that creeps round while the hole loads.
 struct HoleLoadingView: View {
     let hole: Hole
+    var tee: TeeKind = .mens
+    @State private var start = Date.now
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Hole \(hole.number)").font(MG.title(40)).foregroundStyle(MG.gold)
-            Text("Par \(hole.par)").font(.system(size: 20, weight: .bold)).foregroundStyle(MG.cream)
-            ProgressView().tint(MG.gold).padding(.top, 8)
-            Text("Building the 3D hole…").font(.system(size: 15)).foregroundStyle(MG.mist)
+        TimelineView(.animation(paused: reduceMotion)) { tl in
+            let t = tl.date.timeIntervalSince(start)
+            // Eases toward 97 % (the scene appears the moment it is ready, so the ring never has to finish).
+            let pct = 0.97 * (1 - exp(-t / 2.2))
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.08), lineWidth: 10).frame(width: 208, height: 208)
+                    Circle().trim(from: 0, to: pct)
+                        .stroke(LinearGradient(colors: [Color(red: 0.96, green: 0.86, blue: 0.51), MG.gold,
+                                                        Color(red: 0.61, green: 0.48, blue: 0.11)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                                style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 208, height: 208)
+                        .shadow(color: MG.gold.opacity(0.45), radius: 6)
+                    GolfBallView(logo: true)
+                        .frame(width: 118, height: 118)
+                        .rotationEffect(.degrees(reduceMotion ? 0 : (t / 1.4).truncatingRemainder(dividingBy: 1) * 360))
+                        .shadow(color: .black.opacity(0.45), radius: 10, y: 8)
+                        .offset(y: -30 + (reduceMotion ? 0 : -3 * (0.5 - 0.5 * cos(t / 1.6 * 2 * .pi))))
+                }
+                .frame(width: 240, height: 240)
+                .overlay(alignment: .bottom) {
+                    (Text("\(Int((pct * 100).rounded()))").font(.system(size: 26, weight: .black)).foregroundColor(MG.cream)
+                     + Text("%").font(.system(size: 15, weight: .black)).foregroundColor(MG.gold))
+                        .padding(.bottom, 34)
+                }
+                VStack(spacing: 4) {
+                    Text("Hole \(hole.number)").font(MG.title(34)).foregroundStyle(MG.gold)
+                    Text("Par \(hole.par)" + (hole.tees[tee.rawValue]?.yards).map { " · \($0) yds" }.orEmpty)
+                        .font(.system(size: 16, weight: .bold)).foregroundStyle(MG.cream)
+                    Text("Loading the fly-through…").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist.opacity(0.7))
+                        .padding(.top, 6)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                ZStack {
+                    Color(red: 0.043, green: 0.133, blue: 0.082)
+                    RadialGradient(colors: [Color(red: 0.18, green: 0.43, blue: 0.25).opacity(0.55), .clear],
+                                   center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: 360)
+                }
+                .ignoresSafeArea()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Loading hole \(hole.number), \(Int((pct * 100).rounded())) percent")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.043, green: 0.133, blue: 0.082))
     }
+}
+
+private extension Optional where Wrapped == String {
+    var orEmpty: String { self ?? "" }
 }
 
 /// Quick club picker after TAP AT BALL (club tracking on).

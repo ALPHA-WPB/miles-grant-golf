@@ -58,7 +58,7 @@ struct HoleDrawingView: View {
                 Circle().fill(.white).frame(width: 14, height: 14).overlay(Circle().stroke(.black, lineWidth: 2))
                     .position(screen(t))
                     .accessibilityLabel("Tee")
-                Image(systemName: "flag.fill").foregroundStyle(.red).font(.title2)
+                Image(systemName: "flag.fill").foregroundStyle(.white).font(.title2).shadow(color: .black.opacity(0.8), radius: 2)
                     .position(x: screen(hole.green).x + 8, y: screen(hole.green).y - 12)
                     .accessibilityLabel(hole.pinSetAt == nil ? "Green" : "Pin")
                 if let me, drawing.contains(me) {

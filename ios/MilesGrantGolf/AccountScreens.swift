@@ -406,6 +406,10 @@ struct AdminView: View {
     var body: some View {
         List {
             if let problem { Text(problem).foregroundStyle(MG.red) }
+            Section {
+                NavigationLink { AdminMembersView() } label: { Label("Members", systemImage: "person.3.fill") }
+                NavigationLink { AdminUsageMapView() } label: { Label("Usage map", systemImage: "map.fill") }
+            }
             if let s = stats {
                 Section("Totals") {
                     row("Members", "\(s.users.total)" + (s.users.today > 0 ? " (+\(s.users.today) today)" : ""))
@@ -413,6 +417,35 @@ struct AdminView: View {
                     row("Last 30 days: members", "\(s.last_30_days.member_players) players · \(s.last_30_days.member_rounds) rounds")
                     row("Last 30 days: guests", "\(s.last_30_days.guest_devices) phones · \(s.last_30_days.guest_rounds) rounds")
                     row("Lightning alerts on", "\(s.push.alerts_on) of \(s.push.devices) phones")
+                    if let a = s.active_members {
+                        row("Active members", "\(a.last_7_days ?? 0) this week · \(a.last_30_days ?? 0) in 30 days")
+                    }
+                    if let r = s.repeat_players, let n = r.players, n > 0 {
+                        row("Came back for another round", "\(r.repeat_players ?? 0) of \(n) players")
+                    }
+                    if let m = s.average_round_minutes, m > 0 {
+                        row("Average round", "\(Int(m) / 60) h \(Int(m) % 60) min")
+                    }
+                    if let st = s.rounds_by_status, !st.isEmpty {
+                        row("Rounds", st.map { "\($0.n) \(($0.status ?? "other").replacingOccurrences(of: "_", with: " "))" }.joined(separator: " · "))
+                    }
+                    if let p = s.usage_map_points { row("Usage map points", "\(p)") }
+                }
+                if let busy = s.busiest_holes_30d, !busy.isEmpty {
+                    Section("Busiest holes (30 days)") {
+                        bars(busy.prefix(18).map { ("Hole \($0.hole)", $0.n, 0) })
+                    }
+                }
+                if let wd = s.rounds_by_weekday_90d, !wd.isEmpty {
+                    Section("Rounds by day of the week (90 days)") {
+                        bars((0...6).map { d in (Self.weekdays[d], wd.first { $0.weekday == d }?.rounds ?? 0, 0) })
+                    }
+                }
+                if let f = s.feature_use_30d, !f.isEmpty {
+                    Section("Features used (30 days, members · guests)") {
+                        bars(f.prefix(20).map { (Self.featureName($0.name), $0.by_members ?? 0, max(0, $0.uses - ($0.by_members ?? 0))) },
+                             labelWidth: 110)
+                    }
                 }
                 Section("Signups per week") { bars(s.users.signups_by_week.map { (short($0.key), $0.count, 0) }) }
                 Section("Players per week (members · guests)") { bars(s.players_by_week.map { (short($0.week), $0.members, $0.guests) }) }
@@ -496,14 +529,23 @@ struct AdminView: View {
 
     private func hourText(_ h: Int) -> String { h == 0 ? "12a" : h < 12 ? "\(h)a" : h == 12 ? "12p" : "\(h - 12)p" }
 
+    static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    /// "view_from_here" -> "View from here".
+    static func featureName(_ n: String) -> String {
+        let s = n.replacingOccurrences(of: "_", with: " ")
+        return s.prefix(1).uppercased() + s.dropFirst()
+    }
+
     /// Simple horizontal bars: label, members (gold), guests (blue).
-    private func bars(_ items: [(String, Int, Int)]) -> some View {
+    private func bars(_ items: [(String, Int, Int)], labelWidth: CGFloat = 44) -> some View {
         let top = max(1, items.map { $0.1 + $0.2 }.max() ?? 1)
         return VStack(spacing: 4) {
             if items.isEmpty { Text("No data yet.").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 HStack(spacing: 6) {
-                    Text(it.0).font(.caption.monospacedDigit()).frame(width: 44, alignment: .leading).foregroundStyle(.secondary)
+                    Text(it.0).font(.caption.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: labelWidth, alignment: .leading).foregroundStyle(.secondary)
                     GeometryReader { g in
                         HStack(spacing: 0) {
                             Rectangle().fill(MG.gold).frame(width: g.size.width * CGFloat(it.1) / CGFloat(top))
@@ -574,6 +616,7 @@ struct PinRequestSheet: View {
         do {
             let r = try await model.api.requestPin(hole: model.currentHole, at: avg, accuracyMeters: acc,
                                                    deviceId: model.user == nil ? AppModel.deviceId : nil)
+            model.usageEvent("pin_request", hole: model.currentHole)
             if r.status == "set" {
                 await model.refreshPins()
                 step = .done("Thanks! Another golfer agreed, so the pin is updated for everyone.")

@@ -205,6 +205,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             let d = simd_distance(eye, node.simdWorldPosition)
             let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
+            if node.value(forKey: "mggArc") != nil { node.isHidden = d > 650 }   // ring numbers gone when zoomed right out
         }
     }
 
@@ -247,7 +248,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
               let cap = balls.value(forKey: "mggCap") as? Float else { return }
         let eye = cam.presentation.simdWorldPosition
         for b in balls.childNodes {
-            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.0045))
+            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.003))
             b.simdScale = SIMD3(repeating: r / 0.15)
             if let y = b.value(forKey: "mggY") as? Float { b.simdPosition.y = y + r }   // sits on the grass at any size
         }
@@ -294,6 +295,8 @@ struct HoleSceneBuilder {
     static let nearMargin = 130.0
     static let farMargin = 450.0
     static let farStep = 5.0
+    /// Real sun shadows over the hole (owner's list A2). Turn off if a phone runs short of memory.
+    static let realShadows = true
 
     var teeSpot: Coordinate { hole.tee(tee).coordinate }
     var frame: LocalFrame {
@@ -301,7 +304,7 @@ struct HoleSceneBuilder {
     }
 
     func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
-    private func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
+    func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
 
     func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
         let m = frame.meters(c)
@@ -358,21 +361,31 @@ struct HoleSceneBuilder {
         // Ground picture for the hole: about 0.35 m a pixel, never over 2048 px a side.
         let nearScale = min(3.0, 2048 / max(near.width, near.height))
         let nearPaint = GroundPainter(frame: frame, minX: near.minX, minY: near.minY, maxX: near.maxX, maxY: near.maxY, scale: nearScale)
-        let nearImage = nearPaint.paint(features: flat, trees: trees, arcs: arcs, line: (teeSpot, hole.green))
+        // Over the hole the sun casts real shadows (addLights), so the painted tree shadows are only used farther out.
+        let nearImage = nearPaint.paint(features: flat, trees: Self.realShadows ? [] : trees, arcs: arcs, line: (teeSpot, hole.green))
         let farScale = min(1.0, 1024 / max(far.width, far.height))
         let farPaint = GroundPainter(frame: frame, minX: far.minX, minY: far.minY, maxX: far.maxX, maxY: far.maxY, scale: farScale)
         let farImage = farPaint.paint(features: flat, trees: trees, arcs: [], line: (teeSpot, hole.green))
 
-        // Mesh about 1 m apart over the hole, coarser on very long holes (stays near 160k points).
-        let nearStep = max(1.0, (near.width * near.height / 160_000).squareRoot())
+        // Mesh at the measured ground's own spacing over the hole (1 m), coarser only on very long holes
+        // (stays near 220k points).
+        let nearStep = max(1.0, (near.width * near.height / 220_000).squareRoot())
         var tris = 0
         let nearGround = terrainNode(near, step: nearStep, image: nearImage, cutout: nil, drop: 0)
+        if let m = nearGround.node.geometry?.firstMaterial { GroundDetail.apply(to: m, width: near.width, height: near.height) }
         let farGround = terrainNode(far, step: Self.farStep, image: farImage, cutout: near, drop: 0.04)
         tris += nearGround.tris + farGround.tris
         scene.rootNode.addChildNode(nearGround.node)
         scene.rootNode.addChildNode(farGround.node)
         scene.rootNode.addChildNode(horizonNode(below: far))
 
+        // Lakes with reflections and ripples, and the measured hedges (the 18th's showpiece; every hole gets them).
+        let lakes = waterNode(all.filter { $0.kind == "water" }, rect: far)
+        tris += lakes.tris
+        scene.rootNode.addChildNode(lakes.node)
+        let hedges = hedgesNode(all.filter { $0.kind == "hedge" }, rect: far)
+        tris += hedges.tris
+        scene.rootNode.addChildNode(hedges.node)
         let houses = housesNode(all.filter { $0.kind == "building" })
         tris += houses.tris
         scene.rootNode.addChildNode(houses.node)
@@ -391,6 +404,10 @@ struct HoleSceneBuilder {
         labels.addChildNode(flagLabel)
         for arc in arcs { labels.addChildNode(arcLabel(meters: arc.meters)) }
         scene.rootNode.addChildNode(labels)
+        // Labels, tee balls, flag cloth and the water never cast shadows.
+        for n in [labels, lakes.node, scene.rootNode.childNode(withName: "teeballs", recursively: false)].compactMap({ $0 }) {
+            n.enumerateHierarchy { c, _ in c.castsShadow = false }
+        }
         addLights(scene)
         scene.rootNode.addChildNode(cameraNode())
         scene.rootNode.setValue(String(format: "%d triangles, %d trees, ground %dx%d + %dx%d px, mesh %.2f m",
@@ -535,19 +552,25 @@ struct HoleSceneBuilder {
         return (node, mesh.triangleCount)
     }
 
-    /// Trees near the hole get full crowns; the ones farther out a light version.
+    /// The website's trees (TreeKit): full detail within 70 m of the line from tee to green, a lighter version over
+    /// the rest of the hole's area, and a simple crown farther out.
     private func treesNode(_ trees: [Course3D.Feature], near: Rect) -> (node: SCNNode, tris: Int) {
-        var mesh = ColorMesh()
-        for t in trees {
-            guard let p = t.point else { continue }
+        var kit = TreeKit.Builder()
+        let t = frame.meters(teeSpot), g = frame.meters(hole.green)
+        let a = SIMD2(t.x, t.y), b = SIMD2(g.x, g.y), ab = b - a, len2 = max(1, simd_length_squared(ab))
+        for f in trees {
+            guard let p = f.point else { continue }
             let m = frame.meters(p)
-            let isFar = !near.contains(m.x, m.y)
-            let h = Float(max(2, t.height ?? 6)), r = Float(max(0.8, t.radius ?? 2))
+            let q = SIMD2(m.x, m.y)
+            let along = min(1, max(0, simd_dot(q - a, ab) / len2))
+            let offLine = simd_distance(q, a + ab * along)
+            let lod = !near.contains(m.x, m.y) ? 2 : offLine < 70 ? 0 : 1
+            let d = TreeForms.drawn(lng: p.lng, lat: p.lat, height: f.height, radius: f.radius, palm: f.treeType == "palm")
             let base = SIMD3<Float>(Float(m.x), Float(ground(p)), Float(-m.y))
-            if t.treeType == "palm" { TreeShapes.palm(&mesh, at: base, height: h, radius: r, far: isFar) }
-            else { TreeShapes.oak(&mesh, at: base, height: h, radius: r, far: isFar) }
+            if d.palm != nil { kit.palm(at: base, lng: p.lng, lat: p.lat, drawn: d, lod: lod) }
+            else { kit.broadleaf(at: base, lng: p.lng, lat: p.lat, drawn: d, lod: lod) }
         }
-        return (SCNNode(geometry: mesh.geometry(material: vertexColorMaterial())), mesh.triangleCount)
+        return kit.node()
     }
 
     // MARK: Wind
@@ -580,6 +603,7 @@ struct HoleSceneBuilder {
             let y = Double.random(in: sw.y...ne.y, using: &rng) + Double(move.z) / 2
             let c = frame.coordinate(x: x, y: y)
             let node = SCNNode(geometry: streak)
+            node.castsShadow = false
             node.position = SCNVector3(Float(x), Float(ground(c) + Double.random(in: 3...10, using: &rng)), Float(-y))
             node.eulerAngles.y = yaw
             node.opacity = 0
@@ -601,9 +625,10 @@ struct HoleSceneBuilder {
         pole.geometry?.firstMaterial = material(.white)
         pole.position = SCNVector3(base.x, base.y + 1.15, base.z)
         let flag = SCNNode(geometry: SCNPlane(width: 0.75, height: 0.5))
-        let red = material(UIColor(red: 0.85, green: 0.12, blue: 0.12, alpha: 1))
-        red.isDoubleSided = true
-        flag.geometry?.firstMaterial = red
+        // Owner, 2026-12-13: a white flag on a white flagstick.
+        let cloth = material(UIColor(white: 0.97, alpha: 1))
+        cloth.isDoubleSided = true
+        flag.geometry?.firstMaterial = cloth
         flag.position = SCNVector3(base.x + 0.38, base.y + 2.0, base.z)
         let cup = SCNNode(geometry: SCNCylinder(radius: 0.11, height: 0.02))
         cup.geometry?.firstMaterial = material(UIColor(white: 0.12, alpha: 1))
@@ -623,7 +648,10 @@ struct HoleSceneBuilder {
         let right = SIMD2(-back.y, back.x)          // right-hand side, facing the green from the tee
         let delta = 0.75 * min(0.5, 32 / meters)    // the painted arc runs about 32 m each side of the line
         let p = SIMD2(g.x, g.y) + meters * (cos(delta) * back + sin(delta) * right)
-        let node = billboard(text: "\(Int((meters / 0.9144).rounded()))", sub: nil, width: 3, angle: 0.065)
+        // Small and subtle (owner, 2026-12-13); hidden from far above (scaleLabels).
+        let node = billboard(text: "\(Int((meters / 0.9144).rounded()))", sub: nil, width: 1.6, angle: 0.03)
+        node.opacity = 0.7
+        node.setValue(true, forKey: "mggArc")
         node.position = SCNVector3(Float(p.x), Float(ground(x: p.x, y: p.y) + 2), Float(-p.y))
         return node
     }
@@ -690,7 +718,8 @@ struct HoleSceneBuilder {
         for i in kinds.indices { for j in kinds.indices where j > i {
             closest = min(closest, Geo.yards(hole.tee(kinds[i]).coordinate, hole.tee(kinds[j]).coordinate) * 0.9144)
         } }
-        node.setValue(Float(min(0.9, closest / 2.6)), forKey: "mggCap")
+        // Tiny, like real tee markers: never more than 0.5 m across, so a pair always reads as two balls.
+        node.setValue(Float(min(0.5, closest / 3)), forKey: "mggCap")
         let g = frame.meters(hole.green)
         for kind in kinds {
             let spot = hole.tee(kind).coordinate
@@ -747,6 +776,19 @@ struct HoleSceneBuilder {
         sun.light?.intensity = 1000
         sun.light?.color = UIColor(red: 1, green: 0.97, blue: 0.9, alpha: 1)
         sun.eulerAngles = SCNVector3(-Float.pi / 3.2, Float.pi / 8, 0)
+        if Self.realShadows {
+            // Soft real shadows from trees and buildings: three 1024 px cascades (about 12 MB), sharp near the camera.
+            sun.light?.castsShadow = true
+            sun.light?.shadowMode = .forward
+            sun.light?.shadowMapSize = CGSize(width: 1024, height: 1024)
+            sun.light?.shadowCascadeCount = 3
+            sun.light?.shadowCascadeSplittingFactor = 0.25
+            sun.light?.maximumShadowDistance = 800
+            sun.light?.automaticallyAdjustsShadowProjection = true
+            sun.light?.shadowSampleCount = 4
+            sun.light?.shadowRadius = 2.5
+            sun.light?.shadowColor = UIColor(white: 0, alpha: 0.42)
+        }
         scene.rootNode.addChildNode(sun)
         let sky = SCNNode()
         sky.light = SCNLight()

@@ -99,6 +99,67 @@ public struct AdminStats: Codable, Sendable {
     public var os_versions: [Version]
     public var pending_pin_requests: Int
     public var unread_messages: Int
+
+    // Added 2026-12-13 (all optional: an older server simply leaves them out).
+    public struct HoleCount: Codable, Sendable, Hashable { public var hole: Int; public var n: Int }
+    public struct Feature: Codable, Sendable, Hashable { public var name: String; public var uses: Int; public var by_members: Int? }
+    public struct Weekday: Codable, Sendable, Hashable { public var weekday: Int; public var rounds: Int }
+    public struct Active: Codable, Sendable { public var last_7_days: Int?; public var last_30_days: Int? }
+    public struct Repeat: Codable, Sendable { public var repeat_players: Int?; public var players: Int? }
+    public struct Status: Codable, Sendable, Hashable { public var status: String?; public var n: Int }
+    public var busiest_holes_30d: [HoleCount]?
+    public var feature_use_30d: [Feature]?
+    public var rounds_by_weekday_90d: [Weekday]?
+    public var average_round_minutes: Double?
+    public var active_members: Active?
+    public var repeat_players: Repeat?
+    public var rounds_by_status: [Status]?
+    public var usage_map_points: Int?
+}
+
+/// One member for Admin > Members (GET /api/admin/members).
+public struct AdminMember: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String?
+    public var email: String?
+    public var joined: String?
+    public var last_seen: String?
+    public var sign_in: [String]?
+    public var rounds: Int?
+    public var rounds_completed: Int?
+    public var last_played: String?
+    public var holes_scored: Int?
+    public var avg_strokes_per_hole: Double?
+    public var avg_putts_per_hole: Double?
+    public var friends: Int?
+    public var app_version: String?
+    public var ios_version: String?
+    public var alerts_on: Bool?
+}
+
+/// The anonymous usage heat map (GET /api/admin/heatmap): counts per grid cell, no names.
+public struct AdminHeatmap: Codable, Sendable {
+    public struct Cell: Codable, Sendable, Hashable { public var lat: Double; public var lng: Double; public var count: Int }
+    public struct HolePoints: Codable, Sendable, Hashable { public var hole: Int; public var points: Int }
+    public var days: Int
+    public var hole: Int?
+    public var cell_m: Double
+    public var total_points: Int
+    public var by_hole: [HolePoints]
+    public var cells: [Cell]
+}
+
+/// What the app sends to POST /api/usage: on-course points and feature-use events, nothing that names anyone.
+public struct UsageBatch: Codable, Sendable, Equatable {
+    public struct Point: Codable, Sendable, Equatable { public var lat: Double; public var lng: Double; public var hole: Int?
+        public init(lat: Double, lng: Double, hole: Int?) { self.lat = lat; self.lng = lng; self.hole = hole } }
+    public struct Event: Codable, Sendable, Equatable { public var name: String; public var hole: Int?
+        public init(name: String, hole: Int?) { self.name = name; self.hole = hole } }
+    public var points: [Point]
+    public var events: [Event]
+    public var appVersion: String?
+    public init(points: [Point], events: [Event], appVersion: String?) { self.points = points; self.events = events; self.appVersion = appVersion }
+    public var isEmpty: Bool { points.isEmpty && events.isEmpty }
 }
 
 public struct AdminPinRequest: Codable, Sendable, Hashable, Identifiable {
@@ -199,6 +260,16 @@ extension APIClient {
     // MARK: Admin
 
     public func adminStats() async throws -> AdminStats { try await send("/api/admin/stats") }
+    public func adminMembers() async throws -> [AdminMember] { try await send("/api/admin/members") }
+    /// `days` 30, 90 or 365; `hole` nil for the whole course.
+    public func adminHeatmap(days: Int, hole: Int?, cell: Int = 6) async throws -> AdminHeatmap {
+        try await send("/api/admin/heatmap?days=\(days)&cell=\(cell)" + (hole.map { "&hole=\($0)" } ?? ""))
+    }
+    /// Sends one batch of anonymous usage (auth header added when signed in). Throws on failure so the caller can
+    /// keep the batch for the next try.
+    public func postUsage(_ batch: UsageBatch) async throws {
+        let _: OK = try await send("/api/usage", method: "POST", body: batch)
+    }
     public func adminPinRequests() async throws -> [AdminPinRequest] { try await send("/api/admin/pin-requests") }
     public func reviewPinRequest(id: String, approve: Bool) async throws {
         let _: OK = try await send("/api/admin/pin-requests/\(id)/\(approve ? "approve" : "reject")", method: "POST")

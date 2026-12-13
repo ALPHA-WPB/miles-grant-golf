@@ -140,10 +140,16 @@ struct TourOverlay: View {
                         .offset(x: hole.minX, y: hole.minY)
                         .shadow(color: MG.gold.opacity(0.7), radius: 10)
                         .allowsHitTesting(false)
+                    // The card always sits wholly on screen, on the far side from the spotlight, above the dim layer
+                    // (owner, 2026-12-13: the Next button was under the black shade). Its size comes from its text,
+                    // so it is placed by alignment, not by a guessed height.
+                    let spotBelow = hole.midY > geo.size.height * 0.5
                     card(step, number: min(index, list.count - 1) + 1, of: list.count)
                         .frame(width: min(geo.size.width - 32, 380))
-                        .position(x: geo.size.width / 2,
-                                  y: hole.midY > geo.size.height * 0.5 ? max(150, hole.minY - 130) : min(geo.size.height - 150, hole.maxY + 130))
+                        .padding(.top, spotBelow ? 64 : 0)
+                        .padding(.bottom, spotBelow ? 0 : 44)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: spotBelow ? .top : .bottom)
+                        .zIndex(2)
                 }
                 .animation(.spring(response: 0.45, dampingFraction: 0.85), value: index)
                 .onAppear { TourVoice.shared.say(step.title + ". " + step.text) }

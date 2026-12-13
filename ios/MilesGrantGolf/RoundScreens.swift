@@ -116,7 +116,8 @@ struct MoreScreen: View {
             .padding(10)
             switch current {
             case "round": thisRound
-            case "history": NavigationStack { HistoryList(onShowLastRound: onShowLastRound).toolbar(.hidden, for: .navigationBar) }
+            case "history": NavigationStack { HistoryList(onShowLastRound: onShowLastRound).toolbar(.hidden, for: .navigationBar)
+                .onAppear { AppModel.shared.usageEvent("history") } }
             case "leaders": LeaderboardView()
             case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
             default: AboutView()

@@ -23,7 +23,7 @@ struct RoundSummaryView: View {
                     holeTable(r)
                     details(r)
                     if r.summary.total.holesPlayed >= 9 {
-                        Button { share = RoundShare.items(for: r) } label: {
+                        Button { share = RoundShare.items(for: r); AppModel.shared.usageEvent("share_report") } label: {
                             Label("Text or email my round", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(MGGoldButtonStyle(size: 18))

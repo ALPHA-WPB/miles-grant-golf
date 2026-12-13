@@ -1,0 +1,284 @@
+import SceneKit
+import UIKit
+import MGGKit
+import simd
+
+/// The extras that make the signature 18th (and every hole with a lake) look its best (owner, 2026-12-13):
+/// live water with sky reflections, sun glints and slow ripples, and the measured hedges from the course data.
+/// The data has no fountain, so none is drawn (accuracy over looks).
+extension HoleSceneBuilder {
+    /// Water surfaces in `rect` (local meters), each at its own measured level.
+    func waterNode(_ water: [Course3D.Feature], rect: Rect) -> (node: SCNNode, tris: Int) {
+        let parent = SCNNode()
+        parent.name = "water"
+        var tris = 0
+        let material = Self.waterMaterial()
+        for f in water {
+            for ring in f.rings where ring.count >= 3 {
+                let pts = ring.map { c -> SIMD2<Double> in let m = frame.meters(c); return SIMD2(m.x, m.y) }
+                guard pts.contains(where: { rect.contains($0.x, $0.y) }) else { continue }
+                // The lake's level: the low ground inside it (LiDAR measures the water surface), not its banks.
+                let level = Self.waterLevel(ring: pts) { ground(x: $0.x, y: $0.y) }
+                let idx = Triangulator.triangulate(pts.map { (x: $0.x, y: $0.y) })
+                guard idx.count >= 3 else { continue }
+                var verts = [SIMD3<Float>](), uvs = [SIMD2<Float>](), normals = [SIMD3<Float>]()
+                for p in pts {
+                    verts.append(SIMD3(Float(p.x), Float(level), Float(-p.y)))
+                    uvs.append(SIMD2(Float(p.x / 14), Float(-p.y / 14)))   // one ripple tile every 14 m
+                    normals.append(SIMD3(0, 1, 0))
+                }
+                // Triangulator winds counter-clockwise in (x, north); seen from above in scene axes that stays CCW.
+                let index32 = idx.map { UInt32($0) }
+                func source<T>(_ arr: [T], _ semantic: SCNGeometrySource.Semantic, _ comps: Int) -> SCNGeometrySource {
+                    SCNGeometrySource(data: arr.withUnsafeBytes { Data($0) }, semantic: semantic, vectorCount: arr.count,
+                                      usesFloatComponents: true, componentsPerVector: comps, bytesPerComponent: 4, dataOffset: 0,
+                                      dataStride: MemoryLayout<T>.stride)
+                }
+                let element = SCNGeometryElement(data: index32.withUnsafeBytes { Data($0) }, primitiveType: .triangles,
+                                                 primitiveCount: index32.count / 3, bytesPerIndex: 4)
+                let geo = SCNGeometry(sources: [source(verts, .vertex, 3), source(normals, .normal, 3), source(uvs, .texcoord, 2)],
+                                      elements: [element])
+                geo.firstMaterial = material
+                let node = SCNNode(geometry: geo)
+                node.renderingOrder = -1
+                parent.addChildNode(node)
+                tris += index32.count / 3
+            }
+        }
+        // Slow drift of the ripples (the normal map scrolls; the sky reflection stays put, like real water).
+        let drift = SCNAction.customAction(duration: 3600) { _, t in
+            let s = Float(t)
+            material.normal.contentsTransform = SCNMatrix4MakeTranslation(s * 0.011, s * 0.007, 0)
+        }
+        parent.runAction(.repeatForever(drift))
+        return (parent, tris)
+    }
+
+    /// Measured hedges: rounded green walls along their lines, on the ground the data measured under each point.
+    func hedgesNode(_ hedges: [Course3D.Feature], rect: Rect) -> (node: SCNNode, tris: Int) {
+        var mesh = ColorMesh()
+        for f in hedges {
+            guard let line = f.rings.first, line.count >= 2 else { continue }
+            let pts = line.map { c -> SIMD2<Double> in let m = frame.meters(c); return SIMD2(m.x, m.y) }
+            guard pts.contains(where: { rect.contains($0.x, $0.y) }) else { continue }
+            let h = Float(max(0.8, f.height ?? 2)), w = Float(max(0.6, f.width ?? 1.5))
+            for i in 0..<(pts.count - 1) {
+                let a = pts[i], b = pts[i + 1]
+                let za = Float(f.levels?[safe: i] ?? ground(x: a.x, y: a.y))
+                let zb = Float(f.levels?[safe: i + 1] ?? ground(x: b.x, y: b.y))
+                Self.hedge(&mesh, from: SIMD3(Float(a.x), za, Float(-a.y)), to: SIMD3(Float(b.x), zb, Float(-b.y)),
+                           height: h, width: w, seed: i)
+            }
+        }
+        let m = SCNMaterial()
+        m.lightingModel = .lambert
+        return (SCNNode(geometry: mesh.geometry(material: m)), mesh.triangleCount)
+    }
+
+    /// One hedge segment: a box with a rounded, slightly lumpy top, short pieces so the top undulates.
+    static func hedge(_ m: inout ColorMesh, from a: SIMD3<Float>, to b: SIMD3<Float>, height h: Float, width w: Float, seed: Int) {
+        let along = b - a
+        let len = simd_length(SIMD2(along.x, along.z))
+        guard len > 0.05 else { return }
+        let dir = SIMD3(along.x / len, 0, along.z / len)
+        let side = SIMD3(-dir.z, 0, dir.x) * (w / 2)
+        let pieces = max(1, Int((len / 1.6).rounded(.up)))
+        for k in 0..<pieces {
+            let t0 = Float(k) / Float(pieces), t1 = Float(k + 1) / Float(pieces)
+            let p0 = a + along * t0, p1 = a + along * t1
+            // Gentle lumps (fixed per piece, so it never flickers).
+            let lump = 0.12 * sin(Float(seed * 7 + k) * 1.7)
+            let top0 = h + lump, top1 = h + 0.12 * sin(Float(seed * 7 + k + 1) * 1.7)
+            let shade = 0.92 + 0.08 * sin(Float(seed * 3 + k) * 2.3)
+            let side1 = SIMD4<Float>(0.17 * shade, 0.33 * shade, 0.14 * shade, 1)
+            let topC = SIMD4<Float>(0.24 * shade, 0.44 * shade, 0.18 * shade, 1)
+            let shoulder: Float = 0.25   // top edges rounded in by a quarter meter
+            let inset = side * (1 - shoulder * 2 / w)
+            // Sides (base slightly into the ground so slopes never show a gap).
+            let lo0 = p0 - SIMD3(0, 0.2, 0), lo1 = p1 - SIMD3(0, 0.2, 0)
+            let up = SIMD3<Float>(0, 1, 0)
+            m.quad(lo0 + side, lo1 + side, p1 + side + up * (top1 - shoulder), p0 + side + up * (top0 - shoulder), side1)
+            m.quad(lo1 - side, lo0 - side, p0 - side + up * (top0 - shoulder), p1 - side + up * (top1 - shoulder), side1)
+            // Rounded shoulders and the flat top.
+            m.quad(p0 + side + up * (top0 - shoulder), p1 + side + up * (top1 - shoulder), p1 + inset + up * top1, p0 + inset + up * top0, topC)
+            m.quad(p1 - side + up * (top1 - shoulder), p0 - side + up * (top0 - shoulder), p0 - inset + up * top0, p1 - inset + up * top1, topC)
+            m.quad(p0 + inset + up * top0, p1 + inset + up * top1, p1 - inset + up * top1, p0 - inset + up * top0, topC)
+            if k == 0 { m.quad(lo0 - side, lo0 + side, p0 + side + up * top0, p0 - side + up * top0, side1) }
+            if k == pieces - 1 { m.quad(lo1 + side, lo1 - side, p1 - side + up * top1, p1 + side + up * top1, side1) }
+        }
+    }
+
+    /// A lake's surface level: the 30th percentile of the ground at points inside it (the banks are higher), a few
+    /// centimeters up so it covers the painted water exactly.
+    static func waterLevel(ring: [SIMD2<Double>], ground: (SIMD2<Double>) -> Double) -> Double {
+        let xs = ring.map(\.x), ys = ring.map(\.y)
+        guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max() else { return 0 }
+        let step = max(1.5, max(x1 - x0, y1 - y0) / 40)
+        var samples: [Double] = []
+        var y = y0
+        while y <= y1 {
+            var x = x0
+            while x <= x1 {
+                if inside(SIMD2(x, y), ring) { samples.append(ground(SIMD2(x, y))) }
+                x += step
+            }
+            y += step
+        }
+        if samples.isEmpty { samples = ring.map(ground) }
+        samples.sort()
+        return samples[min(samples.count - 1, Int(Double(samples.count) * 0.3))] + 0.04
+    }
+
+    static func inside(_ p: SIMD2<Double>, _ ring: [SIMD2<Double>]) -> Bool {
+        var c = false
+        var j = ring.count - 1
+        for i in ring.indices {
+            let a = ring[i], b = ring[j]
+            if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { c.toggle() }
+            j = i
+        }
+        return c
+    }
+
+    /// Dark lake water that mirrors the sky at a low angle (Fresnel), with soft sun glints and a ripple normal map.
+    static func waterMaterial() -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .blinn
+        m.diffuse.contents = UIColor(red: 0.13, green: 0.30, blue: 0.34, alpha: 1)
+        m.specular.contents = UIColor(white: 0.9, alpha: 1)
+        m.shininess = 0.9
+        m.reflective.contents = skyReflection
+        m.reflective.intensity = 0.85
+        m.fresnelExponent = 2.2
+        m.normal.contents = rippleNormals
+        m.normal.intensity = 0.55
+        m.normal.wrapS = .repeat
+        m.normal.wrapT = .repeat
+        m.normal.mipFilter = .linear
+        m.writesToDepthBuffer = true
+        return m
+    }
+
+    /// Six faces of a soft sky (blue overhead, pale at the horizon, grass-green below) for the water to reflect.
+    nonisolated(unsafe) static let skyReflection: [UIImage] = {
+        let size = CGSize(width: 64, height: 64)
+        func face(_ top: UIColor, _ bottom: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: size).image { ctx in
+                let colors = [top.cgColor, bottom.cgColor] as CFArray
+                let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
+                ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            }
+        }
+        let zenith = UIColor(red: 0.42, green: 0.62, blue: 0.86, alpha: 1)
+        let horizon = UIColor(red: 0.84, green: 0.90, blue: 0.95, alpha: 1)
+        let trees = UIColor(red: 0.20, green: 0.34, blue: 0.20, alpha: 1)
+        let up = UIGraphicsImageRenderer(size: size).image { ctx in zenith.setFill(); ctx.fill(CGRect(origin: .zero, size: size)) }
+        let down = UIGraphicsImageRenderer(size: size).image { ctx in trees.setFill(); ctx.fill(CGRect(origin: .zero, size: size)) }
+        let sideFace = face(zenith, horizon)
+        // Order: +x, -x, +y, -y, +z, -z.
+        return [sideFace, sideFace, up, down, sideFace, sideFace]
+    }()
+
+    /// A tiling ripple normal map (256 px, made once): a few crossing wave trains with whole-number frequencies.
+    nonisolated(unsafe) static let rippleNormals: UIImage = {
+        let n = 256
+        var heights = [Float](repeating: 0, count: n * n)
+        let waves: [(Float, Float, Float, Float)] = [(3, 1, 1.0, 0.0), (-2, 4, 0.7, 1.3), (5, -3, 0.45, 2.1), (1, 6, 0.35, 0.7),
+                                                     (7, 5, 0.22, 3.3), (-9, 4, 0.16, 1.9), (11, -8, 0.10, 0.4)]
+        for j in 0..<n {
+            for i in 0..<n {
+                let u = Float(i) / Float(n) * 2 * .pi, v = Float(j) / Float(n) * 2 * .pi
+                var h: Float = 0
+                for (fx, fy, a, ph) in waves { h += a * sin(fx * u + fy * v + ph) }
+                heights[j * n + i] = h
+            }
+        }
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        let strength: Float = 0.9
+        for j in 0..<n {
+            for i in 0..<n {
+                let l = heights[j * n + (i + n - 1) % n], r = heights[j * n + (i + 1) % n]
+                let d = heights[((j + n - 1) % n) * n + i], u = heights[((j + 1) % n) * n + i]
+                let nv = simd_normalize(SIMD3<Float>(-(r - l) * strength, -(u - d) * strength, 8))
+                let k = (j * n + i) * 4
+                px[k] = UInt8(max(0, min(255, (nv.x * 0.5 + 0.5) * 255)))
+                px[k + 1] = UInt8(max(0, min(255, (nv.y * 0.5 + 0.5) * 255)))
+                px[k + 2] = UInt8(max(0, min(255, (nv.z * 0.5 + 0.5) * 255)))
+            }
+        }
+        let provider = CGDataProvider(data: Data(px) as CFData)!
+        let cg = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4,
+                         space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                         provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+        return UIImage(cgImage: cg)
+    }()
+}
+
+/// Close-up detail for the hole's ground picture (owner's list A3): grass blades on the turf and grains in the sand,
+/// tiled in true meters so they stay sharp when the camera is down at eye height. Two small tiling textures (128 px)
+/// and one surface shader; colours come from the painted picture, so the measured layout never changes.
+enum GroundDetail {
+    nonisolated(unsafe) static let grass: UIImage = noise(seed: 3, blades: true)
+    nonisolated(unsafe) static let sand: UIImage = noise(seed: 7, blades: false)
+
+    static func noise(seed: Double, blades: Bool) -> UIImage {
+        let n = 128
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for j in 0..<n {
+            for i in 0..<n {
+                var v: Double
+                if blades {
+                    // Short upright blades: streaks that tile, plus a little clumping.
+                    let a = TreeTextures.valueNoise(Double(i) / 2, Double(j) / 9, 64, 14, seed)
+                    let b = TreeTextures.valueNoise(Double(i) / 8, Double(j) / 8, 16, 16, seed + 1)
+                    v = 0.62 * a + 0.38 * b
+                } else {
+                    let a = TreeTextures.hash3(Double(i), Double(j), seed)
+                    let b = TreeTextures.valueNoise(Double(i) / 6, Double(j) / 6, 21, 21, seed + 2)
+                    v = 0.55 * a + 0.45 * b
+                }
+                let g = UInt8(max(0, min(255, v * 255)))
+                let k = (j * n + i) * 4
+                px[k] = g; px[k + 1] = g; px[k + 2] = g
+            }
+        }
+        let provider = CGDataProvider(data: Data(px) as CFData)!
+        let cg = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                         shouldInterpolate: true, intent: .defaultIntent)!
+        return UIImage(cgImage: cg)
+    }
+
+    /// Adds the detail to a ground material whose picture covers `width` x `height` meters. Sandy pixels (yellow,
+    /// pale) get grains, the rest blades; it fades out with distance so far ground never shimmers.
+    static func apply(to m: SCNMaterial, width: Double, height: Double) {
+        let grassP = SCNMaterialProperty(contents: grass)
+        grassP.wrapS = .repeat; grassP.wrapT = .repeat; grassP.mipFilter = .linear
+        let sandP = SCNMaterialProperty(contents: sand)
+        sandP.wrapS = .repeat; sandP.wrapT = .repeat; sandP.mipFilter = .linear
+        m.setValue(grassP, forKey: "grassTex")
+        m.setValue(sandP, forKey: "sandTex")
+        m.setValue(NSValue(cgSize: CGSize(width: width, height: height)), forKey: "groundSize")
+        m.shaderModifiers = [.surface: """
+        #pragma arguments
+        texture2d<float> grassTex;
+        texture2d<float> sandTex;
+        float2 groundSize;
+        #pragma body
+        constexpr sampler rs(filter::linear, mip_filter::linear, address::repeat);
+        float2 meters = _surface.diffuseTexcoord * groundSize;
+        float3 c = _surface.diffuse.rgb;
+        float sandy = smoothstep(0.02, 0.10, c.r - c.g * 0.92) * smoothstep(0.25, 0.45, c.r);
+        float g1 = grassTex.sample(rs, meters / 1.6).r;
+        float g2 = grassTex.sample(rs, meters / 5.3 + 0.37).r;
+        float s1 = sandTex.sample(rs, meters / 0.9).r;
+        float grassD = 0.80 + 0.26 * g1 + 0.12 * (g2 - 0.5);
+        float sandD = 0.90 + 0.18 * s1;
+        // Blades only on green turf (not roads, paths or water), grains only on sand.
+        float grassy = smoothstep(0.01, 0.06, c.g - c.r) * (1.0 - smoothstep(0.0, 0.03, c.b - c.g * 0.95));
+        float d = mix(mix(1.0, grassD, grassy), sandD, sandy);
+        float far = smoothstep(60.0, 220.0, length(_surface.position));
+        _surface.diffuse.rgb = c * mix(d, 1.0, far);
+        """]
+    }
+}
