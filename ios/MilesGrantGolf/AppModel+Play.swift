@@ -81,7 +81,16 @@ extension AppModel {
     /// The swing button: first tap marks where you hit from; the next tap (at the ball) measures the shot and
     /// starts the next one from there.
     func markShot() {
-        guard let here = gps else { return }
+        guard let here = gps else {
+            // No usable fix yet: say so on the Lock Screen rather than doing nothing.
+            shotNotice = ("No GPS fix yet. Try again in a moment", .now)
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            refreshLiveActivity()
+            return
+        }
+        // A second tap within 10 seconds and 5 yards is the same tap (owner's P6).
+        if let m = lastMark, Date().timeIntervalSince(m.at) < 10, Geo.yards(m.spot, here) < 5 { return }
+        lastMark = (here, .now)
         usageEvent("tap_at_ball", hole: currentHole)
         // The first tap starts the round (and its Lock Screen Live Activity), on the course or not.
         if !playing {
@@ -103,10 +112,12 @@ extension AppModel {
                 UserDefaults.standard.set(yards, forKey: Self.longestKey())
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
+            shotNotice = ("✓ Shot \(list.count): \(Dist.text(yards)) · \(Dist.text(toPin ?? 0)) to pin", .now)
             func said(_ y: Int) -> String { y < 1760 ? "\(y) yards" : String(format: "%.1f miles", Double(y) / 1760) }
             speak("Shot \(list.count), \(said(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(said(toPin ?? 0)) from the pin.")
         } else {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            shotNotice = ("✓ Shot \((phoneShots[currentHole]?.count ?? 0) + 1) marked", .now)
         }
         shotFrom = here
         saveRound()
@@ -307,16 +318,31 @@ extension AppModel {
 }
 
 /// Spoken shot distances (the website uses the browser's speech; this is the same idea with the iPhone's voice).
+/// Speaks over other audio (ducking music) and while the phone is locked, so the Lock Screen shot button can read
+/// the shot out (owner's P6); needs the `audio` background mode. The session is let go after each line.
 @MainActor
-final class Speech {
+final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = Speech()
     private let synth = AVSpeechSynthesizer()
+    override init() {
+        super.init()
+        synth.delegate = self
+    }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            guard !self.synth.isSpeaking else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
     /// Sound on/off (the Play screen's Sound button), remembered.
     var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
     func stop() { synth.stopSpeaking(at: .immediate) }
     func say(_ text: String) {
         guard enabled else { return }
         synth.stopSpeaking(at: .immediate)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        try? session.setActive(true)
         let u = AVSpeechUtterance(string: text)
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
         synth.speak(u)

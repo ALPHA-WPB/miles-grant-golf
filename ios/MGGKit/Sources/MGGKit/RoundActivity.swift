@@ -36,6 +36,10 @@ public struct RoundActivityAttributes: Codable, Hashable, Sendable {
         /// Wind arrow on screen, degrees clockwise from up (toward the green).
         public var windArrow: Double?
         public var playsLike: Int?
+        /// What the last Lock Screen tap did (owner's P6), e.g. "✓ Shot 3 marked" or "✓ Shot 2: 152 yds".
+        public var notice: String?
+        /// Yards to the pin from where the last shot ended.
+        public var lastToPin: Int?
 
         public init(hole: Int, par: Int, yardages: GreenYardages, live: Bool, toPar: Int?, holesScored: Int,
                     lightning: LightningRule.Alert?) {
@@ -77,7 +81,7 @@ public struct RoundActivityAttributes: Codable, Hashable, Sendable {
             || new.live != old.live || new.lightningMiles != old.lightningMiles || new.lightningDirection != old.lightningDirection {
             return true
         }
-        if new.shotStarted != old.shotStarted || new.lastShot != old.lastShot { return true }
+        if new.shotStarted != old.shotStarted || new.lastShot != old.lastShot || new.notice != old.notice { return true }
         if abs(new.middle - old.middle) >= minYardChange { return true }
         if abs((new.shotSoFar ?? 0) - (old.shotSoFar ?? 0)) >= minYardChange { return true }
         return now.timeIntervalSince(lastSent) >= minInterval
