@@ -181,3 +181,94 @@ struct HelpScreen: View {
         .background(Color(red: 0.024, green: 0.078, blue: 0.047).ignoresSafeArea())
     }
 }
+
+/// The first open each day, even when signed in (owner, list 4 item 1): the opening picture with who is signed in,
+/// Continue, Sign out, and "Continue your last round" when one was paused or left part-played.
+struct DailyOpeningScreen: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("soundOn") private var soundOn = true
+    @AppStorage("guest") private var guest = false
+    @State private var appeared = false
+    var onContinue: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.clear.overlay { OpeningSceneView() }.clipped().ignoresSafeArea()
+            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.3),
+                                   .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
+            VStack(spacing: 14) {
+                HStack {
+                    Button {
+                        soundOn.toggle()
+                        if soundOn { OpeningSound.play("cup") }
+                    } label: {
+                        Label(soundOn ? "Sound on" : "Sound off", systemImage: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(.black.opacity(0.35), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+                VStack(spacing: -8) {
+                    Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
+                    Text("GOLF").font(.system(size: 40, weight: .heavy, design: .serif)).tracking(14).foregroundStyle(MG.gold).offset(x: 7)
+                }
+                .shadow(color: .black.opacity(0.55), radius: 8, y: 3)
+                .padding(.top, 10)
+                .opacity(appeared ? 1 : 0).offset(y: appeared ? 0 : -12)
+                .accessibilityElement(children: .ignore).accessibilityLabel("MG Golf")
+                Spacer()
+                VStack(spacing: 10) {
+                    VStack(spacing: 2) {
+                        Text(signedInLine).font(.system(size: 17, weight: .bold)).foregroundStyle(MG.cream)
+                        if let u = model.user, u.full_name?.isEmpty == false, !Self.isRelay(u.email) {
+                            Text(u.email).font(.system(size: 14)).foregroundStyle(MG.cream.opacity(0.75))
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    if let r = model.resumableRound {
+                        Button {
+                            model.continueLastRound()
+                            onContinue()
+                        } label: {
+                            VStack(spacing: 1) {
+                                Label("Continue your last round", systemImage: "arrow.uturn.forward.circle.fill")
+                                Text("\(r.holesScored) \(r.holesScored == 1 ? "hole" : "holes") scored · next is hole \(r.nextHole)")
+                                    .font(.system(size: 13, weight: .semibold))
+                            }
+                        }
+                        .buttonStyle(OpeningButtonStyle(gold: true))
+                    }
+                    Button { onContinue() } label: { Label(model.resumableRound == nil ? "Continue" : "Continue to the app", systemImage: "arrow.right.circle.fill") }
+                        .buttonStyle(OpeningButtonStyle(gold: model.resumableRound == nil))
+                    Button {
+                        if model.user != nil { Task { await model.signOut() } } else { guest = false }
+                        onContinue()
+                    } label: { Text(model.user != nil ? "Sign out" : "Sign in") }
+                        .font(.system(size: 15, weight: .bold)).foregroundStyle(MG.gold)
+                }
+                .padding(14)
+                .mgPanel(radius: 22, fill: MG.deep.opacity(0.72))
+                .padding(.bottom, 8)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 8)
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { appeared = true }
+        }
+    }
+
+    private var signedInLine: String {
+        if let u = model.user {
+            let name = u.full_name?.trimmingCharacters(in: .whitespaces)
+            return "Signed in as \(name?.isEmpty == false ? name! : u.email)"
+        }
+        return "Playing as a guest"
+    }
+
+    /// Apple's Hide My Email addresses mean nothing to the golfer.
+    static func isRelay(_ email: String) -> Bool { email.hasSuffix("privaterelay.appleid.com") }
+}
