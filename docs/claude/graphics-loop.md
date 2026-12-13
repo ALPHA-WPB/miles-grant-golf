@@ -36,9 +36,9 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
       course.json with real roofs, hedges and landscaping.
 - [~] 2. (Sharper: the hole's ground in up to 4 strips, up to 6 px/m, 8 Mpx cap.) Ground: real aerial colours blended with high-res grass detail (fairway mowing stripes, rough, green,
       collar, tee box), crisp edges between surfaces, cart paths.
-- [ ] 3. Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
+- [~] 3. (Already the 1 m LiDAR grid at 1-1.3 m mesh near the hole; 0.76 m would barely show.) Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
 - [~] 4. (Rake lines and a shaded lip in the ground picture.) Bunkers: proper lips, sand texture, rake lines.
-- [ ] 5. Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
+- [~] 5. (Rounder 80-face leaf masses, lighter, about 40% more leaf cards on near trees.) Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
