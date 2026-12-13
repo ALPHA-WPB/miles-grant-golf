@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-13T03:30:00Z",
+  "updated": "2026-12-13T03:15:00Z",
   "branch": "main",
-  "phase": "iPhone recode 2 written (Dec 13 list); compiling and screenshots after 8:30 AM Eastern",
-  "summary": "The December 13 iPhone recode is written and merged to main: fly-through between the trees with a pin orbit, the website's trees with real shadows and wind, hole 18 lake and hedges, sharper grass up close, always-on yards and miles, round starts at Tap at ball, the 1972 ball loader, the tour fix, the website's Privacy & Terms, admin members, more stats and the usage heat map, and anonymous usage sending. Next: compile, fix, screenshots of hole 18, then a TestFlight build for Richard to approve. The Watch app is untouched.",
+  "phase": "iPhone recode 2 built: build 202612130254 exported, waiting for Richard to approve the TestFlight upload",
+  "summary": "The December 13 iPhone recode is built, tested and merged to main: fly-through between the trees with a pin orbit (clear of trees on all 18 holes), the website's trees with real shadows and wind, hole 18 lake and hedges, sharper grass up close, always-on yards and miles, round starts at Tap at ball, the 1972 ball loader, the tour fix, the website's Privacy & Terms, admin members, more stats and the usage heat map, and anonymous usage sending. Build 202612130254 is exported and goes to TestFlight when Richard says so. The Watch app is untouched.",
   "milestones": [
     {
       "title": "Original iPhone + Watch app (Nov 30 to Dec 10 plan)",
@@ -80,8 +80,8 @@
     },
     {
       "title": "iPhone recode 2 (Dec 13 list, parts A to E)",
-      "state": "in progress",
-      "note": "code written and merged; not compiled yet (no builds before 8:30 AM Eastern)"
+      "state": "done",
+      "note": "merged (PRs 21, 22); all MGGKit tests pass; build 202612130254 exported, upload waits for approval"
     }
   ],
   "blockers": [
