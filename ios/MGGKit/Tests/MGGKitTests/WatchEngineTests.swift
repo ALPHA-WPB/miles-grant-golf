@@ -102,7 +102,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         let s = WatchSettings()
         #expect(s.flashWhenStopped && !s.alwaysShowAtBall && s.autoMarkOnNextSwing && !s.flashOncePerShot)
         #expect(s.voiceOn && s.muteWhenWristDown && s.microphone && s.autoSwingDetection && s.autoGreenView)
-        #expect(s.stripSpeed.seconds == 1.75)
+        #expect(s.tickerSpeed == .slow && s.tickerSpeed.secondsPerItem == 3)
         var w = s
         w.setQuickToggles(voiceMuted: true, at: t0)
         #expect(s.merged(with: w).voiceMuted)
@@ -145,7 +145,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         var now = t0
         _ = m.update(location: tee, speed: 0, at: now)
         #expect(m.screen == .tee)
-        #expect(m.showsAtBall)
+        #expect(m.showsBallHere)
         // Tee shot.
         m.shotStarted(at: tee)
         #expect(m.screen == .moving)
@@ -254,22 +254,6 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         let drive = ShotCallout.make(shotNumber: 1, from: h.tee(.mens).coordinate, ball: ball, hole: h, playsLike: nil,
                                      clubs: ClubDistances())
         #expect(drive.title.hasPrefix(h.par >= 4 ? "Drive, " : "Shot 1, "))
-    }
-
-    @Test func stripRotatesAndPausesOnSwipe() {
-        var r = StripRotator(count: 3, interval: 1.75, start: t0)
-        #expect(r.index(at: t0) == 0)
-        #expect(r.index(at: t0 + 1.8) == 1)
-        #expect(r.index(at: t0 + 3.6) == 2)
-        #expect(r.index(at: t0 + 5.3) == 0)
-        r.swipe(to: 2, at: t0 + 6)
-        #expect(r.index(at: t0 + 15) == 2)          // paused 10 s
-        #expect(r.index(at: t0 + 16.1) == 2)
-        #expect(r.index(at: t0 + 17.8) == 0)
-        var off = StripRotator(count: 3, interval: nil, start: t0)
-        #expect(off.index(at: t0 + 100) == 0)
-        off.swipe(to: 1, at: t0)
-        #expect(off.index(at: t0 + 100) == 1)
     }
 
     @Test func fixQuality() {
@@ -487,10 +471,10 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         #expect(b.currentHole == 7)
         let back = a.merge(b.message(from: .phone))
         #expect(!back.contains(.hole))
-        var s = WatchSettings(editedAt: t0 + 100); s.stripSpeed = .slow
+        var s = WatchSettings(editedAt: t0 + 100); s.tickerSpeed = .fast
         b.settings = s
         a.merge(b.message(from: .phone))
-        #expect(a.settings.stripSpeed == .slow)
+        #expect(a.settings.tickerSpeed == .fast)
     }
 
     @Test func aLaterRoundReplacesAnOlderOne() {

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T15:45:00Z",
+  "updated": "2026-12-13T17:30:00Z",
   "branch": "main",
   "phase": "iPhone recode 2 built: build 202612130254 exported, waiting for Richard to approve the TestFlight upload",
   "summary": "The December 13 iPhone recode is built, tested and merged to main: fly-through between the trees with a pin orbit (clear of trees on all 18 holes), the website's trees with real shadows and wind, hole 18 lake and hedges, sharper grass up close, always-on yards and miles, round starts at Tap at ball, the 1972 ball loader, the tour fix, the website's Privacy & Terms, admin members, more stats and the usage heat map, and anonymous usage sending. Build 202612130254 is exported and goes to TestFlight when Richard says so. The Watch app is untouched.",
@@ -82,6 +82,11 @@
       "title": "iPhone recode 2 (Dec 13 list, parts A to E)",
       "state": "done",
       "note": "merged (PRs 21, 22); all MGGKit tests pass; build 202612130254 exported, upload waits for approval"
+    },
+    {
+      "title": "Watch changes A1-A12 (Dec 13 test feedback)",
+      "state": "done",
+      "note": "pin distance, Ball here, ticker, grass + glass, big labeled buttons and Back, simple scorecard, 8 s auto-return, map markers, NAIP aerial photos, permission explainers, swing-only microphone; MGGKit 197 tests"
     }
   ],
   "blockers": [
@@ -99,8 +104,8 @@
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-12T22:05:00Z",
-      "detail": "watchOS simulator, 0 warnings (Swift 6)"
+      "at": "2026-12-13T17:30:00Z",
+      "detail": "watchOS simulator, Watch target 0 warnings (Swift 6)"
     },
     "device": {
       "result": "pass",
@@ -109,23 +114,27 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-13T15:22:00Z",
-      "detail": "Release archive 202612131519 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-13T17:20:00Z",
+      "detail": "Release archive 202612131712 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
     }
   },
   "tests": {
-    "passed": 162,
+    "passed": 197,
     "failed": 0,
-    "at": "2026-12-12T22:00:00Z"
+    "at": "2026-12-13T17:30:00Z"
   },
   "xcode": "26.6",
   "minimumOS": {
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612131519 uploaded 2026-12-13, VALID and in beta testing (internal group): satellite photo ground, river, bunkers, greens, trees, sky, real sun",
+  "testflight": "Build 202612131712 uploaded 2026-12-13, VALID and in beta testing (internal group): Watch changes A1-A12",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
+    {
+      "at": "2026-12-13T17:30:00Z",
+      "text": "Watch changes A1-A12 built (pin distance, Ball here, ticker, grass + 90% glass, labeled buttons + Back, simple scorecard, 8 s auto-return, map markers, NAIP aerial photos, permission explainers, swing-only microphone, iPhone ticker + Privacy settings). Screenshot matrix 7 sizes x 2 text sizes in ios/AppStore/watch-matrix. TestFlight 202612131712 VALID, in beta testing (internal)."
+    },
     "2026-12-13: graphics loop PRs 29-34 (sharper ground, sky dome + real sun, satellite photo ground, bunker rakes, greens, trees, water sheen); TestFlight 202612131508 and 202612131519 VALID",
     {
       "at": "2026-12-13T13:20:00Z",
@@ -305,12 +314,18 @@
     }
   ],
   "watchTryOnCourse": [
-    "Swing auto-marking: hit a few shots without touching the Watch; each should show 'Shot N marked · Undo'. Practice swings next to the ball should not add shots.",
-    "At ball: walk to your ball and stop; the At ball button flashes gold. Tap it (or just swing) and the Watch shows and says the last shot's distance, e.g. 'Drive, 247 yards'.",
-    "Green view: walk onto a green; the slope map (3-inch bands, true scale), arrows and the estimated break line to the pin appear by themselves.",
-    "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
-    "Scoring card: walk off the green; the Watch asks '5 on Hole 7?' with the shots and putts it counted. Adjust with + and -, then Save.",
-    "Sound check (beta): after a full swing the result shows Pure, Good, Thin or Fat. Tell Claude if it is wrong a lot."
+    "Pin distance: matches the website's pin for the hole (green center if none); far from the course it shows miles, e.g. '2.0 MILES TO PIN'.",
+    "Ball here: tap at your ball before you swing, swing, walk to the next ball and tap again; the Watch shows and says the last shot. Tapping again after the swing instead (within 2 min, same spot) must not add a shot.",
+    "Ball here pulses gold when you stop near your ball (Flash when you stop).",
+    "Ticker: scrolls right to left, readable in sun; touch and hold pauses it. Try Slow/Medium/Fast/Off on the iPhone.",
+    "Grass + glass: every number readable in direct sun; lightning red edge clearly visible over the grass; grass stays in wrist-down Always-On.",
+    "Auto-return: leave Map, Scorecard or Round alone 8 s, it goes back to the main screen; turning the Crown on the map keeps it. Leave the score card 8 s: main screen says 'Hole N: S saved'.",
+    "Green view stays while you're on the green and goes away after you walk off.",
+    "Satellite map shows the aerial photo with and without a connection (airplane mode); your blue dot and shot dots sit in the right places.",
+    "Permission screens at first launch (Location) and first round start (Health, Motion, Microphone, Notifications): one Continue button each, then Apple's prompt.",
+    "Microphone start-up: after a few full swings the sound grade appears (Pure/Good/Thin/Fat). If it never does, the microphone may start too late in the backswing or not with the wrist down: tell Claude (don't switch back to round-long listening).",
+    "Deny each permission once: Microphone off -> only the sound grade and sound-based practice-swing filter stop; Motion off -> only auto swing detection stops, moving/stopped from GPS speed; Health off -> record what stops with the wrist down.",
+    "iPhone > Apple Watch settings > Privacy shows 'Declined' for anything you said no to, with an Open Settings button."
   ],
   "watch3DMemory": {
     "device": "Apple Watch SE 3 (40mm) simulator, watchOS 27.2",
@@ -336,5 +351,31 @@
       "18": 25.0
     },
     "note": "App footprint with the 3D map open on each hole, 6 s after switching. The simulator reports no memory limit (available 0), so MemoryProbe.reserveMB = 45 is checked against os_proc_available_memory only on a real Watch; at about 25 MB the app is far below any watchOS limit."
+  },
+  "watchChanges2026-12-13": {
+    "specGaps": [
+      "Satellite showed a drawn map: watchOS MapKit has no imagery style (MKImageryMapConfiguration is unavailable on watchOS; SwiftUI .imagery draws the standard map). Now bundled USDA NAIP aerial photos (public domain, USDA FSA, via USGS The National Map), with and without a connection; MapKit terms don't allow storing snapshots, so the iPhone doesn't send any.",
+      "3D map had no golfer or shot markers; satellite had no shot markers. All three maps now show the pulsing blue golfer dot and numbered shots joined by a line.",
+      "Map and Round pages were reachable only by Crown or swipe. Now labeled buttons everywhere (Scorecard, Map on the main page; Round on the Scorecard page) and a big Back on each.",
+      "Microphone listened for the whole round (rolling buffer). Now opened only from a full backswing start until the swing is checked (max 3.5 s).",
+      "Swing classifier is calibrated only on synthetic traces; mic with the wrist down not verified (real watch).",
+      "Penalty +1 and previous/next hole were on the old scorecard page; now Penalty +1 is on Scorecard and previous/next hole on Round.",
+      "Notifications (lightning) is also a system prompt; it got its own explainer.",
+      "Image tiles from the NAIP service come back square in degrees (more latitude than asked); the photo tool corrects it, checked against the course shapes."
+    ],
+    "decisions": [
+      "Glass bubbles are 90% black, not 60%: at 60% the red back distance reaches only about 4:1 over the brightest grass (blurred luminance 0.134), so the 7:1 sun rule fails. 90% passes for gold, white, light blue, red and gray (MGGKit test).",
+      "Location explainer at first app open; Health, Motion, Microphone, Notifications at first round start (QUESTIONS 47).",
+      "Satellite = bundled NAIP photos online and offline (QUESTIONS 46).",
+      "End-of-hole card left 8 s saves the score as shown and toasts 'Hole N: S saved'; green view only closes when GPS shows the golfer off the green, or with its Back button."
+    ],
+    "permissionPrompts": "On watchOS: Location (CLLocationManager when-in-use), Health (HKHealthStore, needed for the workout session), Motion & Fitness (CMMotionActivityManager / CMBatchedSensorManager; plain CMMotionManager device motion prompts nothing), Microphone (AVAudioApplication record permission), Notifications (UNUserNotificationCenter).",
+    "memory": {
+      "device": "Apple Watch 40mm simulator, watchOS 27.2",
+      "3dMapFootprintMBMax": 32.0,
+      "satelliteFootprintMBMax": 28.8,
+      "note": "Grass 1152x1152 px decodes to 5.3 MB, hole photos at most 2.5 MB (one at a time). 3D map walk across 18 holes peaked at 32.0 MB (was 25.0 MB before grass + photos); MemoryProbe.reserveMB 45 unchanged."
+    },
+    "warnings": "Watch target 0 warnings. The embedded iPhone build shows 'nonisolated(unsafe) is unnecessary' and SceneKit Sendable warnings in CourseShowpiece/SkyDome/TreeTextures (iPhone graphics loop files, left to that thread)."
   }
 }

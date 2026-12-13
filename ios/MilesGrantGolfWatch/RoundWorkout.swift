@@ -116,9 +116,20 @@ final class RoundWorkout: NSObject {
         await donateActionButtonIntent()
     }
 
-    private func requestAuthorization() async {
+    func requestAuthorization() async {
         try? await store.requestAuthorization(toShare: shareTypes, read: readTypes)
     }
+
+    /// Whether Apple's Health prompt for the workout is still to come.
+    func needsAuthorization() async -> Bool {
+        guard Self.isAvailable else { return false }
+        let status = try? await store.statusForAuthorizationRequest(toShare: shareTypes, read: readTypes)
+        return status == .shouldRequest
+    }
+
+    /// Whether saving the golf workout is allowed (Health only tells about sharing, not reading).
+    var isWorkoutAllowed: Bool { store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized }
+    var wasWorkoutDeclined: Bool { store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingDenied }
 
     private func attach(_ session: HKWorkoutSession) {
         let builder = session.associatedWorkoutBuilder()

@@ -1,17 +1,23 @@
 import SwiftUI
 import MGGKit
 
-/// The website's look on the wrist: dark background, gold (#D4AF37) accents. Distances are colour-coded the same way
-/// on every screen: front blue, middle white, back red.
+/// The Watch's look: close-up grass on every page, and dark smoked-glass bubbles behind every piece of text, number,
+/// icon and button so the grass never gets in the way. White text with gold (#D4AF37) accents, bold weights. Distances
+/// are colour-coded the same way everywhere: front bright light blue, middle white, back bright red.
+/// The colours come from MGGKit's WatchPalette, whose tests check 7:1 contrast over the brightest grass.
 enum WatchTheme {
-    static let gold = Color(red: 0.831, green: 0.686, blue: 0.216)
+    static func color(_ c: RGB) -> Color { Color(red: c.r, green: c.g, blue: c.b) }
+
+    static let gold = color(WatchPalette.gold)
+    static let front = color(WatchPalette.front)
+    static let middle = Color.white
+    static let back = color(WatchPalette.back)
+    /// Secondary text (already readable on the glass; never plain white at low opacity).
+    static let dim = color(WatchPalette.secondary)
+    static let warn = color(WatchPalette.warn)
+    /// Behind maps while they load.
     static let background = Color(red: 0.035, green: 0.06, blue: 0.045)
     static let panel = Color.white.opacity(0.08)
-    static let front = Color(red: 0.42, green: 0.72, blue: 1.0)
-    static let middle = Color.white
-    static let back = Color(red: 1.0, green: 0.42, blue: 0.40)
-    static let dim = Color.white.opacity(0.62)
-    static let warn = Color(red: 1.0, green: 0.27, blue: 0.23)
 
     /// Green-view heat map: one colour per 3-inch band, low (blue-green) to high (orange). Fixed, never stretched.
     static let bands: [Color] = [
@@ -27,6 +33,54 @@ enum WatchTheme {
     static let tee = Color(red: 0.30, green: 0.62, blue: 0.30)
     static let bunker = Color(red: 0.88, green: 0.80, blue: 0.58)
     static let water = Color(red: 0.16, green: 0.42, blue: 0.70)
+
+    /// The golfer's "you are here" dot on every map.
+    static let here = Color(red: 0.16, green: 0.52, blue: 1.0)
+
+    /// Smallest tap target (points).
+    static let minTap: CGFloat = 44
+}
+
+/// Close-up turf filling the page edge to edge (an original texture made by ios/tools/make_grass.swift). Stays on in
+/// Always-On; watchOS dims it as usual.
+struct GrassBackground: View {
+    var body: some View {
+        Image("Grass")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFill()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+    }
+}
+
+/// Dark smoked glass: background blur, a heavy black tint, and a thin light edge so it reads as glass.
+struct GlassShape<S: InsettableShape>: ViewModifier {
+    let shape: S
+    var tint: Double = WatchPalette.bubbleTint
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(Color.black.opacity(tint))
+                }
+            }
+            .overlay(shape.strokeBorder(Color.white.opacity(WatchPalette.bubbleEdge), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// A glass capsule round this view (with a little padding).
+    func glassCapsule(h: CGFloat = 8, v: CGFloat = 3) -> some View {
+        padding(.horizontal, h).padding(.vertical, v).modifier(GlassShape(shape: Capsule()))
+    }
+
+    /// A rounded glass panel round this view.
+    func glassPanel(radius: CGFloat = 14, padding p: CGFloat = 6) -> some View {
+        padding(p).modifier(GlassShape(shape: RoundedRectangle(cornerRadius: radius, style: .continuous)))
+    }
 }
 
 /// A number that must fit its space: one line, shrinking rather than wrapping or running under a corner.
@@ -67,15 +121,15 @@ struct FrontBackRow: View {
             if let middle { label("M", middle, WatchTheme.middle) }
             label("B", back, WatchTheme.back)
         }
-        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Front \(front), \(middle.map { "middle \($0), " } ?? "")back \(back)")
     }
 
     private func label(_ k: String, _ v: Int, _ c: Color) -> some View {
         HStack(spacing: 2) {
-            Text(k).font(.system(size: min(size, 26) * 0.7, weight: .medium)).foregroundStyle(c.opacity(0.8))
-            Text("\(v)").font(.system(size: min(size, 26), weight: .semibold, design: .rounded).monospacedDigit())
+            Text(k).font(.system(size: min(size, 26) * 0.72, weight: .bold)).foregroundStyle(c)
+            Text(WatchDistance(yards: Double(v)).short)
+                .font(.system(size: min(size, 26), weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(c)
         }
         .lineLimit(1)
@@ -87,7 +141,7 @@ struct FrontBackRow: View {
 struct WindBadge: View {
     let wind: Wind
     let holeBearing: Double
-    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 14
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 15
 
     var body: some View {
         HStack(spacing: 3) {
@@ -97,7 +151,7 @@ struct WindBadge: View {
             Text("\(Int(wind.mph.rounded()))").monospacedDigit()
             Text("mph").foregroundStyle(WatchTheme.dim)
         }
-        .font(.system(size: min(size, 20), weight: .semibold, design: .rounded))
+        .font(.system(size: min(size, 20), weight: .bold, design: .rounded))
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .accessibilityElement(children: .ignore)
@@ -105,7 +159,57 @@ struct WindBadge: View {
     }
 }
 
-/// A full-width bottom button (the only thing allowed at the bottom, so nothing sits in the curved corners).
+/// A big navigation button with a picture and a word (older golfers: never an icon alone), on glass, at least 44 pt.
+struct NavButton: View {
+    let title: String
+    let systemImage: String
+    var stacked = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if stacked {
+                    VStack(spacing: 1) {
+                        Image(systemName: systemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(WatchTheme.gold)
+                        Text(title).font(.system(.footnote, design: .rounded).weight(.bold))
+                    }
+                } else {
+                    // With very large text, the word wins over the picture.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) {
+                            Image(systemName: systemImage).font(.system(size: 16, weight: .bold)).foregroundStyle(WatchTheme.gold)
+                            Text(title).font(.system(.body, design: .rounded).weight(.bold)).fixedSize()
+                        }
+                        Text(title).font(.system(.body, design: .rounded).weight(.bold))
+                    }
+                }
+            }
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
+            .contentShape(Rectangle())
+            .modifier(GlassShape(shape: RoundedRectangle(cornerRadius: 14, style: .continuous)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+}
+
+/// The large, clearly labeled Back button on every page opened from a button. Full width, so it is also the only
+/// thing allowed at the bottom of a page (nothing sits in the curved corners).
+struct BackButton: View {
+    var title = "Back"
+    let action: () -> Void
+
+    var body: some View {
+        NavButton(title: title, systemImage: "chevron.backward", stacked: false, action: action)
+            .accessibilityHint("Goes back to the main screen")
+    }
+}
+
+/// A full-width action button (gold when it's the main action).
 struct BottomButton: View {
     let title: String
     var systemImage: String?
@@ -120,16 +224,21 @@ struct BottomButton: View {
                 if let systemImage { Image(systemName: systemImage) }
                 Text(title).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .frame(maxWidth: .infinity)
+            .font(.system(.body, design: .rounded).weight(.bold))
+            .foregroundStyle(prominent ? Color.black : Color.white)
+            .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
+            .background(prominent ? AnyShapeStyle(WatchTheme.gold) : AnyShapeStyle(Color.black.opacity(WatchPalette.bubbleTint)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(WatchPalette.bubbleEdge)))
         }
-        .buttonStyle(.borderedProminent)
-        .tint(prominent ? WatchTheme.gold : Color.white.opacity(0.18))
-        .foregroundStyle(prominent ? Color.black : Color.white)
-        .shadow(color: WatchTheme.gold.opacity(pulsing && glow ? 0.9 : 0), radius: pulsing && glow ? 10 : 0)
+        .buttonStyle(.plain)
+        .shadow(color: WatchTheme.gold.opacity(pulsing && glow ? 0.95 : 0), radius: pulsing && glow ? 10 : 0)
         .scaleEffect(pulsing && glow ? 1.04 : 1)
-        .onAppear { if pulsing { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { glow = true } } }
-        .onChange(of: pulsing) { _, on in
-            if on { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { glow = true } } else { glow = false }
-        }
+        .onAppear { if pulsing { startGlow() } }
+        .onChange(of: pulsing) { _, on in if on { startGlow() } else { glow = false } }
+    }
+
+    private func startGlow() {
+        withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { glow = true }
     }
 }

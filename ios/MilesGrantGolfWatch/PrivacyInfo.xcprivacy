@@ -6,6 +6,15 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
+	<!--
+	Collected = sent off the device (Apple's definition). Not listed, because none of it leaves the watch and phone:
+	- Audio: the shot sound check opens the microphone only around a full swing, measures the impact sound in
+	  memory and erases it at once. It is never written to a file or sent to the phone, the server or anyone else,
+	  and nothing is speech-processed. Only the grade (e.g. "Pure") is kept with the shot.
+	- Motion: swing detection runs on the watch; samples are not kept or sent.
+	- Health and fitness: heart rate, calories and steps go to HealthKit on the user's devices only.
+	Precise location is listed to match the app's privacy label: a course admin setting today's pin sends it (from the phone).
+	-->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>

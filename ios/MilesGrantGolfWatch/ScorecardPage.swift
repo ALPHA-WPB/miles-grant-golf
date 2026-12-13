@@ -1,7 +1,8 @@
 import SwiftUI
 import MGGKit
 
-/// End-of-hole card: "5 on Hole 7?" with − / + and Save. Says what was counted ("3 shots + 2 putts").
+/// End-of-hole card: "5 on Hole 7?" with − / + and Save. Says what was counted ("3 shots + 2 putts"). Left alone
+/// for 8 seconds it saves what it shows and the main screen says "Hole 7: 5 saved" (A9).
 struct HoleCardView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -17,10 +18,7 @@ struct HoleCardView: View {
         ScrollView {
             VStack(spacing: 6) {
                 FitText("\(strokes) on Hole \(hole)?", size: 22, weight: .bold, color: WatchTheme.gold)
-                Stepper(value: $strokes, in: 1...HoleCard.maxStrokes) {
-                    FitText("\(strokes)", size: 34, weight: .bold).frame(maxWidth: .infinity)
-                }
-                .accessibilityLabel("Strokes \(strokes)")
+                CountRow(title: "Strokes", value: $strokes, range: 1...HoleCard.maxStrokes, big: true)
                 if let g = model.guess(for: hole) {
                     Text(g.breakdown).font(.footnote).foregroundStyle(WatchTheme.dim)
                         .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
@@ -39,40 +37,43 @@ struct HoleCardView: View {
                     dismiss()
                 }
             }
+            .glassPanel(radius: 16, padding: 6)
             .scenePadding(.horizontal)
         }
         .onAppear(perform: load)
+        .onChange(of: draft) { _, d in model.cardDraft = d; model.touch() }
+    }
+
+    private var draft: WatchModel.CardDraft {
+        .init(hole: hole, strokes: strokes, putts: putts, penalties: penalties, fairway: fairway, gir: gir)
     }
 
     private func load() {
         guard !loaded else { return }
         loaded = true
-        if let c = model.sync.cards.cards[hole] {
-            strokes = c.strokes; putts = c.putts ?? 0; penalties = c.penalties; fairway = c.fairwayHit; gir = c.greenInRegulation
-        } else if let g = model.guess(for: hole) {
-            strokes = g.strokes; putts = g.putts; penalties = g.penalties; fairway = g.fairwayHit; gir = g.greenInRegulation
-        } else {
-            strokes = model.course.hole(hole)?.par ?? 4
-        }
+        let d = model.defaultDraft(for: hole)
+        strokes = d.strokes; putts = d.putts; penalties = d.penalties; fairway = d.fairway; gir = d.gir
+        model.cardDraft = d
     }
 }
 
-/// "Putts  − 2 +".
+/// "Putts  − 2 +", with 44-point buttons.
 struct CountRow: View {
     let title: String
     @Binding var value: Int
     let range: ClosedRange<Int>
+    var big = false
 
     var body: some View {
-        HStack(spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(WatchTheme.dim).lineLimit(1).minimumScaleFactor(0.6)
-            Spacer(minLength: 2)
-            Button { value = max(range.lowerBound, value - 1) } label: { Image(systemName: "minus") }
-                .buttonStyle(.bordered).frame(width: 36).accessibilityLabel("Fewer \(title.lowercased())")
-            Text("\(value)").font(.system(.body, design: .rounded).weight(.bold)).monospacedDigit()
-                .frame(minWidth: 22).lineLimit(1).minimumScaleFactor(0.6)
-            Button { value = min(range.upperBound, value + 1) } label: { Image(systemName: "plus") }
-                .buttonStyle(.bordered).frame(width: 36).accessibilityLabel("More \(title.lowercased())")
+        VStack(spacing: 1) {
+            Text(title).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(WatchTheme.dim)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 4) {
+                RoundButton(icon: "minus", label: "Fewer \(title.lowercased())") { value = max(range.lowerBound, value - 1) }
+                Text("\(value)").font(.system(big ? .title2 : .body, design: .rounded).weight(.bold)).monospacedDigit()
+                    .frame(minWidth: 26, maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.6)
+                RoundButton(icon: "plus", label: "More \(title.lowercased())") { value = min(range.upperBound, value + 1) }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityValue("\(value)")
@@ -94,88 +95,61 @@ struct YesNoRow: View {
     }
 
     private func choice(_ v: Bool, _ icon: String) -> some View {
-        Button { value = value == v ? nil : v } label: { Image(systemName: icon) }
-            .buttonStyle(.bordered)
-            .tint(value == v ? WatchTheme.gold : nil)
-            .frame(width: 36)
-            .accessibilityLabel("\(title) \(v ? "yes" : "no")")
+        RoundButton(icon: icon, label: "\(title) \(v ? "yes" : "no")", selected: value == v) { value = value == v ? nil : v }
             .accessibilityAddTraits(value == v ? .isSelected : [])
     }
 }
 
-/// Scorecard page: the current hole (strokes, putts, +1 penalty) and a compact round summary.
+/// A 44-point round glass button with a symbol (gold when selected).
+struct RoundButton: View {
+    let icon: String
+    let label: String
+    var selected = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .heavy))
+                .foregroundStyle(selected ? Color.black : .white)
+                .frame(width: WatchTheme.minTap, height: WatchTheme.minTap)
+                .background(selected ? AnyShapeStyle(WatchTheme.gold) : AnyShapeStyle(Color.white.opacity(0.16)), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Scorecard (A8): just the score against par, big, and "41 strokes · thru 9". No grid. Buttons to score the hole,
+/// add a penalty and open the round page, and a big Back.
 struct ScorecardPage: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         let n = model.currentHole
-        let card = model.sync.cards.cards[n]
-        let g = model.guess(for: n)
+        let summary = ScoreSummary(cards: model.sync.cards, course: model.course)
         ScrollView {
             VStack(spacing: 6) {
-                HStack(spacing: 6) {
-                    Button { model.step(-1) } label: { Image(systemName: "chevron.left") }
-                        .buttonStyle(.bordered).frame(width: 36).accessibilityLabel("Previous hole")
-                    VStack(spacing: 0) {
-                        FitText("\(card?.strokes ?? g?.strokes ?? 0)", size: 34, weight: .bold)
-                        Text(card == nil ? "so far" : "saved").font(.caption2).foregroundStyle(WatchTheme.dim)
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    .frame(maxWidth: .infinity)
-                    Button { model.step(1) } label: { Image(systemName: "chevron.right") }
-                        .buttonStyle(.bordered).frame(width: 36).accessibilityLabel("Next hole")
-                }
-                if let g {
-                    Text(g.breakdown).font(.footnote).foregroundStyle(WatchTheme.dim)
+                VStack(spacing: 0) {
+                    FitText(summary.holes == 0 ? "–" : summary.toParText, size: 52, weight: .heavy,
+                            color: summary.toPar < 0 ? WatchTheme.front : summary.toPar > 0 ? WatchTheme.back : .white)
+                    Text(summary.holes == 0 ? "No holes yet" : summary.detail)
+                        .font(.system(.body, design: .rounded).weight(.bold))
+                        .foregroundStyle(.white)
                         .lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.center)
                 }
-                Button { model.addPenalty() } label: {
-                    Label("+1 penalty", systemImage: "drop.triangle").frame(maxWidth: .infinity)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                }
-                .buttonStyle(.bordered)
-                RoundSummaryGrid()
-                BottomButton(title: card == nil ? "Score hole \(n)" : "Edit hole \(n)", systemImage: "pencil") {
-                    model.openCard(n)
-                }
+                .frame(maxWidth: .infinity)
+                .glassPanel(radius: 18, padding: 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(summary.spoken)
+                BottomButton(title: model.sync.cards.cards[n] == nil ? "Score hole \(n)" : "Change hole \(n)",
+                             systemImage: "pencil") { model.openCard(n) }
+                NavButton(title: "Penalty +1", systemImage: "drop.triangle.fill", stacked: false) { model.addPenalty() }
+                NavButton(title: "Round", systemImage: "figure.golf", stacked: false) { model.page = .round }
+                BackButton { model.page = .main }
             }
             .scenePadding(.horizontal)
         }
-        .pageToolbar(model.holeTitle)
-        .containerBackground(WatchTheme.background.gradient, for: .tabView)
-    }
-}
-
-/// Thru / total / to par, and the holes as small chips.
-struct RoundSummaryGrid: View {
-    @Environment(WatchModel.self) private var model
-
-    var body: some View {
-        let cards = model.sync.cards.cards
-        let total = cards.values.reduce(0) { $0 + $1.strokes }
-        VStack(spacing: 4) {
-            FitText(cards.isEmpty ? "No holes scored" :
-                        "Thru \(cards.count) · \(total) · \(RoundSummary.toParText(model.toPar ?? 0))",
-                    size: 15, weight: .semibold, color: WatchTheme.gold)
-            let cols = Array(repeating: GridItem(.flexible(), spacing: 2), count: 6)
-            LazyVGrid(columns: cols, spacing: 2) {
-                ForEach(1...18, id: \.self) { h in
-                    let s = cards[h]?.strokes
-                    let par = model.course.hole(h)?.par ?? 4
-                    VStack(spacing: 0) {
-                        Text("\(h)").font(.system(size: 8)).foregroundStyle(WatchTheme.dim)
-                        Text(s.map(String.init) ?? "·").font(.system(.caption2, design: .rounded).weight(.bold)).monospacedDigit()
-                            .foregroundStyle(s.map { $0 < par ? WatchTheme.front : $0 > par ? WatchTheme.back : .white } ?? WatchTheme.dim)
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.5)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 1)
-                    .background(h == model.currentHole ? WatchTheme.gold.opacity(0.25) : WatchTheme.panel,
-                                in: RoundedRectangle(cornerRadius: 4))
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(cards.isEmpty ? "No holes scored" : "\(cards.count) holes, \(total) strokes")
-        }
+        .pageToolbar("Scorecard")
     }
 }

@@ -12,6 +12,11 @@ import MGGKit
 final class SwingSensors: @unchecked Sendable {
     /// Detections, on the main actor, with the wall-clock time of impact.
     var onSwing: (@MainActor (SwingDetection, Date) -> Void)?
+    /// A full backswing just started (systemUptime), from the live 100 Hz stream: opens the microphone for this swing.
+    var onBackswing: (@MainActor (Double) -> Void)?
+    /// Live backswing trigger (only touched on `queue`).
+    private final class Trigger: @unchecked Sendable { var t = BackswingTrigger() }
+    private let trigger = Trigger()
 
     private let engine = SwingEngine()
     private let batched = CMBatchedSensorManager()
@@ -61,6 +66,16 @@ final class SwingSensors: @unchecked Sendable {
                     }
                 } catch {}
             })
+            // The batches above arrive a second at a time: too late to open the microphone in the backswing. A live
+            // 100 Hz device-motion stream alongside only watches for the backswing start.
+            if legacy.isDeviceMotionAvailable {
+                legacy.deviceMotionUpdateInterval = 1.0 / 100
+                legacy.startDeviceMotionUpdates(to: queue) { [weak self] d, _ in
+                    guard let d, let self else { return }
+                    self.live(MotionSample(t: d.timestamp, rx: d.rotationRate.x, ry: d.rotationRate.y, rz: d.rotationRate.z,
+                                           gx: d.gravity.x, gy: d.gravity.y, gz: d.gravity.z, ax: 0, ay: 0, az: 0))
+                }
+            }
         } else if legacy.isDeviceMotionAvailable {
             legacy.deviceMotionUpdateInterval = 1.0 / 100
             // Batches of 25 (a quarter second); the handler runs on one serial queue.
@@ -68,9 +83,11 @@ final class SwingSensors: @unchecked Sendable {
             let batch = Batch()
             legacy.startDeviceMotionUpdates(to: queue) { [weak self] d, _ in
                 guard let d else { return }
-                batch.motion.append(MotionSample(t: d.timestamp, rx: d.rotationRate.x, ry: d.rotationRate.y, rz: d.rotationRate.z,
-                                           gx: d.gravity.x, gy: d.gravity.y, gz: d.gravity.z,
-                                           ax: d.userAcceleration.x, ay: d.userAcceleration.y, az: d.userAcceleration.z))
+                let sample = MotionSample(t: d.timestamp, rx: d.rotationRate.x, ry: d.rotationRate.y, rz: d.rotationRate.z,
+                                          gx: d.gravity.x, gy: d.gravity.y, gz: d.gravity.z,
+                                          ax: d.userAcceleration.x, ay: d.userAcceleration.y, az: d.userAcceleration.z)
+                self?.live(sample)
+                batch.motion.append(sample)
                 // No separate accelerometer here: total acceleration from device motion, at the same 100 Hz.
                 batch.accel.append(AccelSample(t: d.timestamp, x: d.userAcceleration.x + d.gravity.x,
                                                y: d.userAcceleration.y + d.gravity.y, z: d.userAcceleration.z + d.gravity.z))
@@ -83,7 +100,15 @@ final class SwingSensors: @unchecked Sendable {
         }
     }
 
+    /// One live sample (on `queue`): tell the model as soon as a backswing starts.
+    private func live(_ s: MotionSample) {
+        guard let t = trigger.t.feed([s]) else { return }
+        // Sample time and systemUptime share the same clock.
+        Task { @MainActor [weak self] in self?.onBackswing?(t) }
+    }
+
     func stop() {
+        trigger.t.reset()
         tasks.forEach { $0.cancel() }
         tasks = []
         batched.stopDeviceMotionUpdates()

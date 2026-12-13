@@ -54,6 +54,17 @@ Write answers on the `Answer:` lines (or reply in the project thread and Claude 
 43. **Microphone with the wrist down.** The sound check listens with the Watch microphone during a round. Apple does not document how well it hears with the wrist down at address. Default: keep it on; Claude checks the first rounds' results and turns it off by default if it rarely hears the strike. Answer:
 44. **Satellite map on the Watch.** The Watch's satellite style uses Apple Maps imagery, which needs signal (through the iPhone or the Watch's own Wi-Fi/LTE), for the same licence reason as question 41. With no signal, the Drawing style always works. Default: keep it so. Answer:
 
+## Watch changes A1–A12 (2026-12-13)
+
+45. **Glass bubble darkness.** The spec says about 60% black, and also 7:1 contrast over the brightest grass. At 60% the bright red "back" distance only reaches about 4:1 over the brightest blades, so the bubbles are 90% black (still smoked glass with blur and a 20% white edge). Default: 90%, so the 7:1 sun rule holds (checked by MGGKit tests). Answer:
+46. **Satellite map photo source.** Supersedes 44. Apple's satellite imagery is not available on watchOS (MapKit's imagery style draws the standard map there), and Apple's terms don't allow the iPhone to save snapshots for the Watch. Default: the Watch's Satellite map always uses the bundled public-domain USDA NAIP aerial photos (sources in ios/AppStore/IMAGE-SOURCES.md), with or without a connection. Answer:
+47. **When the Location explainer shows.** Without location there is no pin distance and no automatic round start on the tee. Default (agreed with the project coordinator, 2026-12-13): the Location explainer shows the first time the Watch app opens, because that is when location is first needed (distances show from the first screen and the round starts by itself on the tee); Health, Motion, Microphone and Notifications explainers show at the first round start. Other option: Location also waits for the first round start. Answer:
+48. **Florida lawyer review of the microphone (required before the public App Store release).** Florida requires everyone's consent to intercept a conversation. The Watch only opens the microphone from a full backswing start until the swing is checked (at most 3.5 s), analyses the impact sound in memory, erases it at once, never saves or sends audio and does no speech processing. Default: TestFlight only until a Florida lawyer has reviewed this. Answer:
+49. **Where Round & workout, penalties and changing hole live.** Main page buttons are Scorecard and Map (per A7). Default: the Scorecard page has "Score hole N", "Penalty +1" and a "Round" button; the Round page has start/end round, previous/next hole, heart rate and the two quick toggles; every page has a big Back. Answer:
+50. **Microphone start-up time.** The microphone must be ready within the backswing (about 0.7 s before impact for a full swing). The Watch measures it each time (StrikeListener.lastStartupSeconds) but it can only be judged on a real watch. Default: keep swing-triggered listening; if it starts too late, report it rather than going back to round-long listening (the spec's rule). Answer:
+
+43 is superseded by A12: the microphone no longer listens for the whole round.
+
 ## Steps that need your hands (not questions)
 - Sign in to Xcode with your developer Apple ID: Xcode > Settings > Accounts.
 - Merge PR 7, then PR 8, then PR 9 (app sign-in, delete account, lightning push) on GitHub.

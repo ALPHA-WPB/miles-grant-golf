@@ -49,7 +49,7 @@ public enum WatchMapStyle: String, CaseIterable, Codable, Sendable {
     public var label: String {
         switch self {
         case .drawing: "2D"
-        case .satellite: "Sat"
+        case .satellite: "Satellite"
         case .threeD: "3D"
         }
     }

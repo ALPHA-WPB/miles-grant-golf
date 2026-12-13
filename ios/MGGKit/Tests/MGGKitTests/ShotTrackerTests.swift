@@ -96,9 +96,10 @@ import Testing
         // Marks away from any auto shot are new shots.
         let r7 = t.feed(mark: t0 + 100, location: mid)
         #expect(r7 == .added(2))
+        // Ball here tapped twice at the same ball before swinging is still one shot (A3).
         let r8 = t.feed(mark: t0 + 105, location: mid)
-        #expect(r8 == .added(3))
-        #expect(t.shots.map(\.source) == [.manual, .manual, .manual])
+        #expect(r8 == .replaced(2))
+        #expect(t.shots.map(\.source) == [.manual, .manual])
     }
 
     @Test func holeChangeMeasuresTheLastShotToThePin() {

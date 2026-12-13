@@ -3,32 +3,19 @@ import Foundation
 /// The Watch's settings. All are set on the iPhone (Settings > Watch) except the two quick toggles on the Watch's
 /// Round page (voice mute, auto swing detection). Synced both ways; the newer `editedAt` wins as a whole.
 public struct WatchSettings: Codable, Equatable, Sendable {
-    /// How fast the "moving" screen's strip turns over.
-    public enum StripSpeed: String, Codable, CaseIterable, Sendable, Identifiable {
-        case fast, medium, slow, slowest, off
-        public var id: String { rawValue }
-        /// Seconds per item, nil when off.
-        public var seconds: Double? {
-            switch self {
-            case .fast: 1.75
-            case .medium: 3
-            case .slow: 4
-            case .slowest: 6
-            case .off: nil
-            }
-        }
-        public var label: String { seconds.map { $0 == 1.75 ? "1.75 s" : "\(Int($0)) s" } ?? "Off" }
-    }
+    /// Speeds saved by builds before the ticker (read only, to carry "Off" over).
+    enum LegacyStripSpeed: String, Codable { case fast, medium, slow, slowest, off }
 
     // Main screen
-    public var stripSpeed: StripSpeed = .fast
-    /// At ball pulses gold (with one haptic) when the golfer stops after a shot.
+    /// How fast the main page's ticker scrolls (Slow by default; Off shows a still list).
+    public var tickerSpeed: TickerSpeed = .slow
+    /// Ball here pulses gold (with one haptic) when the golfer stops after a shot.
     public var flashWhenStopped = true
-    /// Show At ball even while moving.
+    /// Unused since Ball here is always on the main page (kept so older settings still decode and sync).
     public var alwaysShowAtBall = false
-    /// If At ball was never tapped, the next swing's spot ends the previous shot.
+    /// If Ball here was never tapped, the next swing's spot ends the previous shot.
     public var autoMarkOnNextSwing = true
-    /// Flash At ball only once per shot.
+    /// Flash Ball here only once per shot.
     public var flashOncePerShot = false
     /// Switch to the green view when the golfer walks onto the green.
     public var autoGreenView = true
@@ -70,14 +57,19 @@ public struct WatchSettings: Codable, Equatable, Sendable {
 
     // Decoding tolerates settings saved by an older build (missing keys keep their defaults).
     enum CodingKeys: String, CodingKey {
-        case stripSpeed, flashWhenStopped, alwaysShowAtBall, autoMarkOnNextSwing, flashOncePerShot, autoGreenView
+        case tickerSpeed, stripSpeed, flashWhenStopped, alwaysShowAtBall, autoMarkOnNextSwing, flashOncePerShot, autoGreenView
         case autoSwingDetection, microphone, voiceOn, voiceVolume, muteWhenWristDown, voiceMuted, editedAt
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = WatchSettings()
-        stripSpeed = (try? c.decode(StripSpeed.self, forKey: .stripSpeed)) ?? d.stripSpeed
+        if let t = try? c.decode(TickerSpeed.self, forKey: .tickerSpeed) {
+            tickerSpeed = t
+        } else {
+            // Before the ticker: "Off" stays off; any other strip speed becomes the new default, Slow.
+            tickerSpeed = (try? c.decode(LegacyStripSpeed.self, forKey: .stripSpeed)) == .off ? .off : d.tickerSpeed
+        }
         flashWhenStopped = (try? c.decode(Bool.self, forKey: .flashWhenStopped)) ?? d.flashWhenStopped
         alwaysShowAtBall = (try? c.decode(Bool.self, forKey: .alwaysShowAtBall)) ?? d.alwaysShowAtBall
         autoMarkOnNextSwing = (try? c.decode(Bool.self, forKey: .autoMarkOnNextSwing)) ?? d.autoMarkOnNextSwing
@@ -90,6 +82,23 @@ public struct WatchSettings: Codable, Equatable, Sendable {
         muteWhenWristDown = (try? c.decode(Bool.self, forKey: .muteWhenWristDown)) ?? d.muteWhenWristDown
         voiceMuted = (try? c.decode(Bool.self, forKey: .voiceMuted)) ?? d.voiceMuted
         editedAt = (try? c.decode(Date.self, forKey: .editedAt)) ?? .distantPast
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(tickerSpeed, forKey: .tickerSpeed)
+        try c.encode(flashWhenStopped, forKey: .flashWhenStopped)
+        try c.encode(alwaysShowAtBall, forKey: .alwaysShowAtBall)
+        try c.encode(autoMarkOnNextSwing, forKey: .autoMarkOnNextSwing)
+        try c.encode(flashOncePerShot, forKey: .flashOncePerShot)
+        try c.encode(autoGreenView, forKey: .autoGreenView)
+        try c.encode(autoSwingDetection, forKey: .autoSwingDetection)
+        try c.encode(microphone, forKey: .microphone)
+        try c.encode(voiceOn, forKey: .voiceOn)
+        try c.encode(voiceVolume, forKey: .voiceVolume)
+        try c.encode(muteWhenWristDown, forKey: .muteWhenWristDown)
+        try c.encode(voiceMuted, forKey: .voiceMuted)
+        try c.encode(editedAt, forKey: .editedAt)
     }
 
     public static let key = "watchSettings.v1"

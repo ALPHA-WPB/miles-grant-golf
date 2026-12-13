@@ -1,8 +1,9 @@
 import SwiftUI
 import MGGKit
 
-/// Round & workout: start/end the round, heart rate, calories, steps, and the only two quick toggles on the Watch
-/// (Voice mute, Auto swing detection). Everything else is set on the iPhone.
+/// Round & workout (opened from the Scorecard page): start/end the round, change hole, heart rate, calories, steps,
+/// and the only two quick toggles on the Watch (Voice mute, Auto swing detection). Everything else is set on the
+/// iPhone. Big Back button.
 struct RoundPage: View {
     @Environment(WatchModel.self) private var model
     @State private var confirmEnd = false
@@ -12,21 +13,37 @@ struct RoundPage: View {
             VStack(spacing: 6) {
                 if model.roundActive {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        FitText(elapsed(at: ctx.date), size: 28, weight: .bold, color: WatchTheme.gold)
+                        FitText(elapsed(at: ctx.date), size: 28, weight: .bold, color: WatchTheme.gold).glassCapsule()
                     }
                     stats
+                    HStack(spacing: 5) {
+                        NavButton(title: "Hole \(max(1, model.currentHole - 1))", systemImage: "chevron.backward") { model.step(-1) }
+                            .accessibilityLabel("Previous hole")
+                        NavButton(title: "Hole \(min(18, model.currentHole + 1))", systemImage: "chevron.forward") { model.step(1) }
+                            .accessibilityLabel("Next hole")
+                    }
                 } else {
-                    FitText("No round yet", size: 20, weight: .semibold, color: WatchTheme.gold)
-                    Text("Starts by itself on the 1st or 10th tee, or from your iPhone.")
-                        .font(.footnote).foregroundStyle(WatchTheme.dim).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 2) {
+                        FitText("No round yet", size: 20, weight: .semibold, color: WatchTheme.gold)
+                        Text("Starts by itself on the 1st or 10th tee, or from your iPhone.")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .glassPanel()
                 }
-                Toggle(isOn: Binding(get: { model.settings.voiceMuted }, set: { model.setVoiceMuted($0) })) {
-                    Label("Mute voice", systemImage: "speaker.slash").lineLimit(1).minimumScaleFactor(0.6)
+                VStack(spacing: 2) {
+                    Toggle(isOn: Binding(get: { model.settings.voiceMuted }, set: { model.setVoiceMuted($0) })) {
+                        Label("Mute voice", systemImage: "speaker.slash").lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .frame(minHeight: WatchTheme.minTap)
+                    Toggle(isOn: Binding(get: { model.settings.autoSwingDetection }, set: { model.setAutoSwing($0) })) {
+                        Label("Auto swing", systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .frame(minHeight: WatchTheme.minTap)
                 }
-                Toggle(isOn: Binding(get: { model.settings.autoSwingDetection }, set: { model.setAutoSwing($0) })) {
-                    Label("Auto swing", systemImage: "figure.golf").lineLimit(1).minimumScaleFactor(0.6)
-                }
+                .font(.system(.body, design: .rounded).weight(.semibold))
+                .tint(WatchTheme.gold)
+                .glassPanel(radius: 14, padding: 4)
                 if let p = model.workout.problem {
                     Text(p).font(.footnote).foregroundStyle(WatchTheme.warn).fixedSize(horizontal: false, vertical: true)
                 }
@@ -41,11 +58,11 @@ struct RoundPage: View {
                         Task { await model.startRound(hole: model.currentHole, auto: false) }
                     }
                 }
+                BackButton { model.page = .main }
             }
             .scenePadding(.horizontal)
         }
         .pageToolbar("Round")
-        .containerBackground(WatchTheme.background.gradient, for: .tabView)
         .confirmationDialog("End the round?", isPresented: $confirmEnd) {
             Button("End round", role: .destructive) { Task { await model.endRound() } }
             Button("Keep playing", role: .cancel) {}
@@ -61,13 +78,14 @@ struct RoundPage: View {
                 stat("\(Int(w.steps.rounded()))", "STEPS", "shoeprints.fill", WatchTheme.front)
             }
         }
+        .glassPanel()
     }
 
     private func stat(_ v: String, _ unit: String, _ icon: String, _ c: Color) -> some View {
         VStack(spacing: 0) {
             Image(systemName: icon).foregroundStyle(c).font(.caption2)
             FitText(v, size: 18, weight: .bold)
-            Text(unit).font(.system(size: 9, weight: .medium)).foregroundStyle(WatchTheme.dim).lineLimit(1).minimumScaleFactor(0.5)
+            Text(unit).font(.system(size: 10, weight: .bold)).foregroundStyle(WatchTheme.dim).lineLimit(1).minimumScaleFactor(0.5)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

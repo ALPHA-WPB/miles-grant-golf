@@ -36,8 +36,42 @@ your information.
 - The one exception is for course admins: when an admin sets today's pin position for a hole, the position of the
   admin's phone at that moment is sent so everyone can see yardages to the pin. Golfers who are not admins never
   send their location.
-- On Apple Watch, shot distances ("mark shot") and swing counting are worked out on the Watch and are not sent
+- On Apple Watch, shot distances ("Ball here") and swing counting are worked out on the Watch and are not sent
   anywhere.
+
+**Apple Watch: what each permission is for**
+
+The Watch asks for each of these the first time it is needed, after a short screen in the same plain words. You
+answer in Apple's own prompt, and you can change your answer at any time in the Watch's Settings (Privacy &
+Security). The iPhone app's Apple Watch settings show what you answered.
+- **Location (yardages).** Miles Grant uses your watch's location during your round to show how far you are from
+  the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.
+  Only your scores go to the Miles Grant website. If you say no, the watch can't show distances or maps; you can
+  still keep score.
+- **Health (keep working with your wrist down).** Miles Grant runs your round as a golf workout, so yardages and
+  shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Apple Health app
+  on your devices; we never receive them. If you say no, yardages, maps and scores still work while the screen is
+  on.
+- **Motion & Fitness (automatic shot marking).** Miles Grant can notice when you swing and mark where your ball
+  was, so you don't have to tap. It uses your watch's motion sensors during your round. The motion data is
+  checked on the watch and not kept or sent. If you say no, everything else still works; you tap Ball here
+  yourself for each shot.
+- **Microphone (shot sound check, beta).** Miles Grant can listen for the click of your club hitting the ball, to
+  tell a real shot from a practice swing and rate how clean the strike sounded.
+  - The microphone turns on only for a moment while you swing: it opens when the watch feels a full backswing
+    start, keeps about a second of sound around the impact, and closes again.
+  - The sound is measured on the watch (loudness, timing and pitch of the impact) and erased at once. It is never
+    recorded to a file, saved, or sent to the phone, to us or to anyone else.
+  - Nothing listens for speech: there is no speech recognition, transcription or voice analysis of any kind, and
+    it is not used to listen to conversations. Only the resulting grade (for example "Pure") is kept, with the
+    shot.
+  - Because the sound never leaves the watch, it is not data we "collect" (Apple counts data as collected only
+    when it is sent off the device), and it does not appear in the app's privacy label.
+  - If you say no, everything else still works. You just won't get the shot sound rating, and now and then a
+    practice swing may count as a shot (you can undo it). You can also turn Sound check off in the iPhone app's
+    Apple Watch settings.
+- **Notifications (lightning warnings).** Miles Grant can tap your wrist when lightning is near the course, even
+  when the app isn't on screen. If you say no, lightning still shows on the watch while the app is open.
 
 **Kept on your device only**
 - App settings such as your chosen tees, a round in progress, and scores waiting to upload when you have no
@@ -47,7 +81,7 @@ your information.
 - No ads, and no advertising or tracking SDKs.
 - No tracking across other companies' apps or websites.
 - We never sell, rent or trade your personal information.
-- We do not collect health data, contacts, photos or your browsing history.
+- We do not collect health data, audio, contacts, photos or your browsing history.
 
 ## Who can see your information
 - Other golfers see only **your name and scores** on the leaderboard. Your email address is never shown to other
@@ -64,8 +98,9 @@ These services handle data only to provide their part of the app:
   yours, and includes no personal information.
 - **NOAA** (the U.S. National Oceanic and Atmospheric Administration) provides lightning data from its GOES
   weather satellite. Our server reads this public data for the area around the course; nothing about you is sent.
-- **Maps**: the iPhone and Watch apps use Apple Maps imagery; the website loads map images from Esri and fonts
-  from Google Fonts.
+- **Maps**: the iPhone app uses Apple Maps imagery; the Watch's Satellite map uses public-domain aerial photos
+  (USDA National Agriculture Imagery Program) stored in the app, so it needs no connection; the website loads map
+  images from Esri and fonts from Google Fonts.
 
 Like any internet service, these providers can see basic technical details such as your IP address when your
 device connects to them, but not your GPS location or your account.

@@ -4,6 +4,7 @@ import MGGKit
 /// On the green: a heat map of the green from the 1 m LiDAR ground at true scale (3 inches per colour band, never
 /// stretched), slope arrows (length = % slope), and the estimated break line from the golfer to the hole.
 /// Distance to the hole in feet (today's pin if set, else the middle of the green). Watch GPS is ±3–5 m.
+/// Stays up until GPS shows the golfer has left the green (not timed out); Back shows the main screen until then.
 struct GreenScreen: View {
     @Environment(WatchModel.self) private var model
 
@@ -18,9 +19,10 @@ struct GreenScreen: View {
                 Text(putt.map { "\($0.breakText) · \($0.slopeText) (est.)" } ?? "Drop \(Int((read?.dropInches ?? 0).rounded())) in")
                 Text(putt.map { "\($0.breakText) (est.)" } ?? "Green")
             }
-            .font(.system(.caption2, design: .rounded).weight(.semibold))
-            .foregroundStyle(WatchTheme.dim)
+            .font(.system(.footnote, design: .rounded).weight(.bold))
+            .foregroundStyle(.white)
             .lineLimit(1).minimumScaleFactor(0.6)
+            .glassCapsule()
             if let read {
                 GreenCanvas(read: read, golfer: golfer, pin: pin, putt: putt)
                     .accessibilityLabel(putt.map { "\($0.distanceFeet) feet. \($0.breakText). \($0.slopeText). Estimate." }
@@ -28,6 +30,7 @@ struct GreenScreen: View {
             } else {
                 Spacer()
             }
+            BackButton { model.closeGreen() }
         }
         .scenePadding(.horizontal)
         .toolbar {
@@ -36,6 +39,7 @@ struct GreenScreen: View {
                 Text(ft.map { "\($0) ft" } ?? model.holeTitle)
                     .font(.system(.body, design: .rounded).weight(.bold)).monospacedDigit()
                     .foregroundStyle(WatchTheme.gold).lineLimit(1).minimumScaleFactor(0.5)
+                    .glassCapsule(h: 7, v: 2)
             }
             if model.lightning.tier != .none {
                 ToolbarItem(placement: .topBarTrailing) { LightningButton() }
