@@ -5,6 +5,7 @@ import MGGKit
 struct ProfileView: View {
     @AppStorage("clubTracking") private var clubTracking = false
     @AppStorage("slopeAuto") private var slopeAuto = true
+    @AppStorage("tournamentMode") private var tournamentMode = false
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var account = AccountSettings()
@@ -82,7 +83,8 @@ struct ProfileView: View {
                 }
                 Section {
                     Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
-                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
+                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold).disabled(tournamentMode)
+                    Toggle("Tournament mode", isOn: $tournamentMode).tint(MG.gold)
                     if model.user != nil {
                         Toggle("Weather alerts", isOn: setting(\.notify_weather)).tint(MG.gold)
                         Toggle("Handicap and stats updates", isOn: setting(\.notify_stats)).tint(MG.gold)
@@ -91,7 +93,7 @@ struct ProfileView: View {
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
+                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green. Tournament mode hides plays-like distances, green slope and club suggestions, for events that don't allow them." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
                 }
                 Section {
                     Text("Unofficial app. Not affiliated with Miles Grant Country Club.")
