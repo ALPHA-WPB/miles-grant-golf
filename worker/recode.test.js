@@ -1,4 +1,5 @@
 // Unit checks for the 2026-12-12 additions (pins requests, admin digest, shots, passwords). Run: `node worker/recode.test.js`
+/* global process */
 import { agreeingRequest, metersApart } from './pins.js';
 import { digestText, bucket, weekKey } from './admin.js';
 import { cleanShots } from './api.js';

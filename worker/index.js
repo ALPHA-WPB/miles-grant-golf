@@ -9,6 +9,7 @@ import {
   passwordRegister, passwordLogin, passwordResetRequest, passwordReset, getSettings, putSettings,
   listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing,
 } from './account.js';
+import { postUsage, adminHeatmap, adminMembers } from './usage.js';
 import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
@@ -60,6 +61,7 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/contact' && m === 'POST') return contact(request, env, ctx, user);
   const pinReq = p.match(/^\/api\/pins\/(\d{1,2})\/request$/);
   if (pinReq && m === 'POST') return requestPin(request, env, ctx, user, Number(pinReq[1]), notifyAdmins);
+  if (p === '/api/usage' && m === 'POST') return postUsage(request, env, user);
   if (p === '/api/me' && m === 'GET') return json({ user });
   if (!user) return unauthorized();
 
@@ -76,6 +78,8 @@ async function handleApi(request, env, ctx, url) {
   if (fr && fr[2] && m === 'POST') return acceptFriend(env, user, fr[1]);
   if (fr && !fr[2] && m === 'DELETE') return removeFriend(env, user, fr[1], url.searchParams.get('block') === '1');
   if (p === '/api/admin/stats' && m === 'GET') return adminStats(env, user);
+  if (p === '/api/admin/heatmap' && m === 'GET') return adminHeatmap(env, user, url);
+  if (p === '/api/admin/members' && m === 'GET') return adminMembers(env, user);
   if (p === '/api/admin/messages' && m === 'GET') return adminMessages(env, user, url);
   if (p === '/api/admin/pin-requests' && m === 'GET') return adminPinRequests(env, user);
   const rev = p.match(/^\/api\/admin\/pin-requests\/([0-9a-f-]{36})\/(approve|reject)$/);

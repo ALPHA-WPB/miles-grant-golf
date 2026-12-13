@@ -1,6 +1,7 @@
 // Admin screen data (Me > Admin in the app) and the admin's once-a-day digest push.
 import { ADMIN_EMAILS, now, json, error, isAdmin, missingSchema } from './util.js';
 import { sendPlain } from './push.js';
+import { usageStats } from './usage.js';
 
 const TZ = 'America/New_York';
 const DIGEST_HOUR = 20; // 8 PM Eastern, once a day (owner: no more than one admin notification a day)
@@ -91,6 +92,7 @@ export async function adminStats(env, user) {
     os_versions: osVersions,
     pending_pin_requests: pendingPins?.n || 0,
     unread_messages: unread?.n || 0,
+    ...(await usageStats(env)),
   });
 }
 
