@@ -27,6 +27,8 @@
 	<string>The camera scans a friend's golf code or a round's code so you can add them or play together. Nothing is recorded.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Add nearby finds a friend's phone close to yours to swap golf codes, so you can become friends in one tap.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>MG GOLF uses your phone's motion sensors only to support swing and shot features during a round. Nothing is recorded or sent anywhere.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID signs you back in to MG GOLF after you sign out.</string>
 	<key>UIBackgroundModes</key>
