@@ -39,7 +39,7 @@ struct GroundPainter {
     static let base = hex(0x5d9a4c)
 
     func paint(features: [Course3D.Feature], trees: [Course3D.Feature], arcs: [(center: Coordinate, meters: Double)],
-               line: (Coordinate, Coordinate)) -> UIImage {
+               line: (Coordinate, Coordinate), aerial: AerialPhoto? = nil) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -48,6 +48,12 @@ struct GroundPainter {
             let g = r.cgContext
             g.setFillColor(Self.base.cgColor)
             g.fill(CGRect(origin: .zero, size: size))
+            if let a = aerial {
+                // The real photo under everything; the course's traced surfaces cover it inside the course.
+                let p0 = pixel(a.northWest), p1 = pixel(a.southEast)
+                g.interpolationQuality = .high
+                a.image.draw(in: CGRect(x: p0.x, y: p0.y, width: p1.x - p0.x, height: p1.y - p0.y))
+            }
             drawSurfaces(g, features: features, trees: trees, size: size)
             drawArcs(g, arcs: arcs, line: line)
         }
@@ -139,6 +145,7 @@ struct GroundPainter {
                 g.addPath(path)
                 g.setFillColor(fill.cgColor)
                 g.fillPath(using: .evenOdd)
+                if kind == "bunker" { drawSand(g, path: path, feature: f) }
                 if let (c, w, a) = Self.edges[kind] {
                     g.saveGState()
                     g.addPath(path)
@@ -154,6 +161,56 @@ struct GroundPainter {
             }
         }
         drawGrain(g, size: size)
+    }
+
+    /// Inside a bunker: rake lines (gentle parallel curves about 40 cm apart, each bunker raked its own way), a
+    /// darker, damp band just inside the turf lip, and fine grain. Only drawn when the picture is sharp enough
+    /// (3 px a meter or more) to show them.
+    private func drawSand(_ g: CGContext, path: CGPath, feature f: Course3D.Feature) {
+        guard scale >= 3 else { return }
+        let box = path.boundingBoxOfPath
+        guard box.width > 2, box.height > 2 else { return }
+        g.saveGState()
+        g.addPath(path)
+        g.clip(using: .evenOdd)
+        // Lip: the sand drops away under the grass edge, so the outer 0.5 m is shaded.
+        g.addPath(path)
+        g.setStrokeColor(Self.hex(0x8a6a44, 0.30).cgColor)
+        g.setLineWidth(1.0 * scale)
+        g.strokePath()
+        g.addPath(path)
+        g.setStrokeColor(Self.hex(0x8a6a44, 0.22).cgColor)
+        g.setLineWidth(0.45 * scale)
+        g.strokePath()
+        // Rake lines, turned by a stable per-bunker angle.
+        let seed = abs(Int((box.midX * 7 + box.midY * 13).rounded()))
+        let angle = Double(seed % 180) * .pi / 180
+        let c = CGPoint(x: box.midX, y: box.midY)
+        let reach = hypot(box.width, box.height) / 2 + 2
+        let gap = 0.42 * scale, wave = 0.35 * scale, waveLen = 9.0 * scale
+        let ux = cos(angle), uy = sin(angle)          // along the lines
+        let vx = -uy, vy = ux                          // across them
+        g.setLineCap(.round)
+        var k = -reach
+        var i = 0
+        while k <= reach {
+            let line = CGMutablePath()
+            var t = -reach
+            var first = true
+            while t <= reach {
+                let off = k + wave * sin(t / waveLen * 2 * .pi + Double(i) * 0.15)
+                let p = CGPoint(x: c.x + ux * t + vx * off, y: c.y + uy * t + vy * off)
+                if first { line.move(to: p); first = false } else { line.addLine(to: p) }
+                t += max(2, scale)
+            }
+            g.addPath(line)
+            g.setStrokeColor((i % 2 == 0 ? Self.hex(0xb08a5c, 0.22) : Self.hex(0xfff6e0, 0.20)).cgColor)
+            g.setLineWidth(max(1, 0.09 * scale))
+            g.strokePath()
+            k += gap / 2
+            i += 1
+        }
+        g.restoreGState()
     }
 
     func pixel(_ c: Coordinate) -> CGPoint {

@@ -37,7 +37,7 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 - [~] 2. (Sharper: the hole's ground in up to 4 strips, up to 6 px/m, 8 Mpx cap.) Ground: real aerial colours blended with high-res grass detail (fairway mowing stripes, rough, green,
       collar, tee box), crisp edges between surfaces, cart paths.
 - [ ] 3. Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
-- [ ] 4. Bunkers: proper lips, sand texture, rake lines.
+- [~] 4. (Rake lines and a shaded lip in the ground picture.) Bunkers: proper lips, sand texture, rake lines.
 - [ ] 5. Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
@@ -48,3 +48,4 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 
 - 2026-12-13: loop started. Ground strips: about 17 cm a pixel instead of 30 cm near the hole.
 - 2026-12-13: sky dome with clouds (cube map, 1.5 MB) and the real sun position (MGGKit SunPosition, tested). Hole 18 in 3D: 276 MB footprint, 316 MB peak.
+- 2026-12-13: TestFlight 202612131508 (sharper ground, sky, sun). Then: Apple satellite photo as the ground's base layer outside the course (the Indian River, streets and yards were plain grass), bunker rake lines, unlit far plane. 273 MB in 3D.
