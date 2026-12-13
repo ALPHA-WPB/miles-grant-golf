@@ -472,10 +472,26 @@ struct AdminView: View {
         List {
             if let problem { Text(problem).foregroundStyle(MG.red) }
             Section {
-                NavigationLink { AdminMembersView() } label: { Label("Members", systemImage: "person.3.fill") }
-                NavigationLink { AdminUsageMapView() } label: { Label("Usage map", systemImage: "map.fill") }
-                NavigationLink { AdminPerformanceView() } label: { Label("Performance", systemImage: "speedometer") }
-                Toggle(isOn: $showPerformance) { Label("Show performance", systemImage: "gauge.with.dots.needle.67percent") }
+                // Big tiles with white outlines (owner, list 4 item 10).
+                TileGrid {
+                    NavigationLink { AdminMembersView() } label: {
+                        MGTile(title: "Members", subtitle: "Who's signed up", icon: "person.3.fill", tint: .cyan, photo: .top, height: 110)
+                    }
+                    NavigationLink { AdminUsageMapView() } label: {
+                        MGTile(title: "Usage map", subtitle: "Where people play", icon: "map.fill", tint: .green, photo: .bottom, height: 110)
+                    }
+                    NavigationLink { AdminPerformanceView() } label: {
+                        MGTile(title: "Performance", subtitle: "Phones, fps, crashes", icon: "speedometer", tint: .orange, photo: .leading, height: 110)
+                    }
+                    Button { showPerformance.toggle() } label: {
+                        MGTile(title: showPerformance ? "Performance on" : "Show performance", subtitle: showPerformance ? "Tap to hide" : "Live on the 3D hole",
+                               icon: showPerformance ? "gauge.with.dots.needle.67percent" : "gauge.with.dots.needle.0percent",
+                               tint: showPerformance ? .green : .gray, photo: .trailing, height: 110)
+                    }
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             } footer: {
                 Text("Show performance puts live frame rate, frame time, app memory and heat over the 3D hole, on this phone only.")
             }

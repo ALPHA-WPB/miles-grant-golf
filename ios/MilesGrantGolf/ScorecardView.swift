@@ -5,6 +5,7 @@ struct ScorecardView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmFinish = false
     @State private var showLast: FinishedRound?
+    @State private var showTogether = false
 
     var body: some View {
         let summary = model.summary
@@ -34,6 +35,17 @@ struct ScorecardView: View {
                         if !model.shots.isEmpty {
                             Text("Shots under a hole come from your Apple Watch, with yards to the next shot. Tap one to pick the club.")
                         }
+                    }
+                }
+                SharedCardSection()
+                if model.playing && model.user != nil {
+                    Section {
+                        Button { showTogether = true } label: {
+                            Label(model.sharedCard.map { $0.players.count > 1 } == true ? "Playing with friends" : "Play with friends",
+                                  systemImage: "person.3.fill").font(.headline)
+                        }
+                    } footer: {
+                        Text("Friends join with this round's code and everyone sees one scorecard.")
                     }
                 }
                 ForEach([("Front 9", 1...9), ("Back 9", 10...18)], id: \.0) { title, range in
@@ -94,6 +106,7 @@ struct ScorecardView: View {
             .listRowBackground(MG.panel)
             }
             .mgList()
+            .sheet(isPresented: $showTogether) { PlayTogetherSheet() }
             .navigationTitle("Scorecard")
             .sheet(item: $showLast) { RoundSummaryView(round: $0) }
         }

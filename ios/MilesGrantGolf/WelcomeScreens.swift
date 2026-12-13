@@ -193,6 +193,7 @@ struct DailyOpeningScreen: View {
     @AppStorage("soundOn") private var soundOn = true
     @AppStorage("guest") private var guest = false
     @State private var appeared = false
+    @State private var showCode = false
     var onContinue: () -> Void
 
     var body: some View {
@@ -214,6 +215,17 @@ struct DailyOpeningScreen: View {
                             .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
                     }
                     .buttonStyle(.plain)
+                    if model.user != nil {
+                        // A small QR button (owner, 18:40): opens the full-size golf code with Scan and Add nearby.
+                        Button { showCode = true } label: {
+                            Image(systemName: "qrcode").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 36, height: 36)
+                                .background(.black.opacity(0.35), in: Circle())
+                                .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.5))
+                        }
+                        .tapSound(.click)
+                        .accessibilityLabel("My golf code")
+                    }
                     Spacer()
                 }
                 VStack(spacing: -8) {
@@ -267,6 +279,7 @@ struct DailyOpeningScreen: View {
             OpeningSound.ambience(true)
         }
         .onDisappear { OpeningSound.ambience(false) }
+        .sheet(isPresented: $showCode) { NavigationStack { MyGolfCodeView() } }
         .task { await OpeningSound.birds() }
     }
 
