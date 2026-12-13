@@ -28,6 +28,15 @@ Signing tab). To check the device build compiles without signing:
 add `MGG_UPLOAD=1` to upload to App Store Connect. It signs with Xcode's Apple ID, or with an App Store Connect API key
 (`MGG_ASC_KEY_PATH`, `MGG_ASC_KEY_ID`, `MGG_ASC_ISSUER_ID`). Output goes to `/Volumes/MGGDev/Builds`.
 
+### Release rules
+- Upload every new TestFlight build automatically once it archives and exports cleanly; no separate go-ahead is needed.
+- A build is not done until App Store Connect shows it as `VALID` and `IN_BETA_TESTING` in the internal group, with
+  export compliance answered (`ITSAppUsesNonExemptEncryption` is `false` in `Config/iOS-Info.plist`). "Upload
+  succeeded" only means Apple received it: processing can still reject it afterwards (for example error 90683, a
+  missing privacy purpose string), and then it never appears in TestFlight. Check the build upload's state for errors.
+- Any new use of a protected API (motion, camera, microphone, location, Health and so on) needs its
+  `INFOPLIST_KEY_NS…UsageDescription` on every target that uses it, the iPhone app included.
+
 ## Sign-in
 The apps open `/api/auth/{google|apple}?native=1` in `ASWebAuthenticationSession`. The Worker finishes by redirecting to
 `milesgrant://auth?token=…` instead of setting the `mgg_s` cookie, and the apps send that token as
