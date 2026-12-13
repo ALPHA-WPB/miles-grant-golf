@@ -188,7 +188,7 @@ struct RootView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.plain)
+        .tapSound(.tab)
         .accessibilityLabel("Play")
     }
 
@@ -202,7 +202,7 @@ struct RootView: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .top) { if active { Rectangle().fill(MG.gold).frame(height: 3).offset(y: -8) } }
         }
-        .buttonStyle(.plain)
+        .tapSound(.tab)
     }
 }
 

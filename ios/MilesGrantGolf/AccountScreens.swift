@@ -183,7 +183,7 @@ struct PlayerTypePicker: View {
                             .foregroundStyle(selection == t ? .black : MG.cream)
                             .background(selection == t ? MG.gold : MG.deep, in: RoundedRectangle(cornerRadius: 10))
                     }
-                    .buttonStyle(.plain)
+                    .tapSound(.click)
                     .accessibilityAddTraits(selection == t ? .isSelected : [])
                 }
             }
@@ -217,7 +217,7 @@ struct PlayerTypeSheet: View {
                     .padding(.vertical, 12).foregroundStyle(.black)
                     .background(MG.gold.opacity(choice == nil ? 0.4 : 1), in: RoundedRectangle(cornerRadius: 12))
             }
-            .buttonStyle(.plain)
+            .tapSound(.click)
             .disabled(choice == nil || busy)
             if let problem { Text(problem).font(.footnote).foregroundStyle(MG.red) }
         }

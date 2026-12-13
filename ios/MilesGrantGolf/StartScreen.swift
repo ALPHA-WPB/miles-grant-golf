@@ -51,7 +51,7 @@ struct StartScreen: View {
                                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(isNear && !isSel ? MG.gold : MG.line, lineWidth: isNear ? 2.5 : 1))
                                 .opacity(!near.near.isEmpty && !isNear && !isSel ? 0.6 : 1)
                         }
-                        .buttonStyle(.plain)
+                        .tapSound(.click)
                         .accessibilityLabel("Start on hole \(h.number)")
                     }
                 }

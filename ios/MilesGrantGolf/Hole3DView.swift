@@ -1,6 +1,5 @@
 import SwiftUI
 import SceneKit
-import CoreMotion
 import MGGKit
 
 /// Full-screen 3D hole, the iPhone version of the website's 3D view: opens with a fly-over down the fairway, then
@@ -326,16 +325,14 @@ final class Hole3DController {
 
     // MARK: View from here
 
-    private let motion = CMMotionManager()
     private var viewTask: Task<Void, Never>?
-    /// The view's own direction (looking at the flag, plus any finger look-around); the phone's turn is added on top.
+    /// The view's direction: looking at the flag; one-finger drags look around from there.
     private var viewBase = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
     private var lastMove = Date()
-    private var attitudeStart: (yaw: Double, pitch: Double)?
-    private var attitudeNow: (yaw: Double, pitch: Double) = (0, 0)
 
-    /// "View from here": stand at the measured spot 2 m up looking at the flag. Turning or tilting the phone looks
-    /// around (device motion). Goes back to the whole hole 3.5 s after the phone stops moving.
+    /// "View from here": stand at the measured spot 2 m up looking at the flag. Drag a finger to look around (the
+    /// owner had the phone-turning look-around taken out: list 4 item 4). Goes back to the whole hole 6 s after the
+    /// last touch.
     func lookFrom(_ spot: Coordinate, green: Coordinate) {
         flyTask?.cancel(); flying = false
         guard let cam = camera, let b = builder else { return }
@@ -348,53 +345,19 @@ final class Hole3DController {
         if !viewing { AppModel.shared.usageEvent("view_from_here", hole: AppModel.shared.currentHole) }
         viewing = true
         lastMove = Date().addingTimeInterval(1.4)
-        attitudeStart = nil
-        if motion.isDeviceMotionAvailable {
-            motion.deviceMotionUpdateInterval = 1.0 / 60
-            motion.startDeviceMotionUpdates(using: .xArbitraryCorrectedZVertical, to: .main) { [weak self] m, _ in
-                guard let m else { return }
-                MainActor.assumeIsolated { self?.motionUpdate(m) }
-            }
-        }
         viewTask?.cancel()
         viewTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, self.viewing else { return }
-                if !self.gliding, Date().timeIntervalSince(self.lastMove) > 3.5 { self.endView(); return }
+                if !self.gliding, self.touching == 0, Date().timeIntervalSince(max(self.lastMove, self.lastTouch)) > 6 { self.endView(); return }
             }
         }
     }
 
-    private func motionUpdate(_ m: CMDeviceMotion) {
-        guard viewing else { return }
-        let r = m.rotationRate
-        if (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot() > 0.25 { lastMove = max(lastMove, Date()) }
-        let now = (yaw: m.attitude.yaw, pitch: m.attitude.pitch)
-        if attitudeStart == nil { attitudeStart = now }
-        attitudeNow = now
-        guard !gliding else { return }
-        applyView()
-    }
-
-    private func applyView() {
-        guard let cam = camera else { return }
-        var dy = 0.0, dp = 0.0
-        if let s = attitudeStart {
-            dy = attitudeNow.yaw - s.yaw
-            while dy > .pi { dy -= 2 * .pi }
-            while dy < -.pi { dy += 2 * .pi }
-            dp = attitudeNow.pitch - s.pitch
-        }
-        let q = simd_quatf(angle: Float(dy), axis: SIMD3(0, 1, 0)) * viewBase * simd_quatf(angle: Float(dp), axis: SIMD3(1, 0, 0))
-        let f = q.act(SIMD3<Float>(0, 0, -1))
-        if f.y < 0.6 && f.y > -0.95 { cam.simdOrientation = q }
-    }
-
-    /// Leaves "View from here" (✕, a new measure, or the phone still for 3.5 s): back to the whole hole.
+    /// Leaves "View from here" (✕, a new measure, or 6 s without a touch): back to the whole hole.
     func endView(goBack: Bool = true) {
         viewTask?.cancel()
-        if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() }
         guard viewing else { return }
         viewing = false
         if goBack { holeView(duration: 1.0) }
@@ -682,7 +645,7 @@ final class Hole3DController {
         let hits = view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue, .ignoreHiddenNodes: true])
         guard let hit = hits.first(where: { $0.node.name?.hasPrefix("ground") == true }) else { return false }
         measure(spot: b.coordinate(scene: hit.worldCoordinates), me: me, hole: hole, tee: tee, playsLike: playsLike)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        OpeningSound.play("shot", volume: 0.55)   // sound, not a buzz (owner: haptics only on swing, cup and pin)
         return true
     }
 
@@ -1033,7 +996,7 @@ struct Hole3DControls<Accessory: View>: View {
                 .frame(width: 50, height: 46)
                 .mgPanel(radius: 12)
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
     }
 
 }

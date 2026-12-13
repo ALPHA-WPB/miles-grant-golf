@@ -80,7 +80,6 @@ struct ScorecardView: View {
                         } else {
                             Button("Finish round", role: .destructive) {
                                 confirmFinish = true
-                                UINotificationFeedbackGenerator().notificationOccurred(.warning)
                             }
                         }
                     } footer: {

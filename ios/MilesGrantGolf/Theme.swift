@@ -107,6 +107,7 @@ struct MGGoldButtonStyle: ButtonStyle {
             .background(MG.gold.opacity(configuration.isPressed ? 0.75 : 1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 0.75))
             .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            .onChange(of: configuration.isPressed) { was, now in if was && !now { OpeningSound.play("click", volume: 0.55) } }
     }
 }
 
@@ -121,6 +122,7 @@ struct MGOutlineButtonStyle: ButtonStyle {
             .padding(.vertical, 13)
             .mgPanel(radius: 14)
             .opacity(configuration.isPressed ? 0.7 : 1)
+            .onChange(of: configuration.isPressed) { was, now in if was && !now { OpeningSound.play("click", volume: 0.55) } }
     }
 }
 

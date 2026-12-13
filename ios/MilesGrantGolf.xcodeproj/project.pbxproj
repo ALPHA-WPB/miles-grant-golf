@@ -454,7 +454,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Lets you look around the 3D hole by turning your phone in View from here.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -489,7 +488,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.sports";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Shows your distance to the green and the hazards on each hole.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Lets you look around the 3D hole by turning your phone in View from here.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
