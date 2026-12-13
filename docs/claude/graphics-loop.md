@@ -41,7 +41,7 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 - [ ] 5. Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
-- [ ] 7. Greens: fringe, a real cup, the flag's shadow, subtle sheen.
+- [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
 - [ ] 8. Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
 
 ## Log

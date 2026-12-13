@@ -668,12 +668,25 @@ struct HoleSceneBuilder {
         cloth.isDoubleSided = true
         flag.geometry?.firstMaterial = cloth
         flag.position = SCNVector3(base.x + 0.38, base.y + 2.0, base.z)
-        let cup = SCNNode(geometry: SCNCylinder(radius: 0.11, height: 0.02))
-        cup.geometry?.firstMaterial = material(UIColor(white: 0.12, alpha: 1))
-        cup.position = SCNVector3(base.x, base.y, base.z)
+        // The cloth ripples a little, more toward its free end.
+        flag.geometry?.firstMaterial?.shaderModifiers = [.geometry: """
+        float free = clamp(_geometry.position.x / 0.75 + 0.5, 0.0, 1.0);
+        float t = scn_frame.time;
+        _geometry.position.z += free * (0.07 * sin(t * 5.0 - _geometry.position.x * 9.0) + 0.03 * sin(t * 8.3 - _geometry.position.y * 7.0));
+        """]
+        (flag.geometry as? SCNPlane)?.widthSegmentCount = 12
+        (flag.geometry as? SCNPlane)?.heightSegmentCount = 4
+        // The cup at its real size (4.25 in across): dark inside, a white liner at the lip just under the turf.
+        let hole = SCNNode(geometry: SCNCylinder(radius: 0.054, height: 0.004))
+        hole.geometry?.firstMaterial = material(UIColor(white: 0.05, alpha: 1))
+        hole.position = SCNVector3(base.x, base.y - 0.03, base.z)
+        let liner = SCNNode(geometry: SCNTube(innerRadius: 0.054, outerRadius: 0.060, height: 0.012))
+        liner.geometry?.firstMaterial = material(UIColor(white: 0.96, alpha: 1))
+        liner.position = SCNVector3(base.x, base.y - 0.035, base.z)
         node.addChildNode(pole)
         node.addChildNode(flag)
-        node.addChildNode(cup)
+        node.addChildNode(hole)
+        node.addChildNode(liner)
         return node
     }
 
