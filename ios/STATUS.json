@@ -114,8 +114,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-13T17:20:00Z",
-      "detail": "Release archive 202612131712 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-13T21:05:00Z",
+      "detail": "Release archive 202612132055 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
     }
   },
   "tests": {
@@ -128,12 +128,12 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612131712 uploaded 2026-12-13, VALID and in beta testing (internal group): Watch changes A1-A12",
+  "testflight": "Build 202612132055 uploaded 2026-12-13, VALID and in beta testing (internal group): Watch fixes from the Ultra test",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
     {
       "at": "2026-12-13T21:30:00Z",
-      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N · Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass."
+      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N · Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass. TestFlight 202612132055 VALID, in beta testing (internal)."
     },
     {
       "at": "2026-12-13T17:30:00Z",
