@@ -163,6 +163,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         if last > 0 {
             let dt = time - last
             worst = max(worst, dt)
+            PerfMonitor.shared.frame(dt)
             if dt > 1.5 / 60 { slow += 1 }
         } else { start = time }
         last = time

@@ -53,6 +53,7 @@ struct MilesGrantGolfApp: App {
                 model.lightningNotifier.appIsActive = phase == .active
                 // Coming back to a round left for 2 hours ends it (it may have been days).
                 if phase == .active { Task { await model.endIdleRoundIfNeeded() } }
+                if phase == .background { Task { await model.diagnostics.flush() } }
             }
     }
 }

@@ -466,6 +466,7 @@ struct AdminView: View {
     @State private var pins: [AdminPinRequest] = []
     @State private var messages: [AdminMessage] = []
     @State private var problem: String?
+    @AppStorage("showPerformance") private var showPerformance = false
 
     var body: some View {
         List {
@@ -473,6 +474,10 @@ struct AdminView: View {
             Section {
                 NavigationLink { AdminMembersView() } label: { Label("Members", systemImage: "person.3.fill") }
                 NavigationLink { AdminUsageMapView() } label: { Label("Usage map", systemImage: "map.fill") }
+                NavigationLink { AdminPerformanceView() } label: { Label("Performance", systemImage: "speedometer") }
+                Toggle(isOn: $showPerformance) { Label("Show performance", systemImage: "gauge.with.dots.needle.67percent") }
+            } footer: {
+                Text("Show performance puts live frame rate, frame time, app memory and heat over the 3D hole, on this phone only.")
             }
             if let s = stats {
                 Section("Totals") {
@@ -701,7 +706,7 @@ struct PinRequestSheet: View {
 }
 
 #if DEBUG
-/// Simulator checks only: `-MGGDemoSheet email|save|pin|detail` opens that screen at launch.
+/// Simulator checks only: `-MGGDemoSheet email|save|pin|perf|detail` opens that screen at launch.
 struct DemoSheetHost: ViewModifier {
     @State private var which: String? = UserDefaults.standard.string(forKey: "MGGDemoSheet")
     func body(content: Content) -> some View {
@@ -710,6 +715,7 @@ struct DemoSheetHost: ViewModifier {
             case "email": EmailSignInView {}
             case "save": SaveRoundSheet()
             case "pin": PinRequestSheet()
+            case "perf": NavigationStack { AdminPerformanceView(demo: true) }
             default:
                 NavigationStack {
                     RoundDetailView(round: HistoryRound(id: "demo", round_type: "front9", start_time: "2026-12-11T13:00:00Z", end_time: "2026-12-11T15:10:00Z", tee_selection: "white",

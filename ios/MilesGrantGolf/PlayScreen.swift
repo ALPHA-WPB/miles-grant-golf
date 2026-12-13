@@ -12,6 +12,7 @@ struct PlayScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("mapMode") private var mapMode = "3d"
     @State private var view3D = Hole3DController()
+    @AppStorage("showPerformance") private var showPerformance = false
     @State private var topHeight: CGFloat = 70
     /// Bottom of the To pin / Shots cards, in screen points.
     @State private var topBottom: CGFloat = 280
@@ -222,6 +223,16 @@ struct PlayScreen: View {
                     .foregroundStyle(MG.deep)
                 } else {
                     HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6)
+                }
+                if showPerformance && view3D.scene != nil {
+                    // Me > Admin > Show performance: just above the bottom bar, between the corner buttons.
+                    VStack {
+                        Spacer()
+                        PerfOverlay().padding(.bottom, 8).offset(x: -45)
+                        Color.clear.frame(height: max(0, UIScreen.main.bounds.height - dockTop))
+                    }
+                    .ignoresSafeArea()
+                    .zIndex(4)
                 }
             }
         } else if !MapConnectivity.shared.online || MapConnectivity.shared.tiles == .failed {

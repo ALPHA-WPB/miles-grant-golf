@@ -74,6 +74,14 @@ Security). The iPhone app's Apple Watch settings show what you answered.
 - **Notifications (lightning warnings).** Miles Grant can tap your wrist when lightning is near the course, even
   when the app isn't on screen. If you say no, lightning still shows on the watch while the app is open.
 
+**Performance and diagnostics (iPhone app)**
+- How smoothly the 3D course runs (frame rate), how much memory the app uses, how warm the phone gets (Apple's
+  thermal level), crashes and freezes, how much battery a round uses, how accurate the GPS signal is on each hole,
+  whether Low Power Mode is on during a round, your text size setting and whether you use Simple or Pro mode.
+- None of this needs an extra permission and none of it includes your location history, contacts, photos or
+  other apps. If you are signed in it is linked to your account so the creator can fix problems on your phone,
+  and it is deleted with your account; for guests it is stored without anything that identifies you.
+
 **Kept on your device only**
 - App settings such as your chosen tees, a round in progress, and scores waiting to upload when you have no
   signal. These stay on your phone or Watch.
