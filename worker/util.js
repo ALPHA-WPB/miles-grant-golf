@@ -53,6 +53,11 @@ export function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Owner (2026-12-13 3:19 PM ET): everyone who signed up before this is an "early user" (friends and family who tried
+// the app first). They are real users and still count; stats show them apart from new sign-ups to see new growth.
+export const EARLY_USER_CUTOFF = '2026-12-13T20:20:00Z';
+export const isEarlyUser = createdAt => String(createdAt || '') < EARLY_USER_CUTOFF;
+
 export const isAdmin = user => ADMIN_EMAILS.includes(String(user?.email || '').toLowerCase());
 
 /** Ids of admin accounts, so admin stats can leave the admins' own play out (owner, 2026-12-13). */

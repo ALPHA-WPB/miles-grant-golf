@@ -1,5 +1,5 @@
 // Admin screen data (Me > Admin in the app) and the admin's once-a-day digest push.
-import { ADMIN_EMAILS, now, json, error, isAdmin, missingSchema, adminIds, notIn } from './util.js';
+import { ADMIN_EMAILS, now, json, error, isAdmin, missingSchema, adminIds, notIn, isEarlyUser, EARLY_USER_CUTOFF } from './util.js';
 import { sendPlain } from './push.js';
 import { usageStats } from './usage.js';
 
@@ -44,13 +44,30 @@ export async function adminStats(env, user) {
 
   const users = await all(env, `SELECT created_at FROM users WHERE 1${nu.sql}`, ...nu.binds);
   const memberRounds = await all(env,
-    `SELECT r.start_time, r.status, rp.user_id FROM rounds r JOIN round_players rp ON rp.round_id = r.id WHERE r.start_time > ?${nrp.sql}`, since90, ...nrp.binds);
+    `SELECT r.start_time, r.status, rp.user_id, u.created_at AS user_created FROM rounds r JOIN round_players rp ON rp.round_id = r.id
+     JOIN users u ON u.id = rp.user_id WHERE r.start_time > ? AND r.status != 'abandoned'${nrp.sql}`, since90, ...nrp.binds);
   const guestStarts = await all(env, `SELECT device_id, created_at FROM guest_events WHERE event = 'round_start' AND created_at > ?`, since90);
   const t = s => Date.parse(s);
 
   const playersByWeek = {};
   for (const r of memberRounds) (playersByWeek[weekKey(t(r.start_time))] ||= { members: new Set(), guests: new Set() }).members.add(r.user_id);
   for (const g of guestStarts) (playersByWeek[weekKey(t(g.created_at))] ||= { members: new Set(), guests: new Set() }).guests.add(g.device_id);
+
+  // Weekly trend (last 12 weeks): players and rounds, early users vs new sign-ups, plus guest rounds and sign-ups.
+  const trend = {};
+  const wk = k => (trend[k] ||= { early: new Set(), fresh: new Set(), early_rounds: 0, new_rounds: 0, guest_rounds: 0, signups: 0 });
+  for (const r of memberRounds) {
+    const w = wk(weekKey(t(r.start_time))), early = isEarlyUser(r.user_created);
+    (early ? w.early : w.fresh).add(r.user_id);
+    early ? w.early_rounds++ : w.new_rounds++;
+  }
+  for (const g of guestStarts) wk(weekKey(t(g.created_at))).guest_rounds++;
+  for (const u of users) if (t(u.created_at) > nowMs - 90 * 864e5) wk(weekKey(t(u.created_at))).signups++;
+  const weeklyTrend = Object.entries(trend).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12).map(([week, v]) => ({
+    week, active_early_users: v.early.size, active_new_users: v.fresh.size, active_players: v.early.size + v.fresh.size,
+    rounds_early_users: v.early_rounds, rounds_new_users: v.new_rounds, rounds: v.early_rounds + v.new_rounds,
+    guest_rounds: v.guest_rounds, signups: v.signups,
+  }));
 
   const roundsByDay = {};
   for (const r of memberRounds) if (t(r.start_time) > nowMs - 30 * 864e5) (roundsByDay[etDate(t(r.start_time))] ||= { members: 0, guests: 0 }).members++;
@@ -83,7 +100,11 @@ export async function adminStats(env, user) {
     generated_at: now(),
     users: { total: users.length, today: users.filter(u => etDate(t(u.created_at)) === today).length,
       signups_by_week: bucket(users.map(u => t(u.created_at)), weekKey).slice(-12),
-      by_type: Object.fromEntries(types.map(r => [r.type, r.n])) },
+      by_type: Object.fromEntries(types.map(r => [r.type, r.n])),
+      early_users: users.filter(u => isEarlyUser(u.created_at)).length,
+      new_signups: users.filter(u => !isEarlyUser(u.created_at)).length,
+      early_cutoff: EARLY_USER_CUTOFF },
+    weekly_trend: weeklyTrend,
     players_by_week: Object.entries(playersByWeek).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12)
       .map(([week, v]) => ({ week, members: v.members.size, guests: v.guests.size })),
     rounds_by_day: Object.entries(roundsByDay).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, ...v })),

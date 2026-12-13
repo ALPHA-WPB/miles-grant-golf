@@ -1,4 +1,4 @@
-import { now, json, error, missingSchema, isAdmin } from './util.js';
+import { now, json, error, missingSchema, isAdmin, isEarlyUser } from './util.js';
 
 const NINE = ['front9', 'back9', 'nine'];
 const ROUND_TYPES = ['open', 'all18', 'front9', 'back9', 'nine', 'partial'];
@@ -209,6 +209,6 @@ export async function adminUsers(env, user) {
   ).all();
   return json(results.map(u => ({
     id: u.id, full_name: u.full_name, email: u.email, created_at: u.created_at, updated_at: u.updated_at,
-    player_type: u.player_type || null, is_admin: isAdmin(u),
+    player_type: u.player_type || null, is_admin: isAdmin(u), early_user: isEarlyUser(u.created_at),
   })));
 }

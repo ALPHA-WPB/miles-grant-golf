@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a1c12">
-<title>iOS Build Progress · Miles Grant Golf</title>
+<title>App Progress · Miles Grant Golf</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <!-- Unlisted dashboard for the native iOS + Apple Watch app. Data: /api/ios-progress (worker/iosProgress.js),
-     which reads the public GitHub repo and ios/STATUS.json. Not linked from the app or the sitemap. -->
+     which reads the public GitHub repo, ios/STATUS.json and docs/claude/graphics-loop.md. Linked only from the admin page.
+     STATUS.json keys read here (all optional): graphics {items:[{title, detail?, note?, weight?, done 0..1}], percent?, basis?},
+     changeLists [{name, app, state, done, total, updated?}], testflightBuilds [{build, app?, at, state, changes}],
+     waitingForRecode [{title, app?}]. -->
 <style>
 :root{--bg:#0a1c12;--card:#0f2818;--card2:#12301d;--line:#2d5a3d;--line2:#1f4430;--ink:#f0ead6;--muted:#9fb8a6;--gold:#d4af37;--gold2:#e6c45c;
   --good:#4caf6e;--warn:#e0a83a;--bad:#e5604f;--info:#6aa9d8}
@@ -83,6 +86,12 @@ ul.list li:first-child{border-top:0;padding-top:0}
 .note{background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:12px;font-size:14px}
 footer{margin-top:22px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .skel{color:var(--muted);padding:60px 0;text-align:center}
+.gfx{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.gfx .big{font:800 54px/1 -apple-system,sans-serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.gfx .big small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.mini{height:6px;border-radius:3px;background:var(--line2);overflow:hidden;margin-top:5px;max-width:260px}
+.mini i{display:block;height:100%;background:var(--gold)}
+@media (max-width:560px){.gfx{grid-template-columns:1fr}.gfx .big{font-size:44px}}
 </style>
 </head>
 <body>
@@ -165,7 +174,9 @@ footer{margin-top:22px;color:var(--muted);font-size:12px;display:flex;justify-co
   }
 
   function render() {
-    const d = data, st = d.status && !d.status._error ? d.status : {}, code = d.code || {}, cm = d.commits || {};
+    const d = data, st = d.status && !d.status._error ? { ...d.status } : {}, code = d.code || {}, cm = d.commits || {};
+    const arr = v => Array.isArray(v) ? v : v ? [v] : [];          // STATUS.json fields may be a string or a list
+    st.next = arr(st.next); st.log = arr(st.log); st.blockers = arr(st.blockers); st.milestones = arr(st.milestones);
     const miles = (st.milestones || []).map(m => ({ ...m, state: normState(m.state) }));
     const doneN = miles.filter(m => m.state === 'done').length;
     const pct = miles.length ? Math.round(100 * (doneN + 0.5 * miles.filter(m => m.state === 'doing').length) / miles.length) : (typeof st.percent === 'number' ? Math.round(st.percent) : 0);
@@ -190,6 +201,30 @@ footer{margin-top:22px;color:var(--muted);font-size:12px;display:flex;justify-co
         <div class="n" style="margin-top:6px">${miles.length ? `${doneN} of ${miles.length} milestones done` : 'Milestones appear once ios/STATUS.json is pushed'} · last activity ${ago(lastActivity)}${st.eta ? ` · target ${esc(st.eta)}` : ''}</div>
       </div>${ring(pct)}</section>`;
 
+    // Graphics upgrades: ios/STATUS.json "graphics" if the Mac writes it, else the loop's checklist (docs/claude/graphics-loop.md).
+    const gl = d.graphicsLoop || {};
+    const gsrc = st.graphics && Array.isArray(st.graphics.items) ? st.graphics : null;
+    const gItems = (gsrc ? gsrc.items : gl.items || []).map(i => {
+      const done = typeof i.done === 'number' ? Math.max(0, Math.min(1, i.done)) : ({ done: 1, doing: 0.5 }[normState(i.state)] || 0);
+      return { ...i, weight: Number(i.weight) > 0 ? Number(i.weight) : 1, done, state: done >= 1 ? 'done' : done > 0 ? 'doing' : normState(i.state) === 'blocked' ? 'blocked' : 'todo' };
+    });
+    const gW = gItems.reduce((t, i) => t + i.weight, 0);
+    const gPct = typeof gsrc?.percent === 'number' ? Math.round(gsrc.percent) : gW ? Math.round(100 * gItems.reduce((t, i) => t + i.weight * i.done, 0) / gW) : null;
+    if (gItems.length) {
+      const gDone = gItems.filter(i => i.state === 'done').length, gDoing = gItems.filter(i => i.state === 'doing').length;
+      h += `<section class="card" style="margin-bottom:12px"><h2>iPhone 3D graphics upgrades <small>updated each build</small></h2>
+        <div class="gfx"><div class="big">${gPct}%<small>of planned upgrades done</small></div><div>
+          <div class="bar" style="margin-top:0"><i style="width:${gPct}%"></i></div>
+          <div class="n" style="margin-top:6px">${gDone} of ${gItems.length} upgrades finished, ${gDoing} partly done. ${esc(gsrc?.basis || gl.basis || '')}
+          This measures the planned list, not how good the graphics look; the list grows when new upgrades are planned.</div></div></div>
+        <ul class="list" style="margin-top:12px">${gItems.map(i => {
+          const [ic, cls, word] = STATES[i.state];
+          return `<li><span class="ico ${cls}" title="${word}">${ic}</span><div class="grow"><div class="t"><b>${esc(i.title)}</b>${i.detail ? ` <span class="n">${esc(i.detail)}</span>` : ''}</div>
+            ${i.note ? `<div class="n">${esc(i.note)}</div>` : ''}<div class="mini"><i style="width:${Math.round(i.done * 100)}%"></i></div></div>
+            <span class="tag ${i.state === 'done' ? 'good' : i.state === 'doing' ? 'gold' : i.state === 'blocked' ? 'bad' : ''}">${Math.round(i.done * 100)}%</span></li>`;
+        }).join('')}</ul></section>`;
+    }
+
     const kpi = (l, v, s = '') => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
     h += '<section class="kpis">' +
       kpi('Lines of Swift', (code.linesEstimated ? '≈' : '') + num(code.swiftLines), `${num(code.testLines)} in tests`) +
@@ -206,6 +241,28 @@ footer{margin-top:22px;color:var(--muted);font-size:12px;display:flex;justify-co
     if (blockers.length) h += `<section class="card alert c12"><h2>Needs attention <small>${blockers.length} open</small></h2><ul class="list">${blockers.map(b => `
       <li><span class="ico blocked">!</span><div class="grow"><div class="t">${esc(b.title || b.text || b)}</div>
       <div class="n">${b.needs ? `Waiting on ${esc(b.needs)}` : ''}${b.since ? ` · since ${ago(b.since)}` : ''}</div></div></li>`).join('')}</ul></section>`;
+
+    // Change lists (iPhone and Watch), TestFlight builds, and what waits for "recode" (all from ios/STATUS.json).
+    const lists = Array.isArray(st.changeLists) ? st.changeLists : [];
+    h += `<section class="card c7"><h2>Change lists <small>items done / total</small></h2>${lists.length ? `<ul class="list">${lists.map(l => {
+      const total = Number(l.total) || (l.items || []).length, done = Number(l.done ?? (l.items || []).filter(x => normState(x.state) === 'done').length) || 0;
+      const p = total ? Math.round(100 * done / total) : 0;
+      return `<li><div class="grow"><div class="t"><b>${esc(l.name || l.title)}</b>${l.app ? ` <span class="tag">${esc(l.app)}</span>` : ''}</div>
+        <div class="n">${done} of ${total} done${l.state ? ` · ${esc(l.state)}` : ''}${l.updated ? ` · ${ago(l.updated)}` : ''}</div><div class="mini"><i style="width:${p}%"></i></div></div>
+        <span class="tag ${p >= 100 ? 'good' : p ? 'gold' : ''}">${p}%</span></li>`;
+    }).join('')}</ul>` : '<div class="empty">The Mac reports change-list progress here with each build.</div>'}</section>`;
+
+    const waiting = (Array.isArray(st.waitingForRecode) && st.waitingForRecode.length ? st.waitingForRecode : gl.waitingForRecode || []);
+    h += `<section class="card c5"><h2>Waiting for "recode" <small>${waiting.length} item${waiting.length === 1 ? '' : 's'}</small></h2>${waiting.length ? `<ul class="list">${waiting.map(w => `
+      <li><span class="ico todo">○</span><div class="grow"><div class="t">${esc(w.title || w.text || w)}</div>${w.app ? `<div class="n">${esc(w.app)}</div>` : ''}</div></li>`).join('')}</ul>`
+      : '<div class="empty">Nothing waiting.</div>'}</section>`;
+
+    const tf = Array.isArray(st.testflightBuilds) ? st.testflightBuilds : [];
+    h += `<section class="card c12"><h2>TestFlight builds <small>newest first</small></h2>${tf.length ? `<ul class="list">${tf.slice(0, 10).map(b => `
+      <li><div class="grow"><div class="t"><b>${esc(b.build)}</b>${b.app ? ` <span class="tag">${esc(b.app)}</span>` : ''}</div>
+        <div class="n">${b.at ? esc(when(b.at)) : ''}</div>${b.changes ? `<div class="t" style="margin-top:2px">${esc(Array.isArray(b.changes) ? b.changes.join(' · ') : b.changes)}</div>` : ''}</div>
+        ${b.state ? `<span class="tag ${/valid|testing|ready/i.test(b.state) ? 'good' : /fail|invalid|reject/i.test(b.state) ? 'bad' : 'gold'}">${esc(b.state)}</span>` : ''}</li>`).join('')}</ul>`
+      : st.testflight ? `<div class="t">${esc(st.testflight)}</div>` : '<div class="empty">No builds reported yet.</div>'}</section>`;
 
     h += `<section class="card c7"><h2>Milestones <small>${doneN}/${miles.length || 0}</small></h2>${miles.length ? `<ul class="list">${miles.map(m => {
       const [i, cls, word] = STATES[m.state];
