@@ -69,3 +69,33 @@
 - **Fluid:** the ball spins smoothly at the display's frame rate, and the progress ring and percentage glide between updates instead of jumping.
 - **Background:** close-up, top-down golf turf, filling the screen. Dense, vivid green blades with natural light and dark variation and a few thin tan/yellow dead blades mixed in. Use an original texture or a CC0 (public-domain) one, with its source recorded in the repo; never a watermarked stock photo. Very high resolution so it's sharp on every iPhone.
 - **Contrast:** a **white outline stroke** around "Hole 14", the percentage and any other text that needs it to stay readable on the grass.
+
+## P10. Guided tour: full redo (owner, 2026-12-13 17:55 UTC; part of this recode)
+The current tour is too short, stops early and skips what players won't know. Rebuild it.
+
+**Every step:** an animated **arrow drawn from the tour card to the exact item**, and a **flashing border** around that item.
+Nothing may cover the card's text or buttons. **The Next button's black circle must be gone** (raised before, still not fixed):
+check every step on a screenshot.
+
+**Start with a menu: "What would you like to learn?"** with topic chips (Getting started, Measuring a shot, Changing holes,
+Scoring, Map buttons, Weather & radar, Distances, Setting the pin, Fly-through & angle, Lock Screen, Your account) plus
+"Show me everything". The full tour takes a few minutes; topics let players pick.
+
+Steps (each with arrow + flashing border):
+1. **Permissions:** why the app needs Location (While Using, and Always during a round for the Lock Screen), Motion
+   (View from here), Notifications (weather/lightning) and Live Activities, with buttons that open each prompt or Settings.
+2. **Tap at ball / measure every shot:** arrow to the highlighted shot button; explain tap before swing, tap at the ball.
+3. **Tap to measure:** show the WHOLE hole from tee to green (not a zoomed tee box). Demo a tap on the fairway: show the
+   distance to the pin and back to the tee, then point at **View from here** and show what that view looks like.
+4. **Changing holes:** arrow to the hole arrows at the top of the screen.
+5. **In the hole** button: arrow to it.
+6. **Scorecard** tab: arrow to it.
+7. **Right-side buttons**, one by one: Slope, Sound, Satellite, Radar (opens the satellite overview with live radar),
+   when it will rain next, wind direction, temperature (tap = next 6 hours of conditions).
+8. **Left side:** distance to the pin, front and back of the green, plays-like.
+9. **Set new pin:** "If you notice the pin has moved, stand over the cup, tap Set pin, then do it again to verify; it is
+   sent to us to confirm the new pin location."
+10. **Bottom left:** Fly-through (replay) and Angle.
+11. **Lock Screen Live Activity:** a picture of it, explaining you can mark shots and see distances without opening the app.
+12. **Me** tab: all account settings and how to change them.
+Watch tour: later, once the Watch app is finished (same level of detail).
