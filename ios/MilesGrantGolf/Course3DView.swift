@@ -185,7 +185,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         let g = ground(p.x, p.z)
         p.y = max(p.y, g + 2)
         if let b = bounds { p.y = min(p.y, g + b.maxAbove) }
-        if p != q { cam.simdWorldPosition = p }
+        // Only when it actually crosses a limit: rewriting it every frame from the render thread fought the
+        // finger's own moves on the main thread (owner's P1, stutter while panning).
+        if simd_distance(p, q) > 0.01 { cam.simdWorldPosition = p }
         let f = cam.simdWorldFront, u = cam.simdWorldUp
         guard u.y < -0.05 || f.y > 0.35 || f.y < -0.9995 else { return }
         var nf = f
