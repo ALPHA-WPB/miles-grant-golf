@@ -146,6 +146,7 @@ struct GroundPainter {
                 g.setFillColor(fill.cgColor)
                 g.fillPath(using: .evenOdd)
                 if kind == "bunker" { drawSand(g, path: path, feature: f) }
+                if kind == "green" { drawGreenStripes(g, path: path) }
                 if let (c, w, a) = Self.edges[kind] {
                     g.saveGState()
                     g.addPath(path)
@@ -209,6 +210,40 @@ struct GroundPainter {
             g.strokePath()
             k += gap / 2
             i += 1
+        }
+        g.restoreGState()
+    }
+
+    /// Greens are mowed in straight passes about 0.9 m wide, alternate passes leaning light and dark. Faint, and
+    /// only when the picture is sharp enough to show them.
+    private func drawGreenStripes(_ g: CGContext, path: CGPath) {
+        guard scale >= 3 else { return }
+        let box = path.boundingBoxOfPath
+        g.saveGState()
+        g.addPath(path)
+        g.clip(using: .evenOdd)
+        let seed = abs(Int((box.midX * 3 + box.midY * 5).rounded()))
+        let angle = Double(seed % 90 + 45) * .pi / 180
+        let c = CGPoint(x: box.midX, y: box.midY)
+        let reach = hypot(box.width, box.height) / 2 + 2
+        let w = 0.9 * scale
+        let ux = cos(angle), uy = sin(angle), vx = -uy, vy = ux
+        g.setFillColor(Self.hex(0xffffff, 0.06).cgColor)
+        var k = -reach
+        var i = 0
+        while k <= reach {
+            if i % 2 == 0 {
+                let p = CGMutablePath()
+                let a = CGPoint(x: c.x + vx * k - ux * reach, y: c.y + vy * k - uy * reach)
+                let b = CGPoint(x: c.x + vx * k + ux * reach, y: c.y + vy * k + uy * reach)
+                p.move(to: a); p.addLine(to: b)
+                p.addLine(to: CGPoint(x: b.x + vx * w, y: b.y + vy * w))
+                p.addLine(to: CGPoint(x: a.x + vx * w, y: a.y + vy * w))
+                p.closeSubpath()
+                g.addPath(p)
+                g.fillPath()
+            }
+            k += w; i += 1
         }
         g.restoreGState()
     }
