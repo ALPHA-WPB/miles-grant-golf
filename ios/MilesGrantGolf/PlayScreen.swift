@@ -13,6 +13,8 @@ struct PlayScreen: View {
     @AppStorage("mapMode") private var mapMode = "3d"
     @State private var view3D = Hole3DController()
     @State private var topHeight: CGFloat = 70
+    /// Bottom of the To pin / Shots cards, in screen points.
+    @State private var topBottom: CGFloat = 280
     @State private var dockHeight: CGFloat = 90
     @State private var recenter = 0
     @State private var focused = false
@@ -147,6 +149,9 @@ struct PlayScreen: View {
         .onChange(of: dockTop) { _, _ in updateCover() }
     }
 
+    /// The 3D hole is still being built (the loading screen shows).
+    private var loading3D: Bool { is3D && view3D.scene == nil && !view3D.failed }
+
     /// Tells the 3D view how much of the screen the panels cover, so the whole-hole view fits between them: the hole
     /// bar at the top, the button columns down each side, and the full-width cards at the bottom (owner's P2).
     private func updateCover() {
@@ -183,7 +188,7 @@ struct PlayScreen: View {
                     }
                     .foregroundStyle(MG.deep)
                 } else {
-                    HoleLoadingView(hole: hole, tee: model.tee)
+                    HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6)
                 }
             }
         } else if !MapConnectivity.shared.online || MapConnectivity.shared.tiles == .failed {
@@ -248,6 +253,8 @@ struct PlayScreen: View {
             if let alert = model.lightningAlert { LightningBanner(alert: alert) }
             HStack(alignment: .top, spacing: 8) {
                 sideBoxes(hole)
+                    .background(GeometryReader { g in Color.clear.onAppear { topBottom = g.frame(in: .global).maxY }
+                        .onChange(of: g.frame(in: .global).maxY) { _, y in topBottom = y } })
                 VStack(spacing: 8) {
                     // 3D tap-to-measure result, between the panels where it can't be covered.
                     if is3D, let r = view3D.rangefinder {
@@ -279,6 +286,9 @@ struct PlayScreen: View {
                 }
                 .frame(maxWidth: .infinity)
                 edgeStrip
+                    // While the hole loads, the map's buttons wait, dimmed (owner's P9).
+                    .opacity(loading3D ? 0.35 : 1)
+                    .allowsHitTesting(!loading3D)
             }
         }
         .padding(.horizontal, 10)
@@ -288,8 +298,8 @@ struct PlayScreen: View {
 
     @ViewBuilder private func bottomBlock(_ hole: Hole) -> some View {
             Group {
-                if is3D, view3D.scene != nil {
-                    Hole3DControls(controller: view3D) {
+                if is3D, view3D.scene != nil || loading3D {
+                    Hole3DControls(controller: view3D, dimmed: loading3D) {
                         if !model.holeComplete { SwingButton().tourTarget("swing") }
                     }
                 } else {
@@ -978,69 +988,6 @@ struct RangefinderBadge: View {
         .mgPanel(radius: 14, border: MG.gold)
         .accessibilityElement(children: .contain)
     }
-}
-
-/// Shown while a hole's 3D scene is being built: the website's loader (owner, 2026-12-13). The Miles Grant 1972
-/// ball spins and bobs inside a gold ring that creeps round while the hole loads.
-struct HoleLoadingView: View {
-    let hole: Hole
-    var tee: TeeKind = .mens
-    @State private var start = Date.now
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { tl in
-            let t = tl.date.timeIntervalSince(start)
-            // Eases toward 97 % (the scene appears the moment it is ready, so the ring never has to finish).
-            let pct = 0.97 * (1 - exp(-t / 2.2))
-            VStack(spacing: 18) {
-                ZStack {
-                    Circle().stroke(Color.white.opacity(0.08), lineWidth: 10).frame(width: 208, height: 208)
-                    Circle().trim(from: 0, to: pct)
-                        .stroke(LinearGradient(colors: [Color(red: 0.96, green: 0.86, blue: 0.51), MG.gold,
-                                                        Color(red: 0.61, green: 0.48, blue: 0.11)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .frame(width: 208, height: 208)
-                        .shadow(color: MG.gold.opacity(0.45), radius: 6)
-                    GolfBallView(logo: true)
-                        .frame(width: 118, height: 118)
-                        .rotationEffect(.degrees(reduceMotion ? 0 : (t / 1.4).truncatingRemainder(dividingBy: 1) * 360))
-                        .shadow(color: .black.opacity(0.45), radius: 10, y: 8)
-                        .offset(y: -30 + (reduceMotion ? 0 : -3 * (0.5 - 0.5 * cos(t / 1.6 * 2 * .pi))))
-                }
-                .frame(width: 240, height: 240)
-                .overlay(alignment: .bottom) {
-                    (Text("\(Int((pct * 100).rounded()))").font(.system(size: 26, weight: .black)).foregroundColor(MG.cream)
-                     + Text("%").font(.system(size: 15, weight: .black)).foregroundColor(MG.gold))
-                        .padding(.bottom, 34)
-                }
-                VStack(spacing: 4) {
-                    Text("Hole \(hole.number)").font(MG.title(34)).foregroundStyle(MG.gold)
-                    Text("Par \(hole.par)" + (hole.tees[tee.rawValue]?.yards).map { " · \($0) yds" }.orEmpty)
-                        .font(.system(size: 16, weight: .bold)).foregroundStyle(MG.cream)
-                    Text("Loading the fly-through…").font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.mist.opacity(0.7))
-                        .padding(.top, 6)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                ZStack {
-                    Color(red: 0.043, green: 0.133, blue: 0.082)
-                    RadialGradient(colors: [Color(red: 0.18, green: 0.43, blue: 0.25).opacity(0.55), .clear],
-                                   center: UnitPoint(x: 0.5, y: 0.42), startRadius: 0, endRadius: 360)
-                }
-                .ignoresSafeArea()
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Loading hole \(hole.number), \(Int((pct * 100).rounded())) percent")
-        }
-    }
-}
-
-private extension Optional where Wrapped == String {
-    var orEmpty: String { self ?? "" }
 }
 
 /// Quick club picker after TAP AT BALL (club tracking on).
