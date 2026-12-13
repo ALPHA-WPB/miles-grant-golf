@@ -258,15 +258,17 @@ enum GroundDetail {
         sandP.wrapS = .repeat; sandP.wrapT = .repeat; sandP.mipFilter = .linear
         m.setValue(grassP, forKey: "grassTex")
         m.setValue(sandP, forKey: "sandTex")
-        m.setValue(NSValue(cgSize: CGSize(width: width, height: height)), forKey: "groundSize")
+        m.setValue(NSNumber(value: Float(width)), forKey: "groundW")
+        m.setValue(NSNumber(value: Float(height)), forKey: "groundH")
         m.shaderModifiers = [.surface: """
         #pragma arguments
-        texture2d<float> grassTex;
-        texture2d<float> sandTex;
-        float2 groundSize;
+        texture2d grassTex;
+        texture2d sandTex;
+        float groundW;
+        float groundH;
         #pragma body
         constexpr sampler rs(filter::linear, mip_filter::linear, address::repeat);
-        float2 meters = _surface.diffuseTexcoord * groundSize;
+        float2 meters = _surface.diffuseTexcoord * float2(groundW, groundH);
         float3 c = _surface.diffuse.rgb;
         float sandy = smoothstep(0.02, 0.10, c.r - c.g * 0.92) * smoothstep(0.25, 0.45, c.r);
         float g1 = grassTex.sample(rs, meters / 1.6).r;

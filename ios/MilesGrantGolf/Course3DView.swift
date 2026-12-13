@@ -205,7 +205,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             let d = simd_distance(eye, node.simdWorldPosition)
             let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
-            if node.value(forKey: "mggArc") != nil { node.isHidden = d > 650 }   // ring numbers gone when zoomed right out
+            // Ring numbers: gone when zoomed right out, and when the camera is low (the fly-through, ground angle),
+            // where they would stack on top of each other down the fairway.
+            if node.value(forKey: "mggArc") != nil { node.isHidden = d > 650 || eye.y - node.simdWorldPosition.y < 18 }
         }
     }
 
@@ -396,7 +398,7 @@ struct HoleSceneBuilder {
         scene.rootNode.addChildNode(teeBalls())
         let labels = SCNNode()
         labels.name = "labels"
-        let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.18)
+        let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.10)
         let pin = point(hole.green)
         flagLabel.position = SCNVector3(pin.x, pin.y + 4, pin.z)
         let labelHeight = Float((flagLabel.geometry as? SCNPlane)?.height ?? 4)
