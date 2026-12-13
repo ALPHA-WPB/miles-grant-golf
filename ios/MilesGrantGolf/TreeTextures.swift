@@ -308,7 +308,7 @@ enum TreeTextures {
         m.blendMode = .replace
         m.writesToDepthBuffer = true
         m.shaderModifiers = [.geometry: swayShader, .surface: "if (_surface.diffuse.a < 0.45) { discard_fragment(); }\n_surface.diffuse.a = 1.0;"]
-        m.setValue(NSNumber(value: 0.0), forKey: "windAmp")
+        m.setValue(NSNumber(value: Float(0)), forKey: "windAmp")
         m.name = "foliage"
         return m
     }
@@ -323,7 +323,7 @@ enum TreeTextures {
         m.diffuse.mipFilter = .linear
         if sway {
             m.shaderModifiers = [.geometry: swayShader]
-            m.setValue(NSNumber(value: 0.0), forKey: "windAmp")
+            m.setValue(NSNumber(value: Float(0)), forKey: "windAmp")
             m.name = "foliage"
         } else {
             m.shaderModifiers = [.geometry: "_geometry.color.a = 1.0;"]

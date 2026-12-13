@@ -1,4 +1,5 @@
 import SceneKit
+import Foundation
 import UIKit
 import MGGKit
 import simd
@@ -125,7 +126,7 @@ enum TreeKit {
     }
 
     static func taper(_ base: Float, _ low: Float, _ top: Float, _ flareTo: Float = 0.08) -> (Float) -> Float {
-        { y in y < flareTo ? lerp(base, low, Swift.pow(y / flareTo, 0.6)) : lerp(low, top, (y - flareTo) / (1 - flareTo)) }
+        { y in y < flareTo ? lerp(base, low, Foundation.pow(y / flareTo, 0.6)) : lerp(low, top, (y - flareTo) / (1 - flareTo)) }
     }
     static let GREY = V(0.74, 0.71, 0.66), TAN = V(0.68, 0.6, 0.5), PALE = V(0.9, 0.88, 0.84), BROWN = V(0.5, 0.4, 0.3), FIBRE = V(0.46, 0.36, 0.25)
     static func shaft(_ trunk: V, _ from: Float, _ green: V) -> (Float) -> V {
@@ -159,7 +160,7 @@ enum TreeKit {
             c4.fruit = Fruit(n: 10, r: 0.13, at: 0.22, col: V(0.62, 0.5, 0.18))
             return ([b, c2, c3, c4], [
                 Trunk(seed: 1, rad: taper(0.3, 0.17, 0.13), lean: { y in SIMD2(1.1 * y * y, 0) }, col: { _ in TAN }, vRep: 9),
-                Trunk(seed: 2, rad: taper(0.32, 0.18, 0.13), lean: { y in SIMD2(2.3 * Swift.pow(y, 1.5) - 0.7 * y * y * y, 0.3 * sin(y * 3)) },
+                Trunk(seed: 2, rad: taper(0.32, 0.18, 0.13), lean: { y in SIMD2(2.3 * Foundation.pow(y, 1.5) - 0.7 * y * y * y, 0.3 * sin(y * 3)) },
                       col: { _ in TAN }, vRep: 9),
                 Trunk(seed: 3, rad: taper(0.28, 0.16, 0.12), lean: { y in SIMD2(0.5 * sin(y * 2.6) + 0.4 * y * y, 0) }, col: { _ in GREY }, vRep: 9),
             ])
@@ -180,9 +181,9 @@ enum TreeKit {
             var c3 = b; c3.seed = 403; c3.n = 13; c3.elev = (1.3, -0.1); c3.lit = 0.36
             let t1 = taper(0.42, 0.29, 0.24), t2 = taper(0.4, 0.27, 0.23)
             return ([b, c2, c3], [
-                Trunk(seed: 1, rad: { y in y > 0.8 ? lerp(0.2, 0.12, (y - 0.8) / 0.2) : t1(y) + 0.07 * exp(-Swift.pow((y - 0.42) / 0.16, 2)) },
+                Trunk(seed: 1, rad: { y in y > 0.8 ? lerp(0.2, 0.12, (y - 0.8) / 0.2) : t1(y) + 0.07 * exp(-Foundation.pow((y - 0.42) / 0.16, 2)) },
                       col: shaft(PALE, 0.8, V(0.42, 0.62, 0.26)), vRep: 7),
-                Trunk(seed: 2, rad: { y in y > 0.83 ? lerp(0.19, 0.12, (y - 0.83) / 0.17) : t2(y) + 0.05 * exp(-Swift.pow((y - 0.3) / 0.14, 2)) },
+                Trunk(seed: 2, rad: { y in y > 0.83 ? lerp(0.19, 0.12, (y - 0.83) / 0.17) : t2(y) + 0.05 * exp(-Foundation.pow((y - 0.3) / 0.14, 2)) },
                       col: shaft(V(0.84, 0.82, 0.77), 0.83, V(0.38, 0.58, 0.24)), vRep: 7),
             ])
         case .washingtonia:
@@ -258,7 +259,7 @@ enum TreeKit {
         for f in 0..<(nLive + nDead) {
             let dead = f >= nLive, u = dead ? 1 : (Float(f) + r.next() * 0.6) / Float(nLive)
             let az = Float(f) * 2.39996 + (r.next() - 0.5) * 0.5
-            let elev = dead ? -1.15 - r.next() * 0.3 : lerp(P.elev.0, P.elev.1, Swift.pow(u, P.pow)) + (r.next() - 0.5) * 0.16
+            let elev = dead ? -1.15 - r.next() * 0.3 : lerp(P.elev.0, P.elev.1, Foundation.pow(u, P.pow)) + (r.next() - 0.5) * 0.16
             let L = (dead ? 0.6 + 0.2 * r.next() : lerp(0.72, 1, smooth(0, 0.35, u)) * (0.9 + 0.2 * r.next())) * P.L
             let g = dead ? 0.15 : lerp(P.g.0, P.g.1, u) * (0.8 + 0.4 * r.next())
             let dirH = V(cos(az), 0, sin(az)), sideH = V(-sin(az), 0, cos(az))
@@ -303,7 +304,7 @@ enum TreeKit {
         for f in 0..<(nLive + nDead) {
             let dead = f >= nLive, u = dead ? 1 : (Float(f) + r.next() * 0.6) / Float(nLive)
             let az = Float(f) * 2.39996 + (r.next() - 0.5) * 0.5
-            let elev = dead ? -1.0 - r.next() * 0.45 : lerp(P.elev.0, P.elev.1, Swift.pow(u, P.pow)) + (r.next() - 0.5) * 0.2
+            let elev = dead ? -1.0 - r.next() * 0.45 : lerp(P.elev.0, P.elev.1, Foundation.pow(u, P.pow)) + (r.next() - 0.5) * 0.2
             let dirH = V(cos(az), 0, sin(az)), sideH = V(-sin(az), 0, cos(az))
             let stalk = P.stalk * (dead ? 0.55 : 0.8 + 0.4 * r.next()), D = P.D * big * (dead ? 0.85 : 0.85 + 0.3 * r.next())
             let start = V(0, dead ? -0.2 - P.skirt * r.next() : -0.1 * u, 0) + dirH * P.core
@@ -341,7 +342,7 @@ enum TreeKit {
     static func palmTrunk(_ T: Trunk, lod: Int, boots: inout LeafMesh) -> (mesh: LeafMesh, top: V, tilt: SIMD2<Float>) {
         var r = LCG(T.seed), B = LeafMesh()
         let S = [10, 7, 5][lod], R = [16, 9, 5][lod]
-        func ringY(_ i: Int) -> Float { let t = Float(i) / Float(R); return t < 0.5 ? 0.5 * Swift.pow(2 * t, 1.5) : 1 - 0.5 * Swift.pow(2 * (1 - t), 1.25) }
+        func ringY(_ i: Int) -> Float { let t = Float(i) / Float(R); return t < 0.5 ? 0.5 * Foundation.pow(2 * t, 1.5) : 1 - 0.5 * Foundation.pow(2 * (1 - t), 1.25) }
         for i in 0...R {
             let y = ringY(i), l = T.lean(y), rad = T.rad(y), c = linear(T.col(y))
             for j in 0...S {
@@ -405,15 +406,15 @@ enum TreeKit {
 
     static func form(_ f: TreeForms.Broadleaf) -> Form {
         switch f {
-        case .oak_round: Form(sprig: .liveoak, tint: V(1, 1, 1), bark: V(0.75, 0.72, 0.68), profile: { y in sqrt(max(0, 1 - Swift.pow(2 * y - 1.1, 2))) }, limbs: 5, limbRise: 0.55)
-        case .oak_spread: Form(sprig: .liveoak, tint: V(0.95, 1, 0.92), bark: V(0.68, 0.66, 0.63), profile: { y in sqrt(max(0, 1 - Swift.pow(2 * y - 0.8, 2))) * 1.02 }, limbs: 7, limbRise: 0.3)
-        case .banyan: Form(sprig: .ficus, tint: V(0.92, 1, 0.92), bark: V(0.78, 0.76, 0.72), profile: { y in sqrt(max(0, 1 - Swift.pow(1.6 * y - 0.6, 2))) }, limbs: 9, limbRise: 0.3, props: 9, cardScale: 1.1)
-        case .upright: Form(sprig: .fine, tint: V(1, 1, 0.95), bark: V(0.62, 0.56, 0.52), profile: { y in 0.85 * sqrt(max(0, 1 - Swift.pow(2 * y - 1, 2))) + 0.1 }, limbs: 5, limbRise: 0.75)
-        case .vase: Form(sprig: .round, tint: V(0.95, 1, 0.9), bark: V(0.86, 0.6, 0.48), profile: { y in min(1, 0.45 + 0.9 * y) * sqrt(max(0, 1 - Swift.pow(1.4 * y - 0.45, 2))) }, limbs: 4, limbRise: 0.7)
-        case .ball: Form(sprig: .liveoak, tint: V(0.82, 0.95, 0.8), bark: V(0.6, 0.58, 0.55), profile: { y in sqrt(max(0, 1 - Swift.pow(2 * y - 1, 2))) }, limbs: 4, limbRise: 0.6, cardScale: 0.75)
-        case .seagrape: Form(sprig: .round, tint: V(1, 1, 0.92), bark: V(0.7, 0.62, 0.55), profile: { y in sqrt(max(0, 1 - Swift.pow(1.3 * y - 0.3, 2))) }, limbs: 6, limbRise: 0.35, stems: 4, cardScale: 0.85)
+        case .oak_round: Form(sprig: .liveoak, tint: V(1, 1, 1), bark: V(0.75, 0.72, 0.68), profile: { y in sqrt(max(0, 1 - Foundation.pow(2 * y - 1.1, 2))) }, limbs: 5, limbRise: 0.55)
+        case .oak_spread: Form(sprig: .liveoak, tint: V(0.95, 1, 0.92), bark: V(0.68, 0.66, 0.63), profile: { y in sqrt(max(0, 1 - Foundation.pow(2 * y - 0.8, 2))) * 1.02 }, limbs: 7, limbRise: 0.3)
+        case .banyan: Form(sprig: .ficus, tint: V(0.92, 1, 0.92), bark: V(0.78, 0.76, 0.72), profile: { y in sqrt(max(0, 1 - Foundation.pow(1.6 * y - 0.6, 2))) }, limbs: 9, limbRise: 0.3, props: 9, cardScale: 1.1)
+        case .upright: Form(sprig: .fine, tint: V(1, 1, 0.95), bark: V(0.62, 0.56, 0.52), profile: { y in 0.85 * sqrt(max(0, 1 - Foundation.pow(2 * y - 1, 2))) + 0.1 }, limbs: 5, limbRise: 0.75)
+        case .vase: Form(sprig: .round, tint: V(0.95, 1, 0.9), bark: V(0.86, 0.6, 0.48), profile: { y in min(1, 0.45 + 0.9 * y) * sqrt(max(0, 1 - Foundation.pow(1.4 * y - 0.45, 2))) }, limbs: 4, limbRise: 0.7)
+        case .ball: Form(sprig: .liveoak, tint: V(0.82, 0.95, 0.8), bark: V(0.6, 0.58, 0.55), profile: { y in sqrt(max(0, 1 - Foundation.pow(2 * y - 1, 2))) }, limbs: 4, limbRise: 0.6, cardScale: 0.75)
+        case .seagrape: Form(sprig: .round, tint: V(1, 1, 0.92), bark: V(0.7, 0.62, 0.55), profile: { y in sqrt(max(0, 1 - Foundation.pow(1.3 * y - 0.3, 2))) }, limbs: 6, limbRise: 0.35, stems: 4, cardScale: 0.85)
         case .pine: Form(sprig: .pine, tint: V(1, 1, 1), bark: V(0.72, 0.52, 0.42), profile: { y in 0.35 + 0.65 * sin(.pi * min(1, y * 1.15)) }, limbs: 8, limbRise: 0.15, tiers: 5, cardScale: 1.2)
-        case .oak_tall: Form(sprig: .liveoak, tint: V(0.77, 0.83, 0.66), bark: V(0.7, 0.67, 0.63), profile: { y in sqrt(max(0, 1 - Swift.pow(2 * y - 1.05, 2))) }, limbs: 6, limbRise: 0.6)
+        case .oak_tall: Form(sprig: .liveoak, tint: V(0.77, 0.83, 0.66), bark: V(0.7, 0.67, 0.63), profile: { y in sqrt(max(0, 1 - Foundation.pow(2 * y - 1.05, 2))) }, limbs: 6, limbRise: 0.6)
         }
     }
 

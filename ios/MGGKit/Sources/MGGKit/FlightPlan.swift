@@ -47,7 +47,10 @@ public struct FlightTree: Sendable, Equatable {
     public func inCrownBand(_ z: Double, pad: Double = 0) -> Bool { z >= crownBottom - pad && z <= top + pad }
 
     /// The horizontal radius the camera must stay outside at altitude `z`, plus `extra`.
-    public func keepOut(at z: Double, extra: Double) -> Double { (inCrownBand(z) ? crown : trunk) + extra }
+    /// Above the treetop (plus `extra`) there is nothing to miss.
+    public func keepOut(at z: Double, extra: Double) -> Double {
+        z > top + extra ? 0 : (inCrownBand(z) ? crown : trunk) + extra
+    }
 }
 
 /// The planned camera track for a hole: a low flight down the line you'd hit the ball (between the trees, round the
@@ -189,18 +192,19 @@ public enum FlightPlan {
         line = resample(line, step: 1)
         line = smooth(line, sigma: 7)
         func progress(_ i: Int, _ count: Int) -> Double { Double(i) / Double(max(1, count - 1)) }
-        for pass in 0..<12 {
+        // Every push is followed by a smoothing pass, so a nudge round one tree never leaves a kink in the line.
+        for _ in 0..<40 {
             var moved = false
             for i in line.indices {
                 let z = camZ(line[i], progress(i, line.count))
                 for t in trees {
                     let need = t.keepOut(at: z, extra: clearance + 0.3)
                     let d = line[i] - t.p, len = simd_length(d)
-                    if len < need { line[i] = t.p + (len > 0.01 ? d / len : V(1, 0)) * need; moved = true }
+                    if len < need { line[i] = t.p + (len > 0.01 ? d / len : V(1, 0)) * (need + 0.4); moved = true }
                 }
             }
             if !moved { break }
-            if pass < 9 { line = smooth(line, sigma: 2) }
+            line = smooth(line, sigma: 3)
         }
         line = resample(line, count: sampleCount)
         var cum = [0.0]

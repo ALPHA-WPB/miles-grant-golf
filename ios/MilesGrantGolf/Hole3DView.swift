@@ -244,13 +244,17 @@ final class Hole3DController {
             }
             return true
         }
+        // Aim at the middle of the open part of the screen (between the hole bar and the dock), not the screen's
+        // centre: with the dock up, the open part can sit wholly above the middle and nothing would ever fit.
+        let yc = (yTop + yBottom) / 2
+        let eyeFor = { (A: V3, d: Double) -> V3 in A - f * d - u * (yc * tanV * d) }
         var best: (d: Double, eye: V3)?
         for a in stride(from: 0.15, through: 0.85, by: 0.025) {
             let A = at(start + (G - start) * a)
             var lo = 30.0, hi = 5000.0
-            guard fits(A - f * hi) else { continue }
-            for _ in 0..<26 { let mid = (lo + hi) / 2; if fits(A - f * mid) { hi = mid } else { lo = mid } }
-            if best == nil || hi < best!.d { best = (hi, A - f * hi) }
+            guard fits(eyeFor(A, hi)) else { continue }
+            for _ in 0..<26 { let mid = (lo + hi) / 2; if fits(eyeFor(A, mid)) { hi = mid } else { lo = mid } }
+            if best == nil || hi < best!.d { best = (hi, eyeFor(A, hi)) }
         }
         guard let best else { return nil }
         let sc = { (v: V3) -> SIMD3<Float> in SIMD3(Float(v.x), Float(v.z), Float(-v.y)) }
