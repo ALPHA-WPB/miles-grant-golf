@@ -109,6 +109,16 @@ struct LightningGlow: View {
     }
 }
 
+/// The toast's compact Undo (an arrow, so the message keeps the room on small watches).
+private struct UndoButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { Image(systemName: "arrow.uturn.backward") }
+            .buttonStyle(.bordered).controlSize(.mini).fixedSize()
+            .accessibilityLabel("Undo")
+    }
+}
+
 /// "Shot 2 marked · Undo", "Chip? ✓ / Undo", "Round started · Hole 1 · Undo".
 struct ToastBanner: View {
     @Environment(WatchModel.self) private var model
@@ -119,28 +129,32 @@ struct ToastBanner: View {
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(t.text).font(.system(.footnote, design: .rounded).weight(.semibold))
-                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .lineLimit(2).minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let d = t.detail {
-                            Text(d).font(.caption2).foregroundStyle(WatchTheme.dim).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(d).font(.caption2).foregroundStyle(WatchTheme.dim).lineLimit(2).minimumScaleFactor(0.7)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 0)
                     switch t.kind {
                     case .shot(let id):
-                        Button("Undo") { model.undoShot(id) }.buttonStyle(.bordered).controlSize(.mini)
+                        UndoButton { model.undoShot(id) }
                     case .pending(let id):
                         Button { model.confirmShot(id) } label: { Image(systemName: "checkmark") }
-                            .buttonStyle(.bordered).controlSize(.mini).tint(WatchTheme.gold)
+                            .buttonStyle(.bordered).controlSize(.mini).tint(WatchTheme.gold).fixedSize()
                             .accessibilityLabel("Confirm")
-                        Button("Undo") { model.undoShot(id) }.buttonStyle(.bordered).controlSize(.mini)
+                        UndoButton { model.undoShot(id) }
                     case .roundStarted:
-                        Button("Undo") { model.undoRoundStart() }.buttonStyle(.bordered).controlSize(.mini)
+                        UndoButton { model.undoRoundStart() }
                     case .info:
                         EmptyView()
                     }
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
+            // A banner over the main page: past this size it would cover the yardage (it still grows to 2 lines).
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(WatchTheme.gold.opacity(0.5), lineWidth: 1))
             .padding(.horizontal, 6)
