@@ -20,13 +20,15 @@ final class AppModel {
     /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
     @ObservationIgnored var usage = UsageLog()
     @ObservationIgnored var usageSending = false
+    /// Per-user performance and diagnostics (change list 5; PerfMonitor.swift).
+    @ObservationIgnored let diagnostics = DiagnosticsCollector()
 
     var course = Course.bundled()
     var user: User?
     var currentHole = 1 {
         didSet {
             watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity()
-            if currentHole != oldValue { usageHoleChanged() }
+            if currentHole != oldValue { usageHoleChanged(); diagnostics.holeChanged(from: oldValue) }
         }
     }
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
@@ -61,6 +63,13 @@ final class AppModel {
     /// Current wind at the course (drawn as moving lines on the hole map).
     var wind: Wind?
     var message: String?
+    /// The round was paused with the Play screen's Pause button (owner, list 4 item 8). Kept across launches; a paused
+    /// round is never ended for being idle, and the next open asks "Continue this round" or "Start a new round".
+    var paused = UserDefaults.standard.bool(forKey: "roundPaused") {
+        didSet { UserDefaults.standard.set(paused, forKey: "roundPaused") }
+    }
+    /// Set at launch when a paused round was found, to ask what to do with it.
+    var askPausedRound = false
 
     // MARK: Play screen state (matches the website; logic in AppModel+Play.swift)
 
@@ -142,6 +151,7 @@ final class AppModel {
     func start() async {
         location.start()
         usageEvent("app_open")
+        diagnostics.start(model: self)
         // The Lock Screen's swing button runs this without unlocking the phone.
         SwingIntent.handler = { [weak self] in self?.markShot() }
         Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
@@ -266,6 +276,8 @@ final class AppModel {
         onHoleScreen = true
         liveActivity.end(final: nil)
         playing = true
+        paused = false
+        diagnostics.roundStarted()
         pushPlaying = true
         UserDefaults.standard.set(false, forKey: "savePromptShown")
         if user == nil { Task { await guestPing("round_start", hole: nil) } }
@@ -370,8 +382,36 @@ final class AppModel {
         saveRound()
     }
 
+    /// Pause: stops the Lock Screen round and background GPS; scores and shots stay saved.
+    func pauseRound() {
+        guard playing else { return }
+        paused = true
+        liveActivity.end(final: nil)
+        location.keepRunningInBackground(false)
+        saveRound()
+    }
+
+    func resumeRound() {
+        paused = false
+        askPausedRound = false
+        // Coming back counts as activity, so the 2-hour idle end starts again from now.
+        UserDefaults.standard.set(Date(), forKey: Self.lastScoreKey)
+        refreshLiveActivity()
+    }
+
+    /// "Start a new round" on a paused one: it is finished and saved (no summary), then the hole picker shows.
+    func discardPausedRound() async {
+        askPausedRound = false
+        paused = false
+        await finishRound()
+        finishedRound = nil
+        onHoleScreen = false
+    }
+
     func finishRound() async {
+        paused = false
         liveActivity.end(final: liveActivityState)
+        diagnostics.roundEnded(hole: currentHole, roundId: round?.round.id)
         playing = false
         watch.phoneEndedRound()
         if user == nil { Task { await guestPing("round_end", hole: nil) } }
@@ -400,6 +440,14 @@ final class AppModel {
             finishedRound = done
             lastFinishedRound = done
             UserDefaults.standard.set(try? JSONEncoder().encode(done), forKey: "lastFinishedRound")
+        }
+        // A part-played round (front 9 yesterday, back 9 today) can be picked up again from the daily opening screen.
+        if !scores.isEmpty && scores.count + skipped.count < roundHoles.count {
+            saveRound()
+            UserDefaults.standard.set(UserDefaults.standard.data(forKey: "round"), forKey: "resumableRound")
+            UserDefaults.standard.set(Date(), forKey: "resumableRoundAt")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "resumableRound")
         }
         if let r = round?.round {
             let type = RoundType.classify(playedHoles: scores.keys)
@@ -504,6 +552,39 @@ final class AppModel {
         var holeComplete: Bool?
     }
 
+    /// The round "Continue your last round" would reopen: a paused one, or a part-played one finished in the last
+    /// 3 days. Nil if there is none.
+    var resumableRound: (holesScored: Int, nextHole: Int, when: Date?)? {
+        if playing && paused { return (scores.count, currentHole, nil) }
+        guard !playing, let data = UserDefaults.standard.data(forKey: "resumableRound"),
+              let at = UserDefaults.standard.object(forKey: "resumableRoundAt") as? Date, Date().timeIntervalSince(at) < 3 * 86400,
+              let s = try? JSONDecoder().decode(Saved.self, from: data), !s.scores.isEmpty else { return nil }
+        let holes: ClosedRange<Int> = s.roundType == .front9 ? 1...9 : s.roundType == .back9 ? 10...18 : 1...18
+        let next = holes.first { s.scores[$0] == nil && !(s.skipped ?? []).contains($0) } ?? s.hole
+        return (s.scores.count, next, at)
+    }
+
+    /// Picks the paused or part-played round back up, on its next unplayed hole. New scores go to the same round on the
+    /// server, which reopens it if it was closed.
+    func continueLastRound() {
+        if playing && paused { resumeRound(); onHoleScreen = true; return }
+        guard let r = resumableRound, let data = UserDefaults.standard.data(forKey: "resumableRound") else { return }
+        UserDefaults.standard.set(data, forKey: "round")
+        UserDefaults.standard.removeObject(forKey: "resumableRound")
+        restoreRound()
+        playing = true
+        paused = false
+        askPausedRound = false
+        holeComplete = false
+        currentHole = r.nextHole
+        onHoleScreen = true
+        diagnostics.roundStarted()
+        UserDefaults.standard.set(Date(), forKey: Self.lastScoreKey)
+        saveRound()
+        refreshLiveActivity()
+        pushToWatch()
+    }
+
     func saveRound() {
         let data = try? JSONEncoder().encode(Saved(round: round, scores: scores, hole: currentHole,
                                                    unsynced: Array(unsyncedHoles), putts: putts, roundType: roundType,
@@ -542,6 +623,8 @@ final class AppModel {
         holeComplete = (s.holeComplete ?? false) && (scores[currentHole] != nil || skipped.contains(currentHole))
         // A round in progress goes straight back to its hole, like the website after a reload.
         if playing { onHoleScreen = true }
+        if playing && paused { askPausedRound = true }
+        if !playing { paused = false }
     }
 
     // MARK: Live Activity
@@ -568,7 +651,7 @@ final class AppModel {
     /// Sends the current state to the Live Activity while a round is on (throttled inside the controller),
     /// and keeps GPS running behind the Lock Screen only for as long as the round lasts.
     func refreshLiveActivity() {
-        guard playing else { return }
+        guard playing, !paused else { return }
         location.keepRunningInBackground(true)
         liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))
     }
@@ -582,7 +665,7 @@ final class AppModel {
     /// Ends a round left untouched for 2 hours: no score since it started, or since the last score.
     /// A score entered later on the website or Watch reopens it on the server.
     func endIdleRoundIfNeeded(now: Date = .now) async {
-        guard playing else { return }
+        guard playing, !paused else { return }
         let d = UserDefaults.standard
         guard let last = (d.object(forKey: Self.lastScoreKey) as? Date) ?? (d.object(forKey: "roundStartedAt") as? Date),
               now.timeIntervalSince(last) >= Self.idleLimit else { return }
