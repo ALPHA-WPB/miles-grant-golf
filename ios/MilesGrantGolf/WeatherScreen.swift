@@ -289,8 +289,10 @@ struct RadarPanel: View {
                     } else {
                         Color.black.opacity(0.4)
                     }
+                    // Each frame already has the map drawn under the rain (owner, 2026-12-13: the map went black
+                    // behind the rain on the phone), so it never depends on see-through pixels.
                     if let img = loop.frames[safe: index]?.image {
-                        Image(uiImage: img).resizable().interpolation(.high).scaledToFill().opacity(0.85)
+                        Image(uiImage: img).resizable().interpolation(.high).scaledToFill()
                     }
                     if let marks = loop.marks { Image(uiImage: marks).resizable().scaledToFill() }
                     if loop.base == nil || loop.frames.isEmpty {
@@ -381,7 +383,7 @@ final class RadarLoop {
         base = Self.grey(snap.image)
 
         // Course marker and lightning, drawn where the snapshot puts them.
-        marks = UIGraphicsImageRenderer(size: size).image { ctx in
+        marks = UIGraphicsImageRenderer(size: size, format: Self.format(opaque: false)).image { ctx in
             let g = ctx.cgContext
             if let strikes {
                 let now = Date()
@@ -420,12 +422,21 @@ final class RadarLoop {
         let se = snap.point(for: CLLocationCoordinate2D(latitude: box.south, longitude: box.east))
         var out: [Frame] = []
         for f in list.suffix(7) {
-            if let img = await Self.composite(frame: f, box: box, into: size, nw: nw, se: se) {
+            if let img = await Self.composite(frame: f, box: box, into: size, nw: nw, se: se, over: base) {
                 out.append(Frame(time: f.time, image: img))
                 frames = out
             }
         }
         if out.isEmpty { failed = true }
+    }
+
+    /// Standard-range drawing. The default picks extended range on the phone's HDR screen, where the see-through
+    /// radar frames showed black instead of the map (the Simulator has no HDR screen, so it looked fine there).
+    static func format(opaque: Bool) -> UIGraphicsImageRendererFormat {
+        let f = UIGraphicsImageRendererFormat()
+        f.preferredRange = .standard
+        f.opaque = opaque
+        return f
     }
 
     /// Grey, slightly dark version of the map so radar colours stand out (MapKit's own muted style still tints land).
@@ -458,7 +469,7 @@ final class RadarLoop {
 
     /// Fetches the tiles under the box for one frame and draws the box's piece where the snapshot shows it.
     private static func composite(frame: RadarFrame, box: (north: Double, south: Double, west: Double, east: Double),
-                                  into size: CGSize, nw: CGPoint, se: CGPoint) async -> UIImage? {
+                                  into size: CGSize, nw: CGPoint, se: CGPoint, over base: UIImage?) async -> UIImage? {
         let z = zoom
         let a = pixel(lat: box.north, lng: box.west, z: z), b = pixel(lat: box.south, lng: box.east, z: z)
         let tx0 = Int(a.x / 256), tx1 = Int(b.x / 256), ty0 = Int(a.y / 256), ty1 = Int(b.y / 256)
@@ -478,12 +489,14 @@ final class RadarLoop {
         guard !tiles.isEmpty else { return nil }
         // Scale: snapshot points per mercator pixel.
         let sx = (se.x - nw.x) / (b.x - a.x), sy = (se.y - nw.y) / (b.y - a.y)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
+        return UIGraphicsImageRenderer(size: size, format: format(opaque: base != nil)).image { ctx in
             ctx.cgContext.interpolationQuality = .high
+            // The map first, then the rain over it at 85 %.
+            base?.draw(in: CGRect(origin: .zero, size: size))
             for (tx, ty, img) in tiles {
                 let ox = (Double(tx) * 256 - a.x) * sx + nw.x
                 let oy = (Double(ty) * 256 - a.y) * sy + nw.y
-                img.draw(in: CGRect(x: ox, y: oy, width: 256 * sx, height: 256 * sy))
+                img.draw(in: CGRect(x: ox, y: oy, width: 256 * sx, height: 256 * sy), blendMode: .normal, alpha: base == nil ? 1 : 0.85)
             }
         }
     }
