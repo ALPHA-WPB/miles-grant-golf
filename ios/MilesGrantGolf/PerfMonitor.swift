@@ -104,7 +104,7 @@ final class DiagnosticsCollector: NSObject {
                 if let acc, acc >= 0, acc < 1000 { roundGps.append(acc) }
             }
             flushIn -= 1
-            if flushIn == 0 { await flush() }
+            if flushIn <= 0 { flushIn = 10; await flush() }
             try? await Task.sleep(for: .seconds(2))
         }
     }
