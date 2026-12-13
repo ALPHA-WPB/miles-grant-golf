@@ -114,8 +114,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-13T15:22:00Z",
-      "detail": "Release archive 202612131519 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-13T17:20:00Z",
+      "detail": "Release archive 202612131712 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
     }
   },
   "tests": {
@@ -128,12 +128,12 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612131519 uploaded 2026-12-13, VALID and in beta testing (internal group): satellite photo ground, river, bunkers, greens, trees, sky, real sun",
+  "testflight": "Build 202612131712 uploaded 2026-12-13, VALID and in beta testing (internal group): Watch changes A1-A12",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
     {
       "at": "2026-12-13T17:30:00Z",
-      "text": "Watch changes A1-A12 built (pin distance, Ball here, ticker, grass + 90% glass, labeled buttons + Back, simple scorecard, 8 s auto-return, map markers, NAIP aerial photos, permission explainers, swing-only microphone, iPhone ticker + Privacy settings). Screenshot matrix 7 sizes x 2 text sizes in ios/AppStore/watch-matrix."
+      "text": "Watch changes A1-A12 built (pin distance, Ball here, ticker, grass + 90% glass, labeled buttons + Back, simple scorecard, 8 s auto-return, map markers, NAIP aerial photos, permission explainers, swing-only microphone, iPhone ticker + Privacy settings). Screenshot matrix 7 sizes x 2 text sizes in ios/AppStore/watch-matrix. TestFlight 202612131712 VALID, in beta testing (internal)."
     },
     "2026-12-13: graphics loop PRs 29-34 (sharper ground, sky dome + real sun, satellite photo ground, bunker rakes, greens, trees, water sheen); TestFlight 202612131508 and 202612131519 VALID",
     {
