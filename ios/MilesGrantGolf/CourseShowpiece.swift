@@ -286,6 +286,13 @@ enum GroundDetail {
         float d = mix(mix(1.0, grassD, grassy), sandD, sandy);
         float far = smoothstep(60.0, 220.0, length(_surface.position));
         _surface.diffuse.rgb = c * mix(d, 1.0, far);
+        // Open water in the photo (dark, as blue as it is green): reflect the sky, more at grazing angles.
+        float lum = dot(c, float3(0.3, 0.59, 0.11));
+        float wet = smoothstep(-0.02, 0.03, c.b - c.g * 0.85) * (1.0 - smoothstep(0.10, 0.22, lum)) * (1.0 - sandy);
+        float facing = saturate(dot(normalize(_surface.normal), normalize(_surface.view)));
+        float fres = 0.08 + 0.92 * pow(1.0 - facing, 4.0);
+        _surface.diffuse.rgb *= 1.0 - 0.4 * wet;
+        _surface.emission.rgb += wet * fres * float3(0.42, 0.56, 0.70);
         """]
     }
 }
