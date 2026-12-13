@@ -150,6 +150,7 @@ final class Hole3DController {
         flying = true
         stats.reset()
         flyTask = Task { [weak self] in
+            self?.stats.reset()
             let start = Date()
             while !Task.isCancelled {
                 let t = Date().timeIntervalSince(start) / flight.duration
@@ -175,6 +176,9 @@ final class Hole3DController {
                 if t >= 1 { break }
                 try? await Task.sleep(for: .milliseconds(8))
             }
+            #if DEBUG
+            NSLog("MGGFPS %@", self?.stats.summary() ?? "-")
+            #endif
             guard !Task.isCancelled else { return }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -396,20 +400,31 @@ final class Hole3DController {
         return true
     }
 
-    /// Ground height under a screen point (the ground mesh), or under the camera's view centre.
+    /// Ground height under a screen point, from the LiDAR grid (owner's P1: a hit test against the whole scene, run
+    /// at the start of every drag and pinch, stalled the phone each time). Three steps along the ray settle it.
     private func groundY(at pt: CGPoint) -> Float {
-        if let v = view, let hit = v.hitTest(pt, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
-            .first(where: { $0.node.name?.hasPrefix("ground") == true }) { return hit.worldCoordinates.y }
         guard let cam = camera, let b = builder else { return 0 }
-        return Float(b.groundHeight(b.coordinate(scene: cam.position)))
+        var y = Float(b.groundHeight(b.coordinate(scene: cam.position)))
+        for _ in 0..<3 {
+            guard let p = rayPoint(pt, planeY: y) else { break }
+            y = Float(b.groundHeight(b.coordinate(scene: SCNVector3(p.x, p.y, p.z))))
+        }
+        return y
     }
 
     /// Where the ray through a screen point meets the level plane at `planeY`.
-    private func planePoint(_ pt: CGPoint) -> SIMD3<Float>? {
-        guard let v = view else { return nil }
-        let a = SIMD3<Float>(v.unprojectPoint(SCNVector3(Float(pt.x), Float(pt.y), 0)))
-        let b = SIMD3<Float>(v.unprojectPoint(SCNVector3(Float(pt.x), Float(pt.y), 1)))
-        let d = b - a
+    private func planePoint(_ pt: CGPoint) -> SIMD3<Float>? { rayPoint(pt, planeY: planeY) }
+
+    private func rayPoint(_ pt: CGPoint, planeY: Float) -> SIMD3<Float>? {
+        // The ray from the camera itself, not SCNView.unprojectPoint: that waits for the renderer to finish its frame,
+        // so every finger move blocked on the GPU and panning ran at the render's pace, unevenly (owner's P1).
+        guard let v = view, let cam = camera, let c = cam.camera, v.bounds.width > 0, v.bounds.height > 0 else { return nil }
+        let w = Float(v.bounds.width), h = Float(v.bounds.height)
+        let tanHalf = tan(Float(c.fieldOfView) * .pi / 360)
+        let (tx, ty) = c.projectionDirection == .horizontal ? (tanHalf, tanHalf * h / w) : (tanHalf * w / h, tanHalf)
+        let local = SIMD3<Float>((2 * Float(pt.x) / w - 1) * tx, (1 - 2 * Float(pt.y) / h) * ty, -1)
+        let a = cam.simdWorldPosition
+        let d = cam.simdWorldOrientation.act(local)
         guard d.y < -1e-4 else { return nil }                   // at or above the horizon
         let t = (planeY - a.y) / d.y
         guard t > 0 else { return nil }
@@ -418,7 +433,26 @@ final class Hole3DController {
         return p
     }
 
+    #if DEBUG
+    @ObservationIgnored private var panWorst = 0.0
+    @ObservationIgnored private var panEvents = 0
+    @ObservationIgnored private var panBegan = 0.0
+    #endif
+
     func pan(_ g: UIPanGestureRecognizer) {
+        #if DEBUG
+        let h0 = Date()
+        defer {
+            let h = Date().timeIntervalSince(h0); panEvents += 1
+            if g.state == .changed { panWorst = max(panWorst, h) }
+            if g.state == .began { panBegan = h }
+            if g.state == .ended || g.state == .cancelled {
+                NSLog("MGGPAN %d events, began %.1f ms, worst move %.1f ms, end %.1f ms, %@", panEvents, panBegan * 1000,
+                      panWorst * 1000, h * 1000, stats.summary())
+            }
+        }
+        if g.state == .began { stats.reset(); panWorst = 0; panEvents = 0 }
+        #endif
         guard let v = g.view, let cam = camera else { return }
         let loc = g.location(in: v)
         switch g.state {
@@ -438,7 +472,39 @@ final class Hole3DController {
                 d.y = 0
                 cam.simdPosition += d
             }
+        case .ended:
+            // A natural glide after letting go, in the finger's direction, easing to a stop.
+            if !lowCamera, let now = planePoint(loc) {
+                let vel = g.velocity(in: v)
+                if let ahead = planePoint(CGPoint(x: loc.x + vel.x * 0.01, y: loc.y + vel.y * 0.01)) {
+                    var w = (now - ahead) * 100   // meters a second
+                    w.y = 0
+                    coast(w)
+                }
+            }
+            anchor = nil; touching = max(0, touching - 1)
         default: anchor = nil; touching = max(0, touching - 1)
+        }
+    }
+
+    /// Keeps sliding the camera at `velocity` (m/s), slowing smoothly to a stop in about a second.
+    private func coast(_ velocity: SIMD3<Float>) {
+        var v = velocity
+        let speed = simd_length(v)
+        guard speed > 1.5, let cam = camera else { return }
+        if speed > 400 { v *= 400 / speed }
+        glideTask?.cancel()
+        gliding = true
+        glideTask = Task { [weak self, weak cam] in
+            defer { if !Task.isCancelled { self?.gliding = false } }
+            var last = Date()
+            while !Task.isCancelled, let cam {
+                try? await Task.sleep(for: .milliseconds(8))
+                let now = Date(), dt = Float(now.timeIntervalSince(last)); last = now
+                cam.simdPosition += v * dt
+                v *= exp(-dt / 0.32)
+                if simd_length(v) < 0.8 { break }
+            }
         }
     }
 

@@ -30,11 +30,9 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 - Any new sensor needs its Info.plist usage string.
 - No secrets, emails or personal details in commits (the repo is public).
 
-## On hold (owner, 2026-12-13 17:32 UTC: "Don't recode until I tell you to, as I am adding more.")
+## Change list 3 (owner said "recode now", 2026-12-13 17:34 UTC)
 
-Richard is writing a new iPhone change list. Until he says to recode, do NOT touch: the fly-through (height, orbit,
-start point, tuning), the overhead framing, panning, the green yardage sign, the slope overlay, the loading screen,
-the radar, or the Weather screen's map. Keep improving the other graphics items below.
+Coding docs/claude/change-list-3.md first (radar + P1-P9), then back to this loop.
 
 ## Backlog (in order)
 
@@ -48,7 +46,7 @@ the radar, or the Weather screen's map. Keep improving the other graphics items 
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
-- [hold] 8. (On hold, see above.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
+- [ ] 8. (Being redone by change list 3, P4.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
 
 ## Log
 
