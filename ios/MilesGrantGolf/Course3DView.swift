@@ -360,11 +360,9 @@ struct HoleSceneBuilder {
         let tg = Geo.yards(teeSpot, hole.green)
         let arcs = [100.0, 150, 200, 250].filter { $0 < tg - 15 }.map { (center: hole.green, meters: $0 * 0.9144) }
 
-        // Ground picture for the hole: about 0.35 m a pixel, never over 2048 px a side.
-        let nearScale = min(3.0, 2048 / max(near.width, near.height))
-        let nearPaint = GroundPainter(frame: frame, minX: near.minX, minY: near.minY, maxX: near.maxX, maxY: near.maxY, scale: nearScale)
-        // Over the hole the sun casts real shadows (addLights), so the painted tree shadows are only used farther out.
-        let nearImage = nearPaint.paint(features: flat, trees: Self.realShadows ? [] : trees, arcs: arcs, line: (teeSpot, hole.green))
+        // Ground pictures for the hole, in strips along its long side so each stays within 2048 px: up to 6 px a meter
+        // (17 cm), at most 4 strips (owner, 2026-12-13: "higher resolution"). One 2048 px picture gave about 30 cm.
+        let tiles = Self.groundTiles(near, step: max(1.0, (near.width * near.height / 220_000).squareRoot()))
         let farScale = min(1.0, 1024 / max(far.width, far.height))
         let farPaint = GroundPainter(frame: frame, minX: far.minX, minY: far.minY, maxX: far.maxX, maxY: far.maxY, scale: farScale)
         let farImage = farPaint.paint(features: flat, trees: trees, arcs: [], line: (teeSpot, hole.green))
@@ -373,11 +371,22 @@ struct HoleSceneBuilder {
         // (stays near 220k points).
         let nearStep = max(1.0, (near.width * near.height / 220_000).squareRoot())
         var tris = 0
-        let nearGround = terrainNode(near, step: nearStep, image: nearImage, cutout: nil, drop: 0)
-        if let m = nearGround.node.geometry?.firstMaterial { GroundDetail.apply(to: m, width: near.width, height: near.height) }
+        var nearPixels = 0
+        for t in tiles.rects {
+            let paint = GroundPainter(frame: frame, minX: t.minX, minY: t.minY, maxX: t.maxX, maxY: t.maxY, scale: tiles.scale)
+            // Over the hole the sun casts real shadows (addLights), so the painted tree shadows are only used farther out.
+            let image = paint.paint(features: flat, trees: Self.realShadows ? [] : trees, arcs: arcs, line: (teeSpot, hole.green))
+            nearPixels += paint.pixelWidth * paint.pixelHeight
+            let tile = terrainNode(t, step: nearStep, image: image, cutout: nil, drop: 0)
+            if let m = tile.node.geometry?.firstMaterial {
+                GroundDetail.apply(to: m, width: t.width, height: t.height,
+                                   originX: t.minX - near.minX, originY: near.maxY - t.maxY)
+            }
+            tris += tile.tris
+            scene.rootNode.addChildNode(tile.node)
+        }
         let farGround = terrainNode(far, step: Self.farStep, image: farImage, cutout: near, drop: 0.04)
-        tris += nearGround.tris + farGround.tris
-        scene.rootNode.addChildNode(nearGround.node)
+        tris += farGround.tris
         scene.rootNode.addChildNode(farGround.node)
         scene.rootNode.addChildNode(horizonNode(below: far))
 
@@ -412,13 +421,36 @@ struct HoleSceneBuilder {
         }
         addLights(scene)
         scene.rootNode.addChildNode(cameraNode())
-        scene.rootNode.setValue(String(format: "%d triangles, %d trees, ground %dx%d + %dx%d px, mesh %.2f m",
-                                       tris, trees.count, nearPaint.pixelWidth, nearPaint.pixelHeight,
+        scene.rootNode.setValue(String(format: "%d triangles, %d trees, ground %d tiles %.1f px/m (%.1f Mpx) + %dx%d px, mesh %.2f m",
+                                       tris, trees.count, tiles.rects.count, tiles.scale, Double(nearPixels) / 1e6,
                                        farPaint.pixelWidth, farPaint.pixelHeight, nearStep), forKey: "mggStats")
         return scene
     }
 
     // MARK: Ground
+
+    /// Splits the hole's rectangle into 1-4 strips across its long side, each at most 2048 px at the returned scale
+    /// (px per meter, up to 6). Strip edges fall on the mesh grid so neighbouring strips share their edge points.
+    static func groundTiles(_ r: Rect, step: Double) -> (rects: [Rect], scale: Double) {
+        let long = max(r.width, r.height), short = min(r.width, r.height)
+        // Texture memory: at most 8 Mpx in all (about 43 MB with mipmaps; one 2048 px picture was 4 Mpx, 22 MB).
+        var scale = min(6.0, 2048 / short, (8_000_000 / max(1, long * short)).squareRoot())
+        var n = Int((long * scale / 2048).rounded(.up))
+        if n > 4 { n = 4; scale = 4 * 2048 / long }
+        n = max(1, n)
+        let alongX = r.width >= r.height
+        let cells = Int((long / step).rounded())
+        var cuts = [0.0]
+        for k in 1..<n { cuts.append(Double(Int((Double(cells) * Double(k) / Double(n)).rounded())) * long / Double(cells)) }
+        cuts.append(long)
+        var out = [Rect]()
+        for k in 0..<n {
+            let a = cuts[k], b = cuts[k + 1]
+            out.append(alongX ? Rect(minX: r.minX + a, minY: r.minY, maxX: r.minX + b, maxY: r.maxY)
+                              : Rect(minX: r.minX, minY: r.minY + a, maxX: r.maxX, maxY: r.minY + b))
+        }
+        return (out, scale)
+    }
 
     /// A height-field mesh over `rect`, `step` meters apart, draped with `image`. Cells inside `cutout` are left out
     /// (the finer hole mesh covers them); `drop` lowers it a few centimeters so the seam never flickers.
@@ -441,10 +473,13 @@ struct HoleSceneBuilder {
         }
         for j in 0..<ny {
             for i in 0..<nx {
-                let hl = heights[j * nx + max(0, i - 1)], hr = heights[j * nx + min(nx - 1, i + 1)]
-                let hd = heights[max(0, j - 1) * nx + i], hu = heights[min(ny - 1, j + 1) * nx + i]
-                let wx = Float(dx * Double(min(nx - 1, i + 1) - max(0, i - 1)))
-                let wy = Float(dy * Double(min(ny - 1, j + 1) - max(0, j - 1)))
+                // At the edge, sample the ground just outside, so neighbouring strips light the same across the seam.
+                let x = rect.minX + Double(i) * dx, y = rect.minY + Double(j) * dy
+                let hl = i > 0 ? heights[j * nx + i - 1] : Float(ground(x: x - dx, y: y) - drop)
+                let hr = i < nx - 1 ? heights[j * nx + i + 1] : Float(ground(x: x + dx, y: y) - drop)
+                let hd = j > 0 ? heights[(j - 1) * nx + i] : Float(ground(x: x, y: y - dy) - drop)
+                let hu = j < ny - 1 ? heights[(j + 1) * nx + i] : Float(ground(x: x, y: y + dy) - drop)
+                let wx = Float(2 * dx), wy = Float(2 * dy)
                 // Gradient in (east, north); scene z is south.
                 normals.append(simd_normalize(SIMD3(-(hr - hl) / wx, 1, (hu - hd) / wy)))
             }

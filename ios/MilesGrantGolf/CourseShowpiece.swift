@@ -251,7 +251,7 @@ enum GroundDetail {
 
     /// Adds the detail to a ground material whose picture covers `width` x `height` meters. Sandy pixels (yellow,
     /// pale) get grains, the rest blades; it fades out with distance so far ground never shimmers.
-    static func apply(to m: SCNMaterial, width: Double, height: Double) {
+    static func apply(to m: SCNMaterial, width: Double, height: Double, originX: Double = 0, originY: Double = 0) {
         let grassP = SCNMaterialProperty(contents: grass)
         grassP.wrapS = .repeat; grassP.wrapT = .repeat; grassP.mipFilter = .linear
         let sandP = SCNMaterialProperty(contents: sand)
@@ -260,15 +260,20 @@ enum GroundDetail {
         m.setValue(sandP, forKey: "sandTex")
         m.setValue(NSNumber(value: Float(width)), forKey: "groundW")
         m.setValue(NSNumber(value: Float(height)), forKey: "groundH")
+        // Where this strip starts within the hole, so the grass pattern runs on across strip seams.
+        m.setValue(NSNumber(value: Float(originX)), forKey: "groundX0")
+        m.setValue(NSNumber(value: Float(originY)), forKey: "groundY0")
         m.shaderModifiers = [.surface: """
         #pragma arguments
         texture2d grassTex;
         texture2d sandTex;
         float groundW;
         float groundH;
+        float groundX0;
+        float groundY0;
         #pragma body
         constexpr sampler rs(filter::linear, mip_filter::linear, address::repeat);
-        float2 meters = _surface.diffuseTexcoord * float2(groundW, groundH);
+        float2 meters = _surface.diffuseTexcoord * float2(groundW, groundH) + float2(groundX0, groundY0);
         float3 c = _surface.diffuse.rgb;
         float sandy = smoothstep(0.02, 0.10, c.r - c.g * 0.92) * smoothstep(0.25, 0.45, c.r);
         float g1 = grassTex.sample(rs, meters / 1.6).r;

@@ -1,0 +1,49 @@
+# iPhone 3D graphics improvement loop
+
+Richard (2026-12-13): "run nonstop and make sure that the graphics are getting higher resolution and better."
+The Mac mini session works through this list without waiting for a change list. An hourly scheduled task on the Mac
+picks the loop up again if it stops ("if a loop is already running, do nothing").
+
+## The loop
+
+0. Touch `/Volumes/MGGDev/graphics-loop.lock` at least every 30 minutes while working (the hourly backstop
+   does nothing while it is fresh).
+1. Pull `main`; work on branch `claude/project-thread-0f9uzl` (restart it from `main` after each merge).
+2. Take the next open item below and implement it.
+3. Build (own derived data: `/Volumes/MGGDev/DerivedData-P`) and run in the iPhone 17 Pro simulator
+   (`CBFB09DF-9F94-436E-A48A-96A7A590A24E`).
+4. Take before and after screenshots on 2-3 holes. Check memory (`os_proc_available_memory`, or the process
+   footprint), fps and that nothing broke. Run the MGGKit tests when MGGKit changed.
+5. Commit (stage files by name), push, open a PR to `main`, merge it, and tick the item here.
+6. After every 2-3 merged improvements (or at least every ~3 hours), archive, export and upload a TestFlight
+   build (Richard's standing auto-upload rule). Confirm it reaches VALID / in testing, then report in plain words
+   what got better, with the build number.
+7. Next item. When the list is done, start again with whatever looks weakest in the screenshots.
+
+## Rules
+
+- 60 fps on an iPhone 13 Pro Max-class phone; step quality down with heat (thermal state).
+- Measure memory before raising any texture, pattern or shadow size, or the pixel ratio.
+- Accuracy over looks: true scale, never exaggerate terrain.
+- iPhone files only. Never touch `ios/MilesGrantGolfWatch*`. The Watch session also uses this Mac: use your own
+  derived-data folder and simulator, and never stop its processes.
+- Any new sensor needs its Info.plist usage string.
+- No secrets, emails or personal details in commits (the repo is public).
+
+## Backlog (in order)
+
+- [x] 1. (Already in: all ponds get reflecting, rippling water; measured houses with roofs; hedges.) Showpiece on every hole: water with reflections and ripples on all ponds, buildings near each hole from
+      course.json with real roofs, hedges and landscaping.
+- [~] 2. (Sharper: the hole's ground in up to 4 strips, up to 6 px/m, 8 Mpx cap.) Ground: real aerial colours blended with high-res grass detail (fairway mowing stripes, rough, green,
+      collar, tee box), crisp edges between surfaces, cart paths.
+- [ ] 3. Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
+- [ ] 4. Bunkers: proper lips, sand texture, rake lines.
+- [ ] 5. Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
+- [ ] 6. Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
+      with clouds, light distance haze.
+- [ ] 7. Greens: fringe, a real cup, the flag's shadow, subtle sheen.
+- [ ] 8. Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
+
+## Log
+
+- 2026-12-13: loop started. Ground strips: about 17 cm a pixel instead of 30 cm near the hole.
