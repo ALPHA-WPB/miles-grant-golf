@@ -44,6 +44,20 @@ xcodebuild archive -project MilesGrantGolf.xcodeproj -scheme MilesGrantGolf -con
   -allowProvisioningUpdates "${auth[@]}" \
   DEVELOPMENT_TEAM="$MGG_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" "${signing[@]}"
 
+# Purpose-string guard: Apple rejects an upload (ITMS-90683) when a usage key is missing, which has happened twice
+# with NSMotionUsageDescription. Stop here, before export or upload, if any required key is missing or empty.
+check_purpose_strings() { local plist=$1; shift; local k missing=()
+  for k in "$@"; do
+    [[ -n "$(/usr/libexec/PlistBuddy -c "Print :$k" "$plist" 2>/dev/null)" ]] || missing+=("$k")
+  done
+  if (( ${#missing[@]} )); then echo "ERROR: $plist is missing purpose strings: ${missing[*]}" >&2; exit 1; fi; }
+IOS_APP="$ARCHIVE/Products/Applications/MilesGrantGolf.app"
+check_purpose_strings "$IOS_APP/Info.plist" NSMotionUsageDescription NSLocationWhenInUseUsageDescription \
+  NSCameraUsageDescription NSLocalNetworkUsageDescription NSFaceIDUsageDescription
+check_purpose_strings "$IOS_APP/Watch/MilesGrantGolfWatch.app/Info.plist" NSMotionUsageDescription \
+  NSLocationWhenInUseUsageDescription NSMicrophoneUsageDescription NSHealthShareUsageDescription NSHealthUpdateUsageDescription
+echo "Purpose strings OK"
+
 # An unsigned archive carries no entitlements, and the export step only keeps entitlements it finds in the archived
 # signatures, so App Store Connect rejected the Watch app (ITMS-90701: workout-processing without HealthKit).
 # Ad-hoc sign each bundle inside-out with its entitlements file; the export re-signs them for distribution.
