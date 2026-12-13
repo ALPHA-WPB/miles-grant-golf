@@ -1,6 +1,6 @@
 // Anonymous usage: on-course GPS points for the admin heat map, feature-use counts, and the admin members list.
 // Nothing here stores a name, email or device id with a point or event (see Privacy & Terms, "Usage map").
-import { now, json, error, readJson, isAdmin, missingSchema, notIn } from './util.js';
+import { now, json, error, readJson, isAdmin, missingSchema, notIn, isEarlyUser } from './util.js';
 
 export const COURSE_BOX = { s: 27.140, n: 27.156, w: -80.190, e: -80.166 };
 const EVENT_NAME = /^[a-z0-9_.:-]{1,40}$/;
@@ -97,7 +97,7 @@ export async function adminMembers(env, user) {
   const R = by(rounds), S = by(strokes), M = by(methods), D = by(devices), F = by(friends), P = new Set(pw.map(r => r.id));
   return json(users.map(u => ({
     id: u.id, name: u.full_name, email: u.email, joined: u.created_at,
-    player_type: u.player_type || null, is_admin: isAdmin(u),
+    player_type: u.player_type || null, is_admin: isAdmin(u), early_user: isEarlyUser(u.created_at),
     last_seen: [u.last_seen_at, R[u.id]?.last_played].filter(Boolean).sort().pop() || null,
     sign_in: [...(M[u.id]?.providers?.split(',') || []), ...(P.has(u.id) ? ['password'] : [])],
     rounds: R[u.id]?.rounds || 0, rounds_completed: R[u.id]?.completed || 0, last_played: R[u.id]?.last_played || null,

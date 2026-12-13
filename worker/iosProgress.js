@@ -12,8 +12,8 @@ const REPO = 'miles-grant-golf';
 const DIR = 'ios/';
 const FRESH_SECONDS = 300;
 const MAX_RAW_FILES = 30;          // Swift files read in full per refresh; beyond this, lines are estimated from size
-const CACHE_FRESH = 'https://cache.milesgrant.golf/ios-progress/v1/fresh';
-const CACHE_LAST = 'https://cache.milesgrant.golf/ios-progress/v1/last-good';
+const CACHE_FRESH = 'https://cache.milesgrant.golf/ios-progress/v2/fresh';
+const CACHE_LAST = 'https://cache.milesgrant.golf/ios-progress/v2/last-good';
 
 const api = `https://api.github.com/repos/${OWNER}/${REPO}`;
 const raw = (ref, path) => `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${path.split('/').map(encodeURIComponent).join('/')}`;
@@ -146,6 +146,38 @@ async function codeStats(g, sha, tree) {
   };
 }
 
+// ---- Graphics loop progress (docs/claude/graphics-loop.md), used when ios/STATUS.json has no "graphics" block ----
+
+const GRAPHICS_DOC = 'docs/claude/graphics-loop.md';
+const MARK = { x: 'done', '~': 'doing', ' ': 'todo' };
+
+/**
+ * Pure: reads the loop's backlog ("- [x] 1. (note) Title", "[~]" = partly done) and the
+ * "Paused until the owner says recode" bullets. Partly done items count half.
+ */
+export function parseGraphicsLoop(md) {
+  const items = [], waiting = [];
+  let cur = null, section = '';
+  for (const line of String(md || '').split('\n')) {
+    if (/^##\s/.test(line)) { section = line.replace(/^##\s+/, '').toLowerCase(); cur = null; continue; }
+    const m = line.match(/^- \[([ x~])\]\s*(\d+)\.\s*(.*)$/i);
+    if (m && section.startsWith('backlog')) { cur = { n: Number(m[2]), state: MARK[m[1].toLowerCase()], text: m[3].trim() }; items.push(cur); continue; }
+    if (cur && /^\s{2,}\S/.test(line)) { cur.text += ' ' + line.trim(); continue; }
+    cur = null;
+    const w = line.match(/^- (.+)$/);
+    if (w && section.startsWith('paused')) waiting.push(w[1].trim());
+  }
+  const out = items.map(({ n, state, text }) => {
+    const p = text.match(/^\((.*?)\)\s*(.*)$/);
+    const note = p ? p[1] : '', rest = p ? p[2] : text;
+    const title = rest.split(/:\s/)[0].replace(/\.$/, '');
+    return { n, state, title, detail: rest.slice(title.length).replace(/^[:.]\s*/, ''), note, weight: 1, done: state === 'done' ? 1 : state === 'doing' ? 0.5 : 0 };
+  });
+  const total = out.reduce((t, i) => t + i.weight, 0);
+  const percent = total ? Math.round(100 * out.reduce((t, i) => t + i.weight * i.done, 0) / total) : null;
+  return { items: out, percent, waitingForRecode: waiting, source: GRAPHICS_DOC, basis: 'Backlog items in the graphics loop; partly done items count half.' };
+}
+
 const slimCommit = c => ({
   sha: c.sha.slice(0, 7),
   url: c.html_url,
@@ -163,11 +195,12 @@ async function build(env, wanted) {
   const { name: branch, status } = await pickBranch(g, branches, wanted);
   const head = branches.find(b => b.name === branch)?.commit?.sha;
 
-  const [commits, tree, compare, checks] = await Promise.all([
+  const [commits, tree, compare, checks, loopDoc] = await Promise.all([
     g.get(`/commits?sha=${encodeURIComponent(branch)}&path=ios&per_page=100`, { allow404: true }),
     head ? g.get(`/git/trees/${head}?recursive=1`, { allow404: true }) : null,
     branch !== 'main' ? g.get(`/compare/main...${encodeURIComponent(branch)}`, { allow404: true }) : null,
     head ? g.get(`/commits/${head}/check-runs?per_page=30`, { allow404: true }) : null,
+    g.text(raw('main', GRAPHICS_DOC)),
   ]);
 
   const iosCommits = (commits || []).map(slimCommit);
@@ -204,6 +237,7 @@ async function build(env, wanted) {
       name: c.name, status: c.status, conclusion: c.conclusion, url: c.html_url, completed: c.completed_at,
     })),
     status: status || null,
+    graphicsLoop: loopDoc ? parseGraphicsLoop(loopDoc) : null,
     githubCalls: g.calls(),
     authenticated: !!env.GITHUB_TOKEN,
   };
