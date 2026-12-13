@@ -11,7 +11,7 @@ apps. Not published yet: Richard decides when and how it goes on the site. Befor
 **Miles Grant Golf: the unofficial golf companion for the Miles Grant course**
 Website (www.milesgrant.golf), iPhone app and Apple Watch app. Last updated: December 2026.
 
-Miles Grant Golf is a free, unofficial app made by a member. It is not affiliated with, endorsed by, or operated
+Miles Grant Golf is an unofficial app created by a member's son, free for all members and guests. It is not affiliated with, endorsed by, or operated
 by Miles Grant Country Club. This page explains, in plain language, what we collect and why. The short version:
 we keep only what is needed for your account, scores and the leaderboard. No ads, no tracking, and we never sell
 your information.
