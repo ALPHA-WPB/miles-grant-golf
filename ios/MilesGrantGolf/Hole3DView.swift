@@ -712,6 +712,133 @@ final class Hole3DController {
     private func clearMeasureMarks() {
         scene?.rootNode.childNode(withName: "measure", recursively: false)?.removeFromParentNode()
     }
+
+    // MARK: Green slope on the 3D green (hole 1 trial, owner's P8)
+
+    /// The green that has its slope painted on right now (nil: none).
+    private(set) var slopeCenter: Coordinate?
+
+    /// Paints the slope colours and downhill arrows onto the green itself, draped on the true-scale ground, and
+    /// glides to a view of the green the first time. nil takes it off.
+    func showSlope(_ map: SlopeMap?) {
+        guard let scene else { return }
+        if map?.center == slopeCenter, scene.rootNode.childNode(withName: "slope", recursively: false) != nil || map == nil { return }
+        scene.rootNode.childNode(withName: "slope", recursively: false)?.removeFromParentNode()
+        slopeCenter = map?.center
+        guard let map, let b = builder else { return }
+        scene.rootNode.addChildNode(SlopeMesh.node(map, builder: b))
+        #if DEBUG
+        let xs = map.cells.map(\.x), ys = map.cells.map(\.y)
+        NSLog("MGGSLOPE cells %d radius %.1f x %.1f..%.1f y %.1f..%.1f max %.1f%%", map.cells.count, map.radius,
+              xs.min() ?? 0, xs.max() ?? 0, ys.min() ?? 0, ys.max() ?? 0, map.maxPercent)
+        #endif
+        viewGreen(map.center, radius: map.radius)
+    }
+
+    /// Looks at the green from the fairway side, high enough to see all of it.
+    private func viewGreen(_ c: Coordinate, radius: Double) {
+        flyTask?.cancel(); flying = false
+        guard let cam = camera, let b = builder else { return }
+        let g = SIMD3<Float>(b.point(c))
+        var back = SIMD3<Float>(b.point(hole0Tee ?? c)) - g
+        back.y = 0
+        back = simd_length(back) > 1 ? simd_normalize(back) : SIMD3(0, 0, 1)
+        let dist = Float(max(55, radius * 4.5))
+        let eye = g + back * dist * 0.55 + SIMD3(0, dist, 0)
+        let d = g - eye
+        let yaw = atan2(d.x, -d.z), dip = atan2(-d.y, max(1, simd_length(SIMD2(d.x, d.z))))
+        move(cam, to: eye, orientation: HoleFlight.orientation(yaw: yaw, dip: dip), duration: 1.3)
+    }
+    private var hole0Tee: Coordinate? { builder?.teeSpot }
+}
+
+/// The slope drawn on the 3D green: a vertex-coloured mesh on 1 m cells (colours blend between cell corners) and a
+/// white chevron every 4 m pointing downhill. Draped 12 cm above the LiDAR ground: heights are never exaggerated.
+enum SlopeMesh {
+    @MainActor
+    static func node(_ map: SlopeMap, builder b: HoleSceneBuilder) -> SCNNode {
+        let node = SCNNode(); node.name = "slope"
+        let mLat = 111_320.0, mLng = 111_320.0 * cos(map.center.lat * .pi / 180)
+        func coord(_ x: Double, _ y: Double) -> Coordinate {
+            Coordinate(lat: map.center.lat + y / mLat, lng: map.center.lng + x / mLng)
+        }
+        // Cells sit on a 1 m lattice; index them so neighbours share corners.
+        guard let x0 = map.cells.map(\.x).min(), let y0 = map.cells.map(\.y).min() else { return node }
+        struct Key: Hashable { var i, j: Int }
+        var cells: [Key: Double] = [:]
+        for c in map.cells { cells[Key(i: Int((c.x - x0).rounded()), j: Int((c.y - y0).rounded()))] = c.percent }
+        var index: [Key: Int32] = [:]
+        var verts: [SCNVector3] = [], colors: [SIMD4<Float>] = [], tris: [Int32] = []
+        func corner(_ k: Key) -> Int32 {
+            if let n = index[k] { return n }
+            // Corner (i, j) touches cells (i-1...i, j-1...j); its colour is their average slope.
+            var s = 0.0, n = 0.0
+            for di in -1...0 { for dj in -1...0 { if let p = cells[Key(i: k.i + di, j: k.j + dj)] { s += p; n += 1 } } }
+            let x = x0 + Double(k.i) - 0.5, y = y0 + Double(k.j) - 0.5
+            verts.append(b.point(coord(x, y), lift: 0.12))
+            colors.append(rgba(n > 0 ? s / n : 0))
+            let id = Int32(verts.count - 1)
+            index[k] = id
+            return id
+        }
+        for k in cells.keys {
+            let a = corner(k), c1 = corner(Key(i: k.i + 1, j: k.j)), d = corner(Key(i: k.i + 1, j: k.j + 1)), e = corner(Key(i: k.i, j: k.j + 1))
+            // Scene z is south, so these wind counter-clockwise seen from above.
+            tris += [a, d, c1, a, e, d]
+        }
+        let colorData = colors.withUnsafeBufferPointer { Data(buffer: $0) }
+        let colorSource = SCNGeometrySource(data: colorData, semantic: .color, vectorCount: colors.count, usesFloatComponents: true,
+                                            componentsPerVector: 4, bytesPerComponent: 4, dataOffset: 0, dataStride: 16)
+        let heat = SCNGeometry(sources: [SCNGeometrySource(vertices: verts), colorSource], elements: [SCNGeometryElement(indices: tris, primitiveType: .triangles)])
+        let hm = overlayMaterial()
+        hm.transparency = 0.62
+        heat.firstMaterial = hm
+        let heatNode = SCNNode(geometry: heat)
+        heatNode.renderingOrder = 40
+        node.addChildNode(heatNode)
+        // Downhill chevrons, longer where it's steeper (same lengths as the card's arrows, in metres).
+        var av: [SCNVector3] = [], at: [Int32] = []
+        for c in map.arrows where c.percent >= 0.5 {
+            let len = min(2.2, 1.0 + c.percent * 0.3)
+            let dx = cos(c.down), dy = sin(c.down), px = -dy, py = dx
+            let tip = (c.x + dx * len * 0.6, c.y + dy * len * 0.6)
+            let back = (c.x - dx * len * 0.4, c.y - dy * len * 0.4)
+            let notch = (c.x - dx * len * 0.15, c.y - dy * len * 0.15)
+            let w = len * 0.24
+            let n = Int32(av.count)
+            for p in [tip, (back.0 + px * w, back.1 + py * w), notch, (back.0 - px * w, back.1 - py * w)] {
+                av.append(b.point(coord(p.0, p.1), lift: 0.18))
+            }
+            at += [n, n + 1, n + 2, n, n + 2, n + 3]
+        }
+        if !av.isEmpty {
+            let arrows = SCNGeometry(sources: [SCNGeometrySource(vertices: av)], elements: [SCNGeometryElement(indices: at, primitiveType: .triangles)])
+            let m = overlayMaterial()
+            m.diffuse.contents = UIColor.white
+            arrows.firstMaterial = m
+            let an = SCNNode(geometry: arrows)
+            an.renderingOrder = 41
+            node.addChildNode(an)
+        }
+        return node
+    }
+
+    @MainActor
+    private static func overlayMaterial() -> SCNMaterial {
+        let m = SCNMaterial()
+        m.lightingModel = .constant
+        m.isDoubleSided = true
+        m.writesToDepthBuffer = false
+        m.blendMode = .alpha
+        return m
+    }
+
+    private static func rgba(_ pct: Double) -> SIMD4<Float> {
+        let c = UIColor(SlopeMap.color(pct))
+        var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, a: CGFloat = 0
+        c.getRed(&r, green: &g, blue: &bl, alpha: &a)
+        return SIMD4(Float(r), Float(g), Float(bl), 1)
+    }
 }
 
 /// Lets the render thread read the ground height of the loaded hole.

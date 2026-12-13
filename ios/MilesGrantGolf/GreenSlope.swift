@@ -11,6 +11,8 @@ struct SlopeMap: Sendable {
     var outline: [CGPoint]          // metres east/north of centre
     var radius: Double              // half the widest extent, metres
     var maxPercent: Double
+    /// Where (0, 0) is: the middle of the traced outline.
+    var center = Coordinate(lat: 0, lng: 0)
 
     static func compute(green: GreenArea, terrain: TerrainGrid) -> SlopeMap? {
         var c = green.center
@@ -69,7 +71,7 @@ struct SlopeMap: Sendable {
         } }
         guard !cells.isEmpty else { return nil }
         let radius = ring.map { hypot($0.x, $0.y) }.max() ?? 15
-        return SlopeMap(cells: cells, arrows: arrows, outline: ring, radius: radius, maxPercent: cells.map(\.percent).max() ?? 0)
+        return SlopeMap(cells: cells, arrows: arrows, outline: ring, radius: radius, maxPercent: cells.map(\.percent).max() ?? 0, center: c)
     }
 
     static func color(_ pct: Double) -> Color {
@@ -80,6 +82,36 @@ struct SlopeMap: Sendable {
         case ..<4: Color(red: 0.98, green: 0.55, blue: 0.15)
         default: Color(red: 0.95, green: 0.25, blue: 0.25)
         }
+    }
+}
+
+/// The colour key for the slope painted on the 3D green (hole 1 trial): the same fixed bands as the card.
+struct SlopeLegend: View {
+    var onClose: () -> Void
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text("GREEN SLOPE").font(.system(size: 10, weight: .heavy)).tracking(0.5).foregroundStyle(MG.gold)
+                Spacer()
+                Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(MG.mist) }
+                    .accessibilityLabel("Hide green slope")
+            }
+            HStack(spacing: 4) {
+                ForEach([(0.5, "<1"), (1.5, "1-2"), (2.5, "2-3"), (3.5, "3-4"), (5.0, "4+")], id: \.1) { v, t in
+                    HStack(spacing: 2) { RoundedRectangle(cornerRadius: 2).fill(SlopeMap.color(v)).frame(width: 8, height: 8)
+                        Text(t).font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist) }
+                }
+                Text("%").font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            Text("Arrows point downhill. Approximate.")
+                .font(.system(size: 9)).foregroundStyle(MG.muted).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 8).padding(.vertical, 7)
+        .frame(maxWidth: 220)
+        .mgPanel(radius: 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Green slope shown on the 3D green. Blue under 1 percent, green 1 to 2, yellow 2 to 3, orange 3 to 4, red over 4. Arrows point downhill.")
     }
 }
 
