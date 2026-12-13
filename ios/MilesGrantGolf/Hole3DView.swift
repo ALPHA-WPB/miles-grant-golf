@@ -199,6 +199,7 @@ final class Hole3DController {
 
     func cycleAngle() {
         angle = Angle(rawValue: (angle.rawValue + 1) % Angle.allCases.count) ?? .std
+        AppModel.shared.usageEvent("angle", hole: AppModel.shared.currentHole)
         endView(goBack: false)
         holeView(duration: 0.5)
     }
@@ -305,6 +306,7 @@ final class Hole3DController {
         let yaw = atan2(d.x, -d.z), dip = atan2(-d.y, max(1, simd_length(SIMD2(d.x, d.z))))
         viewBase = HoleFlight.orientation(yaw: yaw, dip: dip)
         move(cam, to: eye, orientation: viewBase, duration: 1.4)
+        if !viewing { AppModel.shared.usageEvent("view_from_here", hole: AppModel.shared.currentHole) }
         viewing = true
         lastMove = Date().addingTimeInterval(1.4)
         attitudeStart = nil
@@ -731,7 +733,7 @@ struct Hole3DControls<Accessory: View>: View {
                         .foregroundStyle(MG.goldSoft)
                 }
                 .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
-                square { controller.fly() } content: {
+                square { AppModel.shared.usageEvent("fly_replay", hole: AppModel.shared.currentHole); controller.fly() } content: {
                     Image(systemName: "play.fill").font(.system(size: 14, weight: .bold))
                     MGLabel(text: "Fly", color: MG.cream, size: 8)
                 }

@@ -422,6 +422,7 @@ struct PlayScreen: View {
             stripButton(label: is3D ? "Sat" : "3D", value: nil, icon: AnyView(Image(systemName: is3D ? "globe.americas.fill" : "cube.fill")
                 .font(.system(size: 15)).foregroundStyle(MG.cream))) {
                 model.radarOn = false
+                if is3D { model.usageEvent("sat_view", hole: model.currentHole) }
                 mapMode = is3D ? "2d" : "3d"
             }
             .accessibilityLabel(is3D ? "Show the satellite map" : "Show the 3D hole")
@@ -433,7 +434,9 @@ struct PlayScreen: View {
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
-                if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else { slopeOn = true; slopeHiddenHole = nil }
+                if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else {
+                    slopeOn = true; slopeHiddenHole = nil; model.usageEvent("green_slope", hole: model.currentHole)
+                }
             }
             .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
         }

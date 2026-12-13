@@ -34,7 +34,7 @@ struct RootView: View {
                 .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
                 .overlayPreferenceValue(TourTargetKey.self) { anchors in
                     if touring {
-                        TourOverlay(anchors: anchors) { touring = false }.transition(.opacity)
+                        TourOverlay(anchors: anchors) { touring = false; model.usageEvent("tour_done") }.transition(.opacity)
                     } else if tourAsk {
                         TourAsk(onYes: { Tour.markAsked(never: false); tourAsk = false; touring = true },
                                 onNo: { never in Tour.markAsked(never: never); tourAsk = false })
@@ -96,10 +96,10 @@ struct RootView: View {
             case .grid:
                 HoleGridScreen { playPage = .hole }
             case .scorecard:
-                ScorecardView()
+                ScorecardView().onAppear { model.usageEvent("scorecard") }
             }
         case .weather:
-            WeatherScreen()
+            WeatherScreen().onAppear { model.usageEvent("weather_tab") }
         case .more:
             MoreScreen(onFinish: { tab = .play; playPage = .complete },
                        onShowLastRound: { model.finishedRound = model.lastFinishedRound })

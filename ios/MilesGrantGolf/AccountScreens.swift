@@ -616,6 +616,7 @@ struct PinRequestSheet: View {
         do {
             let r = try await model.api.requestPin(hole: model.currentHole, at: avg, accuracyMeters: acc,
                                                    deviceId: model.user == nil ? AppModel.deviceId : nil)
+            model.usageEvent("pin_request", hole: model.currentHole)
             if r.status == "set" {
                 await model.refreshPins()
                 step = .done("Thanks! Another golfer agreed, so the pin is updated for everyone.")

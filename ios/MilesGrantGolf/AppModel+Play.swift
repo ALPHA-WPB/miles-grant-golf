@@ -82,6 +82,7 @@ extension AppModel {
     /// starts the next one from there.
     func markShot() {
         guard let here = gps else { return }
+        usageEvent("tap_at_ball", hole: currentHole)
         // The first tap starts the round (and its Lock Screen Live Activity), on the course or not.
         if !playing {
             beginRound(type: roundType, startingHole: currentHole)
@@ -115,6 +116,7 @@ extension AppModel {
     /// Club picked after a shot (club tracking): saved with the shot and in the club history.
     func setClub(_ club: Club?) {
         defer { clubPickIndex = nil }
+        if club != nil { usageEvent("club_pick", hole: currentHole) }
         guard let i = clubPickIndex, var list = phoneShots[currentHole], list.indices.contains(i), let club else { return }
         list[i].club = club
         phoneShots[currentHole] = list
@@ -143,6 +145,7 @@ extension AppModel {
     /// "In the cup": records the score from the shot count and offers the next hole.
     func cupIn() {
         let final = scores[currentHole] ?? shotBasedScore
+        usageEvent("in_the_hole", hole: currentHole)
         skipped.remove(currentHole)
         shotFrom = nil
         holeComplete = true

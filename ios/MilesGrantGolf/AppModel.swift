@@ -17,10 +17,18 @@ final class AppModel {
     let lightningNotifier = LightningNotifier()
     let liveActivity = LiveActivityController()
     let widgets = WidgetBridge()
+    /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
+    @ObservationIgnored var usage = UsageLog()
+    @ObservationIgnored var usageSending = false
 
     var course = Course.bundled()
     var user: User?
-    var currentHole = 1 { didSet { watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity() } }
+    var currentHole = 1 {
+        didSet {
+            watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity()
+            if currentHole != oldValue { usageHoleChanged() }
+        }
+    }
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
         didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
     }
@@ -88,7 +96,7 @@ final class AppModel {
     /// Latest rain-radar frame while the Radar button is on.
     var radar: RadarFrame?
     var radarOn = false {
-        didSet { if radarOn { Task { radar = try? await RadarFrame.latest() } } }
+        didSet { if radarOn { usageEvent("radar"); Task { radar = try? await RadarFrame.latest() } } }
     }
 
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
@@ -122,6 +130,7 @@ final class AppModel {
 
     func start() async {
         location.start()
+        usageEvent("app_open")
         // The Lock Screen's swing button runs this without unlocking the phone.
         SwingIntent.handler = { [weak self] in self?.markShot() }
         Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
@@ -147,8 +156,9 @@ final class AppModel {
         async let weatherTask: Void = weatherLoop()
         async let gpsTask: Void = gpsLoop()
         async let live: Void = liveActivityLoop()
+        async let usageTask: Void = usageLoop()
         await lightningLoop()
-        _ = await (wind, live, weatherTask, gpsTask)
+        _ = await (wind, live, weatherTask, gpsTask, usageTask)
     }
 
     /// Wind every 10 minutes (Open-Meteo updates about every 15).
@@ -340,6 +350,7 @@ final class AppModel {
         playing = false
         watch.phoneEndedRound()
         if user == nil { Task { await guestPing("round_end", hole: nil) } }
+        Task { await flushUsage() }
         pushPlaying = false
         Task { await sendPushToken() }
         location.keepRunningInBackground(false)
