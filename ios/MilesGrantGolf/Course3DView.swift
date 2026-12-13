@@ -429,12 +429,7 @@ struct HoleSceneBuilder {
         scene.rootNode.addChildNode(teeBalls())
         let labels = SCNNode()
         labels.name = "labels"
-        let flagLabel = billboard(text: "\(Int(tg.rounded())) yds", sub: "to the green", width: 6, angle: 0.10)
-        let pin = point(hole.green)
-        flagLabel.position = SCNVector3(pin.x, pin.y + 4, pin.z)
-        let labelHeight = Float((flagLabel.geometry as? SCNPlane)?.height ?? 4)
-        flagLabel.pivot = SCNMatrix4MakeTranslation(0, -labelHeight / 2, 0)   // grows upward from just over the flag
-        labels.addChildNode(flagLabel)
+        // No big yardage sign over the green (owner's P3, 2026-12-13: too distracting); the To Pin card has it.
         for arc in arcs { labels.addChildNode(arcLabel(meters: arc.meters)) }
         scene.rootNode.addChildNode(labels)
         // Labels, tee balls, flag cloth and the water never cast shadows.
