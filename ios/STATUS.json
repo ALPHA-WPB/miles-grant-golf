@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T13:20:00Z",
+  "updated": "2026-12-13T15:45:00Z",
   "branch": "main",
   "phase": "iPhone recode 2 built: build 202612130254 exported, waiting for Richard to approve the TestFlight upload",
   "summary": "The December 13 iPhone recode is built, tested and merged to main: fly-through between the trees with a pin orbit (clear of trees on all 18 holes), the website's trees with real shadows and wind, hole 18 lake and hedges, sharper grass up close, always-on yards and miles, round starts at Tap at ball, the 1972 ball loader, the tour fix, the website's Privacy & Terms, admin members, more stats and the usage heat map, and anonymous usage sending. Build 202612130254 is exported and goes to TestFlight when Richard says so. The Watch app is untouched.",
@@ -109,8 +109,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-13T13:11:00Z",
-      "detail": "Release archive 202612130650 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-13T15:22:00Z",
+      "detail": "Release archive 202612131519 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
     }
   },
   "tests": {
@@ -123,14 +123,10 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612130650 (iPhone + Watch, motion purpose fix) uploaded 2026-12-13, VALID and in beta testing (internal group)",
-  "next": [
-    "Finish iPhone account screens and upload the TestFlight build",
-    "Build, test and upload the redone Watch app",
-    "APNs key, then push lightning alerts",
-    "App Store listing and privacy page"
-  ],
+  "testflight": "Build 202612131519 uploaded 2026-12-13, VALID and in beta testing (internal group): satellite photo ground, river, bunkers, greens, trees, sky, real sun",
+  "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
+    "2026-12-13: graphics loop PRs 29-34 (sharper ground, sky dome + real sun, satellite photo ground, bunker rakes, greens, trees, water sheen); TestFlight 202612131508 and 202612131519 VALID",
     {
       "at": "2026-12-13T13:20:00Z",
       "text": "TestFlight build 202612130650 uploaded and processed: VALID, in beta testing for the internal group. Builds 202612122206 and 202612130301 had been rejected by Apple (error 90683, missing iPhone motion purpose string); fixed in PR 26. New builds now upload automatically and are checked until VALID."
