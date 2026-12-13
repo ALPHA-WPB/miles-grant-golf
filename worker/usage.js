@@ -78,7 +78,8 @@ export async function adminHeatmap(env, user, url) {
 export async function adminMembers(env, user) {
   if (!isAdmin(user)) return error(403, 'Admins only');
   const q = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results; } catch (e) { if (missingSchema(e)) return []; throw e; } };
-  const users = await q(`SELECT id, full_name, email, created_at, last_seen_at FROM users ORDER BY created_at DESC`);
+  let users = await q(`SELECT id, full_name, email, created_at, last_seen_at FROM users ORDER BY created_at DESC`);
+  if (!users.length) users = await q(`SELECT id, full_name, email, created_at FROM users ORDER BY created_at DESC`);
   const rounds = await q(
     `SELECT rp.user_id, COUNT(DISTINCT r.id) AS rounds, SUM(r.status = 'completed') AS completed, MAX(r.start_time) AS last_played
      FROM round_players rp JOIN rounds r ON r.id = rp.round_id GROUP BY rp.user_id`);
