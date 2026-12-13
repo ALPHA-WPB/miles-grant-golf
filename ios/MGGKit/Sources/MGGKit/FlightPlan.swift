@@ -198,7 +198,9 @@ public enum FlightPlan {
             for i in line.indices {
                 let z = camZ(line[i], progress(i, line.count))
                 for t in trees {
-                    let need = t.keepOut(at: z, extra: clearance + 0.3)
+                    // Below the crown, 1.5 m more room from a bare trunk, so a passing trunk never fills the screen.
+                    let base = t.keepOut(at: z, extra: clearance + 0.3)
+                    let need = base > 0 && !t.inCrownBand(z) ? base + 1.5 : base
                     let d = line[i] - t.p, len = simd_length(d)
                     if len < need { line[i] = t.p + (len > 0.01 ? d / len : V(1, 0)) * (need + 0.4); moved = true }
                 }
