@@ -34,8 +34,13 @@ struct PlayScreen: View {
     /// Shown when switched on, or automatically within about 40 yards of the green (unless closed on this hole).
     private var slopeShown: Bool {
         guard !tournamentMode, slopeHiddenHole != model.currentHole else { return false }
+        if slopeOn3D { return slopeOn || (slopeAuto && onGreen) }
         return slopeOn || (slopeAuto && (model.yardsToPin ?? 999) <= 40)
     }
+    /// Hole 1 trial (owner's P8): in the 3D view the slope is painted on the green itself, and comes on by itself
+    /// once you're standing on the green. Holes 2-18 keep the card until the trial is approved.
+    private var slopeOn3D: Bool { is3D && model.currentHole == 1 }
+    private var onGreen: Bool { model.gps.map { Self.greens[model.currentHole]?.contains($0) ?? false } ?? false }
     @State private var showScorecard = false
     @State private var showPlaysLike = false
     @State private var showPinSetter = false
@@ -109,6 +114,9 @@ struct PlayScreen: View {
             if let m = await Task.detached(priority: .userInitiated, operation: { SlopeMap.compute(green: g, terrain: t) }).value { slopeMaps[n] = m }
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
+        .task(id: "\(slopeOn3D)-\(slopeShown)-\(slopeMaps[model.currentHole] != nil)-\(view3D.loadedHole ?? 0)-\(view3D.scene != nil)") {
+            view3D.showSlope(slopeOn3D && slopeShown ? slopeMaps[model.currentHole] : nil)
+        }
         // Club tracking is off by default; ask once, after the tour question has been answered.
         .task {
             let d = UserDefaults.standard
@@ -264,7 +272,9 @@ struct PlayScreen: View {
                                          onCloseView: { view3D.endView() },
                                          onClose: { view3D.rangefinder = nil })
                     }
-                    if slopeShown, let map = slopeMaps[hole.number] {
+                    if slopeShown, slopeOn3D, slopeMaps[hole.number] != nil {
+                        SlopeLegend { slopeOn = false; slopeHiddenHole = hole.number }
+                    } else if slopeShown, let map = slopeMaps[hole.number] {
                         GreenSlopeCard(map: map, facing: Geo.bearing(model.location.isOnCourse ? model.gps! : hole.tee(model.tee).coordinate, hole.green)) {
                             slopeOn = false; slopeHiddenHole = hole.number
                         }
