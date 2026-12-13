@@ -752,8 +752,8 @@ struct SwingButton: View {
                             Text("TAP\nBEFORE\nSWING").font(.system(size: 18, weight: .black)).foregroundStyle(.black)
                                 .multilineTextAlignment(.center)
                             if ball {
-                                Circle().fill(RadialGradient(colors: [Color(red: 0.114, green: 0.353, blue: 0.196),
-                                                                      Color(red: 0.043, green: 0.141, blue: 0.078)],
+                                // The other frame of the flash is yellow in both states (owner's P12, 2026-12-13).
+                                Circle().fill(RadialGradient(colors: [Color(red: 0.96, green: 0.86, blue: 0.51), MG.gold],
                                                              center: .center, startRadius: 0, endRadius: 56))
                                 GolfBallView(logo: true).frame(width: 96, height: 96)
                             }
@@ -768,8 +768,8 @@ struct SwingButton: View {
                             Text("TAP AT\nBALL").font(.system(size: 19, weight: .black)).foregroundStyle(.black)
                                 .multilineTextAlignment(.center)
                             if ball {
-                                Circle().fill(RadialGradient(colors: [Color(red: 0.114, green: 0.353, blue: 0.196),
-                                                                      Color(red: 0.043, green: 0.141, blue: 0.078)],
+                                // The other frame of the flash is yellow in both states (owner's P12, 2026-12-13).
+                                Circle().fill(RadialGradient(colors: [Color(red: 0.96, green: 0.86, blue: 0.51), MG.gold],
                                                              center: .center, startRadius: 0, endRadius: 56))
                                 GolfBallView(logo: true).frame(width: 96, height: 96)
                             }

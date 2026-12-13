@@ -344,6 +344,7 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? session.setActive(true)
         let u = AVSpeechUtterance(string: text)
+        u.voice = VoiceChoice.voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
         synth.speak(u)
     }
