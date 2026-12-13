@@ -3,6 +3,12 @@ import AVFoundation
 import MGGKit
 
 /// Simple / Pro (owner, list 4 item 5). Simple is for older players: big, high-contrast, no 3D, very few buttons.
+/// What the two modes mean, shown under the picker in Me > Settings and in the Play screen's Simple (i).
+enum AppModeInfo {
+    static let simple = "Simple: big numbers, a 2D map, one big tap button, the voice on and slower, and it moves to the next hole by itself."
+    static let pro = "Pro: everything, including the 3D hole, fly-throughs, the green slope map and all the extras."
+}
+
 enum AppMode {
     static let key = "appMode"
     static var isSimple: Bool { UserDefaults.standard.string(forKey: key) == "simple" }

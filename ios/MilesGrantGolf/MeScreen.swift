@@ -6,6 +6,7 @@ import MGGKit
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @State private var editing = false
+    @AppStorage(AppMode.key) private var appMode = "pro"
     @State private var confirmDelete = false
     @State private var deleting = false
     @State private var deleteProblem: String?
@@ -15,6 +16,7 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     header
+                    modeCard
                     TileGrid {
                         if model.user != nil {
                             NavigationLink { RoundHistoryList() } label: {
@@ -93,6 +95,24 @@ struct ProfileView: View {
                 Text("This fully deletes your Miles Grant Golf account and ALL of its data: your rounds, scores, shots, friends and settings. It can't be undone.")
             }
         }
+    }
+
+    /// Simple or Pro, explained right where you choose it (owner, 23:40).
+    private var modeCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Simple or Pro").font(.headline).foregroundStyle(MG.cream)
+            Picker("App mode", selection: $appMode) {
+                Text("Simple").tag("simple")
+                Text("Pro").tag("pro")
+            }
+            .pickerStyle(.segmented)
+            Label { Text(AppModeInfo.simple) } icon: { Image(systemName: "textformat.size.larger").foregroundStyle(MG.gold) }
+                .opacity(appMode == "simple" ? 1 : 0.7)
+            Label { Text(AppModeInfo.pro) } icon: { Image(systemName: "cube.fill").foregroundStyle(MG.gold) }
+                .opacity(appMode == "simple" ? 0.7 : 1)
+        }
+        .font(.subheadline).foregroundStyle(MG.cream)
+        .padding(16).mgCard()
     }
 
     @ViewBuilder private var header: some View {
