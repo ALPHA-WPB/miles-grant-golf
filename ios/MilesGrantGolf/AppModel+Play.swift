@@ -257,6 +257,8 @@ extension AppModel {
         let count = teeCandidate?.hole == pick ? (teeCandidate!.count + 1) : 1
         teeCandidate = (pick, count)
         if count >= 2 {
+            // Simple mode (list 4 item 5b): no question, just move to the hole whose tee you're on.
+            if AppMode.isSimple { teeCandidate = nil; moveTo(pick); speak("Hole \(pick).") ; return }
             holePromptFromTee = true
             holePrompt = pick
         }
@@ -348,7 +350,7 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
         try? session.setActive(true)
         let u = AVSpeechUtterance(string: text)
         u.voice = VoiceChoice.voice
-        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * (AppMode.isSimple ? 0.8 : 0.95)
         synth.speak(u)
     }
 }

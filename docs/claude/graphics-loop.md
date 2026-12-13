@@ -52,6 +52,8 @@ the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, s
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
 - [x] 8. (Done in change list 4: straight lines, over the trees, whole-green orbit, reverse.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
+- [ ] 9. Flat grass backgrounds on the iPhone (shot result, loading screen, round summaries, tiles) match the Watch's
+  `ios/Shared/grass-c.jpg` look.
 
 ## Log
 

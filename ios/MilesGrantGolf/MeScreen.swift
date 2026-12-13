@@ -106,6 +106,9 @@ struct ProfileView: View {
                     if !DailyOpeningScreen.isRelay(u.email) {
                         Text(u.email).font(.system(size: 15)).foregroundStyle(MG.mist).lineLimit(1).minimumScaleFactor(0.7)
                     }
+                    if (u.full_name ?? "").isEmpty {
+                        Button("Add your name") { editing = true }.font(.system(size: 15, weight: .bold)).foregroundStyle(MG.gold)
+                    }
                     if let t = PlayerType(rawValue: u.player_type ?? "") {
                         Text(t.label).font(.system(size: 13, weight: .bold)).foregroundStyle(MG.gold)
                             .padding(.horizontal, 8).padding(.vertical, 2).overlay(Capsule().stroke(MG.gold, lineWidth: 1))
@@ -140,16 +143,36 @@ struct ProfileView: View {
 struct MeEditSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var saving = false
+    @State private var problem: String?
+
+    private func save() {
+        saving = true
+        Task { problem = await model.saveDisplayName(name); saving = false }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 if let user = model.user {
                     Section {
-                        LabeledContent("Name", value: user.displayName)
+                        TextField("Your name", text: $name)
+                            .textContentType(.name).textInputAutocapitalization(.words).submitLabel(.done)
+                            .onSubmit(save)
+                        if name.trimmingCharacters(in: .whitespaces) != user.displayName {
+                            Button(saving ? "Saving…" : "Save name", action: save).disabled(saving)
+                        }
+                        if let problem { Text(problem).foregroundStyle(MG.red) }
+                    } header: {
+                        Text("Your name")
+                    } footer: {
+                        Text("Shown to friends, on shared scorecards and on the leaderboard.")
+                    }
+                    Section {
                         LabeledContent("Email", value: user.email)
                     } footer: {
-                        Text("Your name and email come from how you signed in.")
+                        Text("Your email comes from how you signed in.")
                     }
                     Section("About you") {
                         Picker("I'm a", selection: Binding(
@@ -162,6 +185,7 @@ struct MeEditSheet: View {
                 }
             }
             .mgList()
+            .onAppear { name = model.user?.full_name ?? model.user?.displayName ?? "" }
             .navigationTitle("Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

@@ -211,6 +211,13 @@ extension APIClient {
         let _: OK = try await send("/api/me/player-type", method: "PUT", body: ["playerType": type.rawValue])
     }
 
+    /// Changes your display name (1–40 characters). Returns the updated account.
+    public func setDisplayName(_ name: String) async throws -> User {
+        struct R: Decodable { var user: User }
+        let r: R = try await send("/api/me/name", method: "PUT", body: ["name": name])
+        return r.user
+    }
+
     public func passwordLogin(email: String, password: String) async throws -> User {
         let r: AuthResponse = try await send("/api/auth/password/login", method: "POST", body: ["email": email, "password": password])
         tokens.save(r.token)
