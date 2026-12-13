@@ -153,6 +153,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         Self.scaleTees(renderer)
         Self.fitFog(renderer)
         Self.scaleMe(renderer)
+        Self.scaleFlag(renderer)
         lock.lock(); defer { lock.unlock() }
         if last > 0 {
             let dt = time - last
@@ -211,6 +212,20 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             // where they would stack on top of each other down the fairway.
             if node.value(forKey: "mggArc") != nil { node.isHidden = d > 650 || eye.y - node.simdWorldPosition.y < 18 }
         }
+    }
+
+    /// Flag far away vs up close, like the website: while the real 2.3 m flagstick would be under 16 points tall on
+    /// screen, a marker about 44 points tall stands on the pin instead; closer, only the real flag (waving downwind).
+    static func scaleFlag(_ renderer: any SCNSceneRenderer) {
+        guard let cam = renderer.pointOfView, let camera = cam.camera,
+              let marker = renderer.scene?.rootNode.childNode(withName: "flagMarker", recursively: true) else { return }
+        let d = simd_distance(cam.presentation.simdWorldPosition, marker.simdWorldPosition)
+        // The viewport is in pixels (read on the render thread, so not the view's bounds); every iPhone is 3x.
+        let viewH = Float(max(1, renderer.currentViewport.height)) / 3
+        let ptsPerMeter = viewH / 2 / tan(Float(camera.fieldOfView) * .pi / 360) / max(1, d)
+        let poleOnScreen = 2.3 * ptsPerMeter
+        marker.isHidden = poleOnScreen >= 16
+        if !marker.isHidden { marker.simdScale = SIMD3(repeating: 30 / ptsPerMeter) }   // 30 pt wide, 44 pt tall
     }
 
     /// Keeps the tap-to-measure dot and lines readable from high above (where 1 m lines vanish) without turning
@@ -616,6 +631,15 @@ struct HoleSceneBuilder {
     // MARK: Wind
 
     /// Thin white streaks a few meters off the ground, drifting downwind across the hole and fading in and out.
+    /// Turns the flag to fly downwind (owner's P4); a calm day leaves it as it was.
+    static func setFlagWind(_ scene: SCNScene, wind: Wind?) {
+        guard let holder = scene.rootNode.childNode(withName: "flagCloth", recursively: true) else { return }
+        guard let wind, wind.mph >= 1 else { return }
+        // The cloth runs along the holder's +x; downwind compass bearing b points scene (sin b, 0, -cos b).
+        let b = Float((wind.fromDegrees + 180) * .pi / 180)
+        holder.simdOrientation = simd_quatf(angle: .pi / 2 - b, axis: SIMD3(0, 1, 0))
+    }
+
     func windNode(_ wind: Wind, count: Int = 45) -> SCNNode {
         let parent = SCNNode()
         parent.name = "wind"
@@ -669,7 +693,12 @@ struct HoleSceneBuilder {
         let cloth = material(UIColor(white: 0.97, alpha: 1))
         cloth.isDoubleSided = true
         flag.geometry?.firstMaterial = cloth
-        flag.position = SCNVector3(base.x + 0.38, base.y + 2.0, base.z)
+        flag.position = SCNVector3(0.38, 0, 0)
+        // The cloth hangs from a holder on the pole that turns it downwind (setFlagWind).
+        let holder = SCNNode()
+        holder.name = "flagCloth"
+        holder.position = SCNVector3(base.x, base.y + 2.0, base.z)
+        holder.addChildNode(flag)
         // The cloth ripples a little, more toward its free end.
         flag.geometry?.firstMaterial?.shaderModifiers = [.geometry: """
         float free = clamp(_geometry.position.x / 0.75 + 0.5, 0.0, 1.0);
@@ -686,9 +715,52 @@ struct HoleSceneBuilder {
         liner.geometry?.firstMaterial = material(UIColor(white: 0.96, alpha: 1))
         liner.position = SCNVector3(base.x, base.y - 0.035, base.z)
         node.addChildNode(pole)
-        node.addChildNode(flag)
+        node.addChildNode(holder)
         node.addChildNode(hole)
         node.addChildNode(liner)
+        node.addChildNode(flagMarker(at: base))
+        return node
+    }
+
+    /// The big flag marker seen from far away (owner's P4, as on the website): a white flag with the hole number on a
+    /// white pole, the same size on screen wherever the camera is. `scaleFlag` swaps it for the real flagstick once
+    /// that is big enough to see.
+    private func flagMarker(at base: SCNVector3) -> SCNNode {
+        let size = CGSize(width: 120, height: 176)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
+            let c = ctx.cgContext
+            c.setShadow(offset: CGSize(width: 0, height: 2), blur: 8, color: UIColor.black.withAlphaComponent(0.6).cgColor)
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 4, y: 4, width: 12, height: 168), cornerRadius: 6).fill()
+            let cloth = CGRect(x: 16, y: 4, width: 96, height: 64)
+            UIBezierPath(rect: cloth).fill()
+            c.setShadow(offset: .zero, blur: 0)
+            UIColor.black.withAlphaComponent(0.35).setStroke()
+            UIBezierPath(rect: cloth.insetBy(dx: 1, dy: 1)).stroke()
+            let text = "\(hole.number)" as NSString
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 46, weight: .black),
+                                                        .foregroundColor: UIColor(red: 0.04, green: 0.10, blue: 0.06, alpha: 1)]
+            let t = text.size(withAttributes: attrs)
+            text.draw(at: CGPoint(x: cloth.midX - t.width / 2, y: cloth.midY - t.height / 2), withAttributes: attrs)
+        }
+        let plane = SCNPlane(width: 1, height: size.height / size.width)
+        let m = SCNMaterial()
+        m.diffuse.contents = image
+        m.lightingModel = .constant
+        m.readsFromDepthBuffer = false
+        m.writesToDepthBuffer = false
+        plane.firstMaterial = m
+        let node = SCNNode(geometry: plane)
+        node.name = "flagMarker"
+        node.renderingOrder = 50
+        node.castsShadow = false
+        // Pole foot on the cup: the plane's bottom-left corner sits on the pin.
+        node.pivot = SCNMatrix4MakeTranslation(-0.45, -Float(plane.height) / 2, 0)
+        node.position = base
+        // Faces the camera on every axis, so it still reads as a flag from straight above.
+        node.constraints = [SCNBillboardConstraint()]
         return node
     }
 

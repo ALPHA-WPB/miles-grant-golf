@@ -19,12 +19,18 @@ private let terrain: TerrainGrid? = (try? Data(contentsOf: appFolder.appending(p
         let path = FlightPlan.plan(hole: hole, course: course, terrain: terrain, frame: frame, trees: trees)
         let bad = FlightPlan.conflicts(path, trees: trees, margin: 1)
         #expect(bad.isEmpty, "hole \(hole.number): \(bad.count) samples inside a tree, first at \(bad.first.map { "\($0.point)" } ?? "")")
-        // Low the whole way down the hole (no flying over the treetops), never under the grass.
-        for (p, z) in zip(path.xy, path.z) {
+        // About 30 ft (9 m) up the whole way down the hole (P4); only the start may be higher, to see past trees
+        // behind the tee, and it comes down over the first third.
+        for (i, (p, z)) in zip(path.xy, path.z).enumerated() {
             let g = terrain?.meters(at: frame.coordinate(x: p.x, y: p.y)) ?? 0
             #expect(z - g >= 2.4, "hole \(hole.number) too low")
-            if path.threaded { #expect(z - g <= 9, "hole \(hole.number) flies too high: \(z - g) m") }
+            let f = Double(i) / Double(path.xy.count - 1)
+            if path.threaded, f > 0.34 {
+                #expect(z - g <= FlightPlan.cruise + 1.6, "hole \(hole.number) flies too high: \(z - g) m at \(f)")
+                #expect(z - g >= FlightPlan.cruise - 2.0, "hole \(hole.number) flies too low: \(z - g) m at \(f)")
+            }
         }
+        #expect(path.startLift <= FlightPlan.maxStartLift)
         // Smooth: no sudden turns between samples.
         for i in 2..<path.xy.count {
             let a = path.xy[i - 1] - path.xy[i - 2], b = path.xy[i] - path.xy[i - 1]
@@ -32,9 +38,18 @@ private let terrain: TerrainGrid? = (try? Data(contentsOf: appFolder.appending(p
             let turn = acos(max(-1, min(1, simd_dot(simd_normalize(a), simd_normalize(b)))))
             #expect(turn < 0.35, "hole \(hole.number) turns \(turn) rad at sample \(i)")
         }
-        // Ends at the green and goes most of the way round the pin.
-        #expect(simd_distance(path.xy.last!, path.pin) < 40)
+        // Hovers about 100 ft (30 m) from the pin, then one full circle round it.
+        let hover = simd_distance(path.xy.last!, path.pin)
+        #expect(hover > 22 && hover < 45, "hole \(hole.number) hovers \(hover) m from the pin")
         #expect(path.orbitXY.count == FlightPlan.orbitCount)
+        var swept = 0.0
+        for k in 1..<path.orbitXY.count {
+            let a = path.orbitXY[k - 1] - path.pin, b = path.orbitXY[k] - path.pin
+            swept += atan2(a.x * b.y - a.y * b.x, simd_dot(a, b))
+        }
+        #expect(abs(abs(swept) - 2 * .pi) < 0.2, "hole \(hole.number) orbit sweeps \(swept) rad")
+        let radii = path.orbitXY.dropFirst(path.orbitXY.count / 5).map { simd_distance($0, path.pin) }.sorted()
+        #expect(radii[radii.count / 2] > 20 && radii.last! < 46, "hole \(hole.number) orbit radius \(radii[radii.count / 2]) m")
     }
 }
 
@@ -45,7 +60,7 @@ private let terrain: TerrainGrid? = (try? Data(contentsOf: appFolder.appending(p
     let path = FlightPlan.plan(tee: SIMD2(0, 0), green: SIMD2(0, 300), spine: [], greenRadius: 12, trees: [oak1, oak2]) { _ in 0 }
     #expect(path.threaded)
     #expect(FlightPlan.conflicts(path, trees: [oak1, oak2], margin: FlightPlan.clearance - 0.5).isEmpty)
-    #expect(path.z.allSatisfy { $0 < 6 })          // around the trees, not over them
+    #expect(path.z.allSatisfy { $0 < FlightPlan.cruise + 1 })   // around the trees, not over them
     // It passes the oaks on the open right-hand side.
     let near = path.xy.min { abs($0.y - 150) < abs($1.y - 150) }!
     #expect(near.x > 5)
@@ -67,4 +82,24 @@ private let terrain: TerrainGrid? = (try? Data(contentsOf: appFolder.appending(p
     #expect(kinds.count >= 7)
     let big = TreeForms.broadleafForm(lng: -80.25, lat: 27.15, radius: 8, height: 12)
     #expect(big == .banyan || big == .oak_spread)
+}
+
+@Test func startRisesOverTreesBlockingTheTeeViewThenComesDown() {
+    // A big oak just ahead of the tee, right on the line: from 9 m up its crown fills the view down the hole.
+    let oak = FlightTree(at: SIMD2(0, 25), ground: 0, height: 16, radius: 9, palm: false)
+    let path = FlightPlan.plan(tee: SIMD2(0, 0), green: SIMD2(0, 400), spine: [], greenRadius: 12, trees: [oak]) { _ in 0 }
+    #expect(path.startLift > 0)
+    #expect(path.z[0] > FlightPlan.cruise + 3)
+    let mid = path.z[path.z.count / 2]
+    #expect(abs(mid - FlightPlan.cruise) < 0.6)
+    #expect(FlightPlan.conflicts(path, trees: [oak], margin: 1).isEmpty)
+    // Comes down smoothly: never climbs again after the start.
+    for i in 1..<path.z.count { #expect(path.z[i] <= path.z[i - 1] + 0.05) }
+}
+
+@Test func openTeeViewStartsAtCruiseHeight() {
+    let path = FlightPlan.plan(tee: SIMD2(0, 0), green: SIMD2(0, 350), spine: [], greenRadius: 12, trees: []) { _ in 0 }
+    #expect(path.startLift == 0)
+    #expect(path.z.allSatisfy { abs($0 - FlightPlan.cruise) < 0.01 })
+    #expect(abs(simd_distance(path.xy.last!, path.pin) - FlightPlan.orbitRadius) < 2)
 }

@@ -53,8 +53,9 @@ public struct FlightTree: Sendable, Equatable {
     }
 }
 
-/// The planned camera track for a hole: a low flight down the line you'd hit the ball (between the trees, round the
-/// dogleg), then an orbit round the pin that shows the whole green.
+/// The planned camera track for a hole (owner's change list 3, P4): from behind the tee about 9 m (30 ft) up, down the
+/// line you'd hit the ball (between the trees, round the dogleg), to a hover about 30 m (100 ft) from the pin, then one
+/// full slow circle round the pin.
 public struct FlightPath: Sendable {
     /// Down the hole, local meters (x east, y north) and absolute height.
     public var xy: [SIMD2<Double>]
@@ -67,6 +68,8 @@ public struct FlightPath: Sendable {
     public var pin: SIMD2<Double>
     /// False when no gap was found and the line had to rise over a tree.
     public var threaded: Bool
+    /// Extra height at the start to see past trees behind the tee (0 = none), eased away over the first third.
+    public var startLift: Double = 0
 }
 
 /// Plans the whole flight ahead of time (owner, 2026-12-13): no flying over the treetops and no swerving round a tree
@@ -78,17 +81,25 @@ public enum FlightPlan {
     public static let clearance = 3.0
     public static let sampleCount = 420
     public static let orbitCount = 260
-    /// How far round the pin the orbit goes (315°).
-    public static let orbitSweep = 1.75 * Double.pi
+    /// How far round the pin the orbit goes: one full circle.
+    public static let orbitSweep = 2 * Double.pi
+    /// Seconds for the circle round the pin.
+    public static let orbitSeconds = 10.0
+    /// Hover distance from the pin while circling (100 ft).
+    public static let orbitRadius = 30.0
+    /// Height over the grass down the hole (30 ft).
+    public static let cruise = 9.0
+    /// Highest the start may rise to see past trees behind the tee.
+    public static let maxStartLift = 26.0
     /// How far behind the farthest tee the flight starts.
     public static let startBack = 30.0
     /// The search keeps within this distance of the centre line.
     public static let corridor = 48.0
     static let cell = 1.5
 
-    /// Eye height over the grass: 4.5 m behind the tees, about 3.8 m down the fairway, 3.3 m coming into the green.
-    public static func eye(progress f: Double) -> Double {
-        4.5 - 0.7 * smoothstep(0.0, 0.25, f) - 0.5 * smoothstep(0.75, 1.0, f)
+    /// Height over the grass: `cruise` the whole way, plus `startLift` at the start, easing down over the first third.
+    public static func eye(progress f: Double, startLift: Double = 0) -> Double {
+        cruise + startLift * (1 - smoothstep(0.0, 0.33, f))
     }
 
     public static func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
@@ -116,7 +127,8 @@ public enum FlightPlan {
         }
         refRaw.append(G)
         let ref = resample(refRaw, step: 2)
-        let R = max(16, greenRadius + 8)
+        // Hover about 100 ft from the pin; a huge green pushes it out so the whole green still shows.
+        let R = max(orbitRadius, greenRadius + 8)
         // The flight ends on the orbit circle, coming in along the line.
         let refLen = length(ref)
         let goalPoint = point(ref, at: max(0, refLen - R))
@@ -125,7 +137,9 @@ public enum FlightPlan {
         let lo = V(ref.map(\.x).min()! - corridor - 10, ref.map(\.y).min()! - corridor - 10)
         let hi = V(ref.map(\.x).max()! + corridor + 10, ref.map(\.y).max()! + corridor + 10)
         let trees = allTrees.filter { $0.p.x > lo.x - 20 && $0.p.x < hi.x + 20 && $0.p.y > lo.y - 20 && $0.p.y < hi.y + 20 }
-        func camZ(_ p: V, _ f: Double) -> Double { ground(p) + eye(progress: f) }
+        // Trees blocking the view down the hole from the start: start higher, just over them, and come down.
+        let startLift = startLift(from: ref, trees: trees, ground: ground)
+        func camZ(_ p: V, _ f: Double) -> Double { ground(p) + eye(progress: f, startLift: startLift) }
 
         // 2. Grid search.
         let nx = Int(((hi.x - lo.x) / cell).rounded(.up)) + 1, ny = Int(((hi.y - lo.y) / cell).rounded(.up)) + 1
@@ -151,7 +165,7 @@ public enum FlightPlan {
         for t in trees {
             let gz = ground(t.p)
             // Camera heights over this spot range over the eye heights; a crown counts if any of them meets it.
-            let crownActive = t.inCrownBand(gz + 4.6, pad: 0.5) || t.inCrownBand(gz + 3.2, pad: 0.5)
+            let crownActive = t.inCrownBand(gz + cruise, pad: 1.0)
             let rr = (crownActive ? t.crown : t.trunk) + clearance + 0.8
             let c = index(t.p), cx = c % nx, cy = c / nx, sp = Int((rr / cell).rounded(.up))
             for yy in max(0, cy - sp)...min(ny - 1, cy + sp) {
@@ -212,7 +226,7 @@ public enum FlightPlan {
         var cum = [0.0]
         for i in 1..<line.count { cum.append(cum[i - 1] + simd_distance(line[i], line[i - 1])) }
         let gz = smooth(line.map(ground), sigma: 12)
-        var z = line.indices.map { i in max(gz[i] + eye(progress: progress(i, line.count)), ground(line[i]) + 2.5) }
+        var z = line.indices.map { i in max(gz[i] + eye(progress: progress(i, line.count), startLift: startLift), ground(line[i]) + 2.5) }
         // Where no gap could be found (rare), rise just over the tree, smoothly.
         do {
             var lift = [Double](repeating: 0, count: line.count)
@@ -233,14 +247,14 @@ public enum FlightPlan {
         let E = line.last!, zE = z.last!
         let a0 = atan2(E.y - G.y, E.x - G.x), r0 = simd_distance(E, G)
         let gG = ground(G)
-        let orbitHeight = gG + 3 + R * 0.35
+        let orbitHeight = gG + cruise
         var radius = [Double](), oz = [Double](), angles = [Double]()
         for k in 0..<orbitCount {
             let u = Double(k) / Double(orbitCount - 1)
             let a = a0 + orbitSweep * (0.5 - 0.5 * cos(.pi * u))
             angles.append(a)
-            radius.append(r0 + (R - r0) * smoothstep(0, 0.2, u))
-            oz.append(zE + (orbitHeight - zE) * smoothstep(0, 0.3, u))
+            radius.append(r0 + (R - r0) * smoothstep(0, 0.15, u))
+            oz.append(zE + (orbitHeight - zE) * smoothstep(0, 0.2, u))
         }
         func orbitPoint(_ k: Int) -> V { G + V(cos(angles[k]), sin(angles[k])) * radius[k] }
         // Pull in where a tree stands on the circle (the green itself is open); rise over it only as a last resort.
@@ -271,7 +285,31 @@ public enum FlightPlan {
             for k in oz.indices { oz[k] += max(sm[k], orbitLift[k]) }
         }
         orbitXY[0] = E
-        return FlightPath(xy: line, z: z, s: cum, orbitXY: orbitXY, orbitZ: oz, pin: G, threaded: threaded)
+        return FlightPath(xy: line, z: z, s: cum, orbitXY: orbitXY, orbitZ: oz, pin: G, threaded: threaded, startLift: startLift)
+    }
+
+    /// Meters to add to the start height so the view from behind the tee down the hole clears every crown: the sight
+    /// line from the start to the ground 60-140 m down the line. 0 when the view is already clear.
+    static func startLift(from ref: [V], trees: [FlightTree], ground: (V) -> Double) -> Double {
+        guard let a = ref.first else { return 0 }
+        let len = length(ref)
+        let za = ground(a)
+        for lift in stride(from: 0.0, through: maxStartLift, by: 1.0) {
+            let eyeZ = za + cruise + lift
+            var clear = true
+            look: for d in [60.0, 100, 140] where d < len - 20 {
+                let b = point(ref, at: d), zb = ground(b) + 1.5
+                for k in 1..<40 {
+                    let u = Double(k) / 40
+                    let p = a + (b - a) * u, z = eyeZ + (zb - eyeZ) * u
+                    for t in trees where t.inCrownBand(z) && simd_distance(p, t.p) < t.crown * 0.85 {
+                        clear = false; break look
+                    }
+                }
+            }
+            if clear { return lift }
+        }
+        return maxStartLift
     }
 
     /// Every point where the camera would be inside a trunk or a crown (plus `margin`), for the tests.

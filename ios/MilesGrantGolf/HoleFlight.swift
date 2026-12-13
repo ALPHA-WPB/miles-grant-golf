@@ -2,10 +2,10 @@ import Foundation
 import simd
 import MGGKit
 
-/// The fly-through at the start of each hole (owner, 2026-12-13): planned ahead of time by `FlightPlan` along the line
-/// you'd hit the ball, low (about 3.5-4.5 m up) and threading real gaps between the trees, round the dogleg to the
-/// green; then an orbit round the pin (about 315°, ~6 s) so the whole green shows, before the view glides up to the
-/// whole hole. No frame-by-frame dodging, so it never "hits" a tree and swerves.
+/// The fly-through at the start of each hole (owner's change list 3, P4): planned ahead of time by `FlightPlan` from
+/// behind the tee about 30 ft (9 m) up, along the line you'd hit the ball (round a dogleg's bend, turning smoothly
+/// toward the pin) and through real gaps between the trees, to a hover about 100 ft from the pin; then one full slow
+/// circle round the pin (10 s), before the view glides up to the whole hole from overhead. Every move eases in and out.
 struct HoleFlight: Sendable {
     struct Sample: Sendable { var position: SIMD3<Float>; var yaw: Float; var dip: Float }
     let samples: [Sample]
@@ -13,7 +13,7 @@ struct HoleFlight: Sendable {
     let duration: Double
     /// Round the pin, played after the flight.
     let orbit: [Sample]
-    static let orbitDuration = 6.0
+    static let orbitDuration = FlightPlan.orbitSeconds
 
     /// Camera position and orientation (scene axes) at `t` from 0 to 1, eased at both ends.
     func pose(at t: Double) -> (position: SIMD3<Float>, orientation: simd_quatf) {

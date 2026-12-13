@@ -137,6 +137,7 @@ final class Hole3DController {
         guard let scene, let builder else { return }
         scene.rootNode.childNode(withName: "wind", recursively: false)?.removeFromParentNode()
         TreeKit.setWind(scene, mph: wind?.mph ?? 0)   // the leaves sway with the live wind
+        HoleSceneBuilder.setFlagWind(scene, wind: wind)
         guard let wind, wind.mph >= 1 else { return }
         scene.rootNode.addChildNode(builder.windNode(wind))
     }
@@ -253,7 +254,8 @@ final class Hole3DController {
         // The panels are measured on the screen; the 3D view may not fill it (the tab bar sits below it).
         let screenH = Double(UIScreen.main.bounds.height)
         let frame = view.map { $0.convert($0.bounds, to: nil) } ?? CGRect(x: 0, y: 0, width: W, height: H)
-        let topCover = max(0, Double(cover.top) - Double(frame.minY))
+        // Plus room for the flag marker (44 pt tall) standing on the pin at the top.
+        let topCover = max(0, Double(cover.top) - Double(frame.minY)) + 46
         let bottomCover = max(0, Double(frame.maxY) - (screenH - Double(cover.bottom)))
         let yTop = 1 - 2 * topCover / H, yBottom = -1 + 2 * bottomCover / H
         let xMax = 1 - 2 * Double(max(cover.left, cover.right, 12)) / W
