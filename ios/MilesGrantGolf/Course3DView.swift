@@ -301,7 +301,7 @@ struct HoleSceneBuilder {
     }
 
     func ground(_ c: Coordinate) -> Double { terrain?.meters(at: c) ?? 0 }
-    private func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
+    func ground(x: Double, y: Double) -> Double { ground(frame.coordinate(x: x, y: y)) }
 
     func point(_ c: Coordinate, lift: Double = 0) -> SCNVector3 {
         let m = frame.meters(c)
@@ -373,6 +373,13 @@ struct HoleSceneBuilder {
         scene.rootNode.addChildNode(farGround.node)
         scene.rootNode.addChildNode(horizonNode(below: far))
 
+        // Lakes with reflections and ripples, and the measured hedges (the 18th's showpiece; every hole gets them).
+        let lakes = waterNode(all.filter { $0.kind == "water" }, rect: far)
+        tris += lakes.tris
+        scene.rootNode.addChildNode(lakes.node)
+        let hedges = hedgesNode(all.filter { $0.kind == "hedge" }, rect: far)
+        tris += hedges.tris
+        scene.rootNode.addChildNode(hedges.node)
         let houses = housesNode(all.filter { $0.kind == "building" })
         tris += houses.tris
         scene.rootNode.addChildNode(houses.node)

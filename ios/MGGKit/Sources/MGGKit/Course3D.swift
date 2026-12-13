@@ -38,6 +38,9 @@ public struct Course3D: Sendable {
         /// A building's measured roof shape (1 m LiDAR height grid) and its wall line (`wr`, just inside the roof edge).
         public var roofGrid: RoofGrid?
         public var wallRing: [Coordinate]?
+        /// A hedge's width (`w`) and the measured ground under each of its points (`zs`).
+        public var width: Double?
+        public var levels: [Double]?
     }
 
     /// Roof heights above the building's ground on a grid turned to the building (`g` in course.json):
@@ -86,7 +89,7 @@ public struct Course3D: Sendable {
         if let t = root["terrain"] as? [String: Any], let g = t["grid"] as? [String: Any] {
             terrain = TerrainGrid(json: g)
         }
-        let keep = Set(surfaceKinds + groundKinds + ["building", "tree", "spine"])
+        let keep = Set(surfaceKinds + groundKinds + ["building", "tree", "spine", "hedge"])
         var out: [Feature] = []
         for case let f as [String: Any] in root["features"] as? [Any] ?? [] {
             guard let p = f["properties"] as? [String: Any], let kind = p["kind"] as? String, keep.contains(kind),
@@ -100,6 +103,8 @@ public struct Course3D: Sendable {
             feature.ground = (p["z"] as? NSNumber)?.doubleValue
             if let g = p["g"] as? [String: Any] { feature.roofGrid = RoofGrid(json: g) }
             if let wr = p["wr"] as? [Any] { feature.wallRing = ring(wr) }
+            feature.width = (p["w"] as? NSNumber)?.doubleValue
+            feature.levels = (p["zs"] as? [Any])?.compactMap { ($0 as? NSNumber)?.doubleValue }
             switch type {
             case "Point":
                 feature.point = coordinate(geom["coordinates"])
@@ -116,7 +121,7 @@ public struct Course3D: Sendable {
                     }
                 }
             case "LineString":
-                // The fairway's centre line ("spine"), tee end first: kept as one open line in `rings`.
+                // The fairway's centre line ("spine", tee end first) or a hedge: kept as one open line in `rings`.
                 let pts = (geom["coordinates"] as? [Any] ?? []).compactMap(coordinate)
                 if pts.count >= 2 { feature.rings = [pts] }
             default: continue

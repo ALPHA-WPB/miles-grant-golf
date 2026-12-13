@@ -639,11 +639,15 @@ struct Hole3DSceneView: UIViewRepresentable {
         let v = SCNView()
         v.backgroundColor = UIColor(red: 0.62, green: 0.79, blue: 0.92, alpha: 1)
         v.allowsCameraControl = false
-        v.antialiasingMode = .multisampling4X
-        // 120 fps on ProMotion phones (CADisableMinimumFrameDurationOnPhone in Info.plist), 60 elsewhere.
-        v.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+        // 120 fps on ProMotion phones (CADisableMinimumFrameDurationOnPhone in Info.plist), 60 elsewhere; see fitQuality.
         v.delegate = controller.stats
         v.rendersContinuously = false
+        // Step quality down a notch when the phone gets hot, and back up when it cools (owner's list A5).
+        Self.fitQuality(v)
+        context.coordinator.thermal = NotificationCenter.default.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak v] _ in
+            MainActor.assumeIsolated { if let v { Self.fitQuality(v) } }
+        }
         let c = context.coordinator
         let pan = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.pan(_:)))
         pan.maximumNumberOfTouches = 1
@@ -671,8 +675,29 @@ struct Hole3DSceneView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
+    /// 4x multisampling at the screen's full rate (120 fps on ProMotion); 2x at 60 fps when the phone is hot
+    /// (.serious); no multisampling at 30 fps at .critical.
+    @MainActor static func fitQuality(_ v: SCNView) {
+        switch ProcessInfo.processInfo.thermalState {
+        case .critical:
+            v.antialiasingMode = .none
+            v.preferredFramesPerSecond = 30
+        case .serious:
+            v.antialiasingMode = .multisampling2X
+            v.preferredFramesPerSecond = 60
+        default:
+            v.antialiasingMode = .multisampling4X
+            v.preferredFramesPerSecond = UIScreen.main.maximumFramesPerSecond
+        }
+    }
+
+    static func dismantleUIView(_ v: SCNView, coordinator: Coordinator) {
+        if let t = coordinator.thermal { NotificationCenter.default.removeObserver(t) }
+    }
+
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: Hole3DSceneView
+        var thermal: (any NSObjectProtocol)?
         init(parent: Hole3DSceneView) { self.parent = parent }
         @MainActor @objc func pan(_ g: UIPanGestureRecognizer) { parent.controller.pan(g) }
         @MainActor @objc func tilt(_ g: UIPanGestureRecognizer) { parent.controller.tilt(g) }
