@@ -11,6 +11,7 @@ import {
 } from './account.js';
 import { myFriendCode, addFriendByCode, inviteLanding, joinRound, roundCard } from './friendcode.js';
 import { postUsage, adminHeatmap, adminMembers } from './usage.js';
+import { postDiagnostics, adminDiagnostics, deleteAccountDiagnostics } from './diagnostics.js';
 import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
 
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
@@ -74,10 +75,11 @@ async function handleApi(request, env, ctx, url) {
   const pinReq = p.match(/^\/api\/pins\/(\d{1,2})\/request$/);
   if (pinReq && m === 'POST') return requestPin(request, env, ctx, user, Number(pinReq[1]), notifyAdmins);
   if (p === '/api/usage' && m === 'POST') return postUsage(request, env, user);
+  if (p === '/api/diagnostics' && m === 'POST') return postDiagnostics(request, env, user);
   if (p === '/api/me' && m === 'GET') return json({ user: meJson(user) });
   if (!user) return unauthorized();
 
-  if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
+  if (p === '/api/me' && m === 'DELETE') { const res = await deleteAccount(request, env, user); await deleteAccountDiagnostics(env, user.id); return res; }
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user, url);
@@ -98,6 +100,7 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/admin/stats' && m === 'GET') return adminStats(env, user);
   if (p === '/api/admin/heatmap' && m === 'GET') return adminHeatmap(env, user, url);
   if (p === '/api/admin/members' && m === 'GET') return adminMembers(env, user);
+  if (p === '/api/admin/diagnostics' && m === 'GET') return adminDiagnostics(env, user, url);
   if (p === '/api/admin/messages' && m === 'GET') return adminMessages(env, user, url);
   if (p === '/api/admin/pin-requests' && m === 'GET') return adminPinRequests(env, user);
   const rev = p.match(/^\/api\/admin\/pin-requests\/([0-9a-f-]{36})\/(approve|reject)$/);
