@@ -74,7 +74,9 @@ struct SatelliteHoleMap: UIViewRepresentable {
         let heading = Geo.bearing(t, hole.green)
         let mid = CLLocationCoordinate2D(latitude: (from.lat + hole.green.lat) / 2, longitude: (from.lng + hole.green.lng) / 2)
         let lengthMeters = Geo.yards(from, hole.green) / 1.09361
-        let visibleHeight = max(1, map.bounds.height - padding.top - padding.bottom)
+        // Never less than a third of the map: when the panels (with the dock up) cover more than its height, this was
+        // 1 pt and the camera flew out to 15 km.
+        let visibleHeight = max(map.bounds.height / 3, map.bounds.height - padding.top - padding.bottom)
         let scale = max(map.bounds.height, 1) / visibleHeight
         let distance = max(approach ? 160 : 380, lengthMeters * 2.3 * scale)
         // Shift the centre so the hole sits in the space between the top and bottom panels.
