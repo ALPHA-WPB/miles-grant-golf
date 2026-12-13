@@ -78,7 +78,7 @@ public enum WatchPermission: String, CaseIterable, Codable, Sendable, Identifiab
         case .health:
             "If you say no, yardages, maps and scores still work while the screen is on. With your wrist down the watch may pause them, and the round isn't saved as a workout."
         case .motion:
-            "If you say no, everything else still works. You just tap Ball here yourself for each shot."
+            "If you say no, everything else still works. You just tap the golf ball button yourself for each shot."
         case .microphone:
             "If you say no, everything else still works. You just won't get the shot sound rating, and now and then a practice swing may count as a shot (you can undo it)."
         case .notifications:

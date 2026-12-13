@@ -46,22 +46,26 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
     }
 
     @Test func speedKeepsEveryItemReadableForItsTime() {
-        // 180 pt wide strip, widest item 100 pt, 3 s each: the item crosses 80 pt in 3 s.
-        let v = TickerMotion.speed(viewport: 180, widestItem: 100, secondsPerItem: 3)
-        #expect(abs(v - 80.0 / 3) < 1e-9)
-        #expect((180 - 100) / v >= 3 - 1e-9)
+        // 180 pt wide strip, widest item 60 pt, 2 s each: the item crosses 120 pt in 2 s.
+        let v = TickerMotion.speed(viewport: 180, widestItem: 60, secondsPerItem: 2)
+        #expect(abs(v - 60) < 1e-9)
+        #expect((180 - 60) / v >= 2 - 1e-9)
+        // Wide items: never slower than half the strip per item (the first version crawled: a third, over 3 s).
+        let wide = TickerMotion.speed(viewport: 180, widestItem: 150, secondsPerItem: TickerSpeed.slow.secondsPerItem!)
+        #expect(wide >= 90.0 / 2 - 1e-9)
+        #expect(wide > 60.0 / 3 * 2)
         // Faster settings move faster.
         let speeds = [TickerSpeed.slow, .medium, .fast].map { TickerMotion.speed(viewport: 180, widestItem: 100, secondsPerItem: $0.secondsPerItem!) }
         #expect(speeds[0] < speeds[1] && speeds[1] < speeds[2])
         // An item wider than the strip still moves (never stops).
         #expect(TickerMotion.speed(viewport: 180, widestItem: 400, secondsPerItem: 3) > 0)
         #expect(TickerSpeed.off.secondsPerItem == nil)
-        #expect(TickerSpeed.slow.secondsPerItem == 3 && TickerSpeed.medium.secondsPerItem == 2 && TickerSpeed.fast.secondsPerItem == 1.75)
+        #expect(TickerSpeed.slow.secondsPerItem == 2 && TickerSpeed.medium.secondsPerItem == 1.4 && TickerSpeed.fast.secondsPerItem == 1)
     }
 
     @Test func oldStripSettingsMigrate() throws {
-        // Settings saved before the ticker: "off" stays off, every other speed becomes Slow.
-        for (old, new) in [("off", TickerSpeed.off), ("fast", .slow), ("slowest", .slow)] {
+        // Settings saved before the ticker: "off" stays off, every other speed becomes the default (Medium).
+        for (old, new) in [("off", TickerSpeed.off), ("fast", .medium), ("slowest", .medium)] {
             let json = #"{"stripSpeed":"\#(old)","flashWhenStopped":false,"editedAt":0}"#
             let s = try JSONDecoder().decode(WatchSettings.self, from: Data(json.utf8))
             #expect(s.tickerSpeed == new)
@@ -70,7 +74,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         var s = WatchSettings(editedAt: t0); s.tickerSpeed = .medium
         let back = try JSONDecoder().decode(WatchSettings.self, from: JSONEncoder().encode(s))
         #expect(back == s)
-        #expect(WatchSettings().tickerSpeed == .slow)
+        #expect(WatchSettings().tickerSpeed == .medium)
     }
 }
 
@@ -145,7 +149,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         }
         #expect(WatchPermission.microphone.promise!.contains("never recorded, saved or sent"))
         #expect(WatchPermission.microphone.promise!.contains("only for a moment while you swing"))
-        #expect(WatchPermission.motion.ifNo.contains("Ball here"))
+        #expect(WatchPermission.motion.ifNo.contains("golf ball button"))
     }
 
     @Test func planAsksOnlyWhatIsStillUnknownInOrder() {

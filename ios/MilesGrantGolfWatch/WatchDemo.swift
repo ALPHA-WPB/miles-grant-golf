@@ -107,6 +107,9 @@ extension WatchModel {
             }
         }
 
+        // `-watchInFlight YES`: the shot button's second step ("TAP AT BALL").
+        shotInFlight = d.bool(forKey: "watchInFlight")
+
         let miles = d.double(forKey: "watchLightning")
         if miles > 0 {
             updateLightning(LightningRule.Alert(lastStrike: .now, miles: miles, bearing: 225, count: 3))
@@ -119,6 +122,10 @@ extension WatchModel {
             toast = Toast(text: "Chip?", detail: "Shot 3", kind: .pending(tr.shots.last?.id ?? ""), until: .now.addingTimeInterval(3600))
         case "round"?:
             toast = Toast(text: "Round started", detail: "Hole 1", kind: .roundStarted, until: .now.addingTimeInterval(3600))
+        case "gps"?:
+            toast = Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3600))
+        case "ready"?:
+            toast = Toast(text: "Shot 2: swing away", detail: "Then tap at your ball", kind: .info, until: .now.addingTimeInterval(3600))
         case "saved"?:
             toast = Toast(text: "Hole 3: 4 saved", detail: "Change it on your iPhone", kind: .info, until: .now.addingTimeInterval(3600))
         default:

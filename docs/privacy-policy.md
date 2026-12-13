@@ -37,7 +37,7 @@ your information.
 - The one exception is for course admins: when an admin sets today's pin position for a hole, the position of the
   admin's phone at that moment is sent so everyone can see yardages to the pin. Golfers who are not admins never
   send their location.
-- On Apple Watch, shot distances ("Ball here") and swing counting are worked out on the Watch and are not sent
+- On Apple Watch, shot distances (the golf ball shot button) and swing counting are worked out on the Watch and are not sent
   anywhere.
 
 **Apple Watch: what each permission is for**
@@ -55,7 +55,7 @@ Security). The iPhone app's Apple Watch settings show what you answered.
   on.
 - **Motion & Fitness (automatic shot marking).** Miles Grant can notice when you swing and mark where your ball
   was, so you don't have to tap. It uses your watch's motion sensors during your round. The motion data is
-  checked on the watch and not kept or sent. If you say no, everything else still works; you tap Ball here
+  checked on the watch and not kept or sent. If you say no, everything else still works; you tap the golf ball button
   yourself for each shot.
 - **Microphone (shot sound check, beta).** Miles Grant can listen for the click of your club hitting the ball, to
   tell a real shot from a practice swing and rate how clean the strike sounded.
