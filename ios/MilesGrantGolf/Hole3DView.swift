@@ -49,9 +49,10 @@ final class Hole3DController {
     var rangefinder: Rangefinder? {
         didSet { if rangefinder == nil { clearMeasureMarks(); if viewing { endView() } } }
     }
-    /// Screen space the floating panels cover beyond the safe area (top: the hole bar; bottom: swing button and dock),
-    /// so the whole-hole view fits between them.
-    var cover = UIEdgeInsets(top: 70, left: 0, bottom: 150, right: 0)
+    /// Screen space the floating panels cover, measured from the screen's edges (top: the hole bar; bottom: the
+    /// full-width cards), so the whole-hole view fits between them.
+    /// Left and right: the button columns down each side (owner's P2: the hole fits between them).
+    var cover = UIEdgeInsets(top: 70, left: 66, bottom: 150, right: 66)
 
     struct Rangefinder: Equatable {
         var spot: Coordinate
@@ -120,7 +121,7 @@ final class Hole3DController {
             let topHeight = fittedPose(pitch: 2).map { Double($0.position.y) - b0(built.builder, $0.position) } ?? path.length * 1.3
             bounds = FrameStats.Bounds(minX: Float(min(path.tee.x, path.green.x) - m), maxX: Float(max(path.tee.x, path.green.x) + m),
                                        minZ: Float(-max(path.tee.y, path.green.y) - m), maxZ: Float(-min(path.tee.y, path.green.y) + m),
-                                       maxAbove: Float(max(300, topHeight * 1.2)))
+                                       maxAbove: Float(max(300, topHeight * 1.8)))
         }
         stats.setGround(ground, bounds: bounds)
         if let start = flight?.pose(at: 0), let cam = camera { cam.simdPosition = start.position; cam.simdOrientation = start.orientation }
@@ -183,14 +184,14 @@ final class Hole3DController {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             self?.flying = false
-            self?.holeView(duration: 1.1)
+            self?.holeView(duration: 1.6, overhead: true)
         }
     }
 
     /// A touch during the fly-over skips straight to the whole-hole view (like the website).
     func skipFly() {
         guard flying else { return }
-        holeView(duration: 0.6)
+        holeView(duration: 0.6, overhead: true)
     }
 
     /// The fly-over's first frame: behind the tees, at eye height, looking down the hole.
@@ -203,9 +204,11 @@ final class Hole3DController {
 
     /// ANGLE / after the fly-over: the whole hole, every tee box through the green, from above at the chosen angle,
     /// fitted to the screen between the hole bar and the swing button. GROUND = behind the tees at eye height.
-    func holeView(duration: Double = 0) {
+    /// `overhead`: after a fly-through, straight down on the whole hole (owner's P2), whatever ANGLE was last.
+    func holeView(duration: Double = 0, overhead: Bool = false) {
         flyTask?.cancel(); flying = false
         guard let cam = camera else { return }
+        if overhead { angle = .top }
         let view = angle == .ground && duration > 0 ? Angle.std : angle
         if view == .ground { teeView(duration: duration); return }
         guard let pose = fittedPose(pitch: view.pitch) else { return }
@@ -219,12 +222,17 @@ final class Hole3DController {
         holeView(duration: 0.5)
     }
 
-    /// Camera pose that fits every tee box and the green (with a margin) into the clear part of the screen.
+    /// Every hole's traced shapes (outline, tees, green), read once.
+    private static let geometry = HoleGeometry.bundled()
+
+    /// The whole-hole view (owner's P2): the hole runs bottom to top, the back tee at the bottom of the open screen and
+    /// the back of the green at the top, and the hole's whole traced outline fits in the part of the screen the bar,
+    /// the side buttons and the cards leave open, as close as it can.
     private func fittedPose(pitch: Double) -> (position: SIMD3<Float>, orientation: simd_quatf)? {
         guard let b = builder, let cam = camera?.camera else { return nil }
         typealias V3 = SIMD3<Double>
         let local = { (c: Coordinate) -> V3 in let m = b.meters(c); return V3(m.x, m.y, b.groundHeight(c)) }
-        let g = local(b.hole.green)
+        let g = local(b.hole.greenBack)
         let G = SIMD2(g.x, g.y)
         let tees = TeeKind.allCases.filter { b.hole.tees[$0.rawValue] != nil }.map { local(b.hole.tee($0).coordinate) }
         var start = SIMD2(tees.first?.x ?? 0, tees.first?.y ?? 0)
@@ -232,19 +240,23 @@ final class Hole3DController {
         let len = max(1, simd_distance(G, start))
         let dir = (G - start) / len, side = SIMD2(dir.y, -dir.x)
         let at = { (p: SIMD2<Double>) -> V3 in V3(p.x, p.y, b.groundHeight(b.coordinateFromLocal(x: p.x, y: p.y))) }
-        var pts = tees + [g, at(G + dir * 18), at(G + side * 16), at(G - side * 16), at(start - dir * 8)]
-        // The fairway's line too, so a dogleg's bend stays on screen.
-        if let f = flight {
-            for s in stride(from: 0, to: f.samples.count, by: 40) {
-                let p = f.samples[s].position
-                pts.append(V3(Double(p.x), Double(-p.z), Double(p.y) - 4))
-            }
+        var pts = tees + [g, local(b.hole.green), at(start - dir * 4)]
+        let shapes = Self.geometry[b.hole.number]
+        if let outline = shapes?.outline?.points, outline.count >= 3 {
+            pts += outline.map(local)
+        } else {
+            pts += [at(G + side * 18), at(G - side * 18)]
+            for r in shapes?.fairway ?? [] { pts += r.points.map(local) }
         }
         let size = view?.bounds.size ?? .zero
         let W = Double(size.width > 10 ? size.width : 393), H = Double(size.height > 10 ? size.height : 852)
-        let safe = view?.safeAreaInsets ?? .zero
-        let topCover = Double(safe.top + cover.top), bottomCover = Double(safe.bottom + cover.bottom)
-        let yTop = 1 - 2 * topCover / H, yBottom = -1 + 2 * bottomCover / H, xMax = 1 - 2 * 18 / W
+        // The panels are measured on the screen; the 3D view may not fill it (the tab bar sits below it).
+        let screenH = Double(UIScreen.main.bounds.height)
+        let frame = view.map { $0.convert($0.bounds, to: nil) } ?? CGRect(x: 0, y: 0, width: W, height: H)
+        let topCover = max(0, Double(cover.top) - Double(frame.minY))
+        let bottomCover = max(0, Double(frame.maxY) - (screenH - Double(cover.bottom)))
+        let yTop = 1 - 2 * topCover / H, yBottom = -1 + 2 * bottomCover / H
+        let xMax = 1 - 2 * Double(max(cover.left, cover.right, 12)) / W
         let tanV = tan(Double(cam.fieldOfView) * .pi / 360), aspect = W / H
         let p = pitch * .pi / 180
         let f = V3(dir.x * sin(p), dir.y * sin(p), -cos(p))
@@ -272,6 +284,10 @@ final class Hole3DController {
             if best == nil || hi < best!.d { best = (hi, eyeFor(A, hi)) }
         }
         guard let best else { return nil }
+        #if DEBUG
+        NSLog("MGGFIT hole %d pitch %.0f: %d pts, len %.0f m, dist %.0f m, W %.0f H %.0f, open %.0f..%.0f, y %.2f..%.2f x %.2f",
+              b.hole.number, pitch, pts.count, len, best.d, W, H, topCover, H - bottomCover, yBottom, yTop, xMax)
+        #endif
         let sc = { (v: V3) -> SIMD3<Float> in SIMD3(Float(v.x), Float(v.z), Float(-v.y)) }
         let basis = simd_float3x3(columns: (sc(r), sc(u), -sc(f)))
         return (sc(best.eye), simd_quatf(basis))

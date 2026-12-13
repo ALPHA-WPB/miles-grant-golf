@@ -41,6 +41,8 @@ struct PlayScreen: View {
     @State private var holding = false
     @State private var barBottom: CGFloat = 130
     @State private var bottomTop: CGFloat = 600
+    /// Top of the full-width cards at the bottom (next hole, score), in screen points.
+    @State private var dockTop: CGFloat = 700
     @State private var compass = Compass()
     @AppStorage("soundOn") private var soundOn = true
     var onFinish: () -> Void = {}
@@ -142,12 +144,14 @@ struct PlayScreen: View {
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; compass.stop() }
         .onChange(of: barBottom) { _, _ in updateCover() }
         .onChange(of: bottomTop) { _, _ in updateCover() }
+        .onChange(of: dockTop) { _, _ in updateCover() }
     }
 
-    /// Tells the 3D view how much of the screen the panels cover, so the whole-hole view fits between them.
+    /// Tells the 3D view how much of the screen the panels cover, so the whole-hole view fits between them: the hole
+    /// bar at the top, the button columns down each side, and the full-width cards at the bottom (owner's P2).
     private func updateCover() {
         let h = UIScreen.main.bounds.height
-        view3D.cover = UIEdgeInsets(top: barBottom + 8, left: 0, bottom: max(120, h - bottomTop + 8), right: 0)
+        view3D.cover = UIEdgeInsets(top: barBottom + 8, left: 66, bottom: max(60, h - dockTop + 8), right: 66)
     }
 
     private var overlayKey: String {
@@ -488,8 +492,9 @@ struct PlayScreen: View {
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
-        .background(GeometryReader { g in Color.clear.onAppear { dockHeight = g.size.height + 60 }
-            .onChange(of: g.size.height) { _, h in dockHeight = h + 60 } })
+        .background(GeometryReader { g in Color.clear.onAppear { dockHeight = g.size.height + 60; dockTop = g.frame(in: .global).minY }
+            .onChange(of: g.size.height) { _, h in dockHeight = h + 60 }
+            .onChange(of: g.frame(in: .global).minY) { _, y in dockTop = y } })
     }
 
     private func scorePanel(_ hole: Hole) -> some View {
