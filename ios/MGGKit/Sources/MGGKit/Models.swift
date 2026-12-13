@@ -10,6 +10,11 @@ public struct User: Codable, Hashable, Sendable, Identifiable {
     /// Not sent by the Worker yet (no handicap column in D1). Read here so the apps pick it up if the
     /// website profile ever gains one; until then the golfer enters their index in the Me tab.
     public var handicap_index: Double?
+    /// "member" or "guest" (owner, 2026-12-13); nil until the golfer has answered.
+    public var player_type: String?
+    /// Set by the server from its own admin list (GET /api/me); the apps never hold that list.
+    public var is_admin: Bool?
+    public var has_password: Bool?
     public var displayName: String { full_name ?? email.components(separatedBy: "@").first ?? "Golfer" }
 }
 

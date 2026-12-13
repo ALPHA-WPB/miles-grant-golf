@@ -2,6 +2,12 @@ import Foundation
 
 // Shapes for the accounts API (worker/account.js, admin.js, api.js `roundHistory`, pins.js `requestPin`).
 
+/// Whether a golfer is a Miles Grant member or a guest (owner, 2026-12-13).
+public enum PlayerType: String, Codable, Sendable, CaseIterable {
+    case member, guest
+    public var label: String { self == .member ? "Member" : "Guest" }
+}
+
 public struct AuthResponse: Codable, Sendable { public var token: String; public var user: User }
 
 /// A shot as sent with a score and returned in the history.
@@ -76,7 +82,10 @@ public struct FriendAddResult: Codable, Sendable { public var ok: Bool; public v
 public struct PinRequestResult: Codable, Sendable { public var status: String }
 
 public struct AdminStats: Codable, Sendable {
-    public struct Users: Codable, Sendable { public var total: Int; public var today: Int; public var signups_by_week: [KeyCount] }
+    public struct Users: Codable, Sendable {
+        public var total: Int; public var today: Int; public var signups_by_week: [KeyCount]
+        public var by_type: [String: Int]?
+    }
     public struct KeyCount: Codable, Sendable, Hashable { public var key: String; public var count: Int }
     public struct WeekPlayers: Codable, Sendable, Hashable { public var week: String; public var members: Int; public var guests: Int }
     public struct DayRounds: Codable, Sendable, Hashable { public var day: String; public var members: Int?; public var guests: Int? }
@@ -115,6 +124,8 @@ public struct AdminStats: Codable, Sendable {
     public var repeat_players: Repeat?
     public var rounds_by_status: [Status]?
     public var usage_map_points: Int?
+    /// Accounts by member / guest / unknown (admins left out), and how many admins were left out of every number.
+    public var admins_excluded: Int?
 }
 
 /// One member for Admin > Members (GET /api/admin/members).
@@ -135,6 +146,8 @@ public struct AdminMember: Codable, Sendable, Hashable, Identifiable {
     public var app_version: String?
     public var ios_version: String?
     public var alerts_on: Bool?
+    public var player_type: String?
+    public var is_admin: Bool?
 }
 
 /// The anonymous usage heat map (GET /api/admin/heatmap): counts per grid cell, no names.
@@ -185,10 +198,17 @@ extension APIClient {
 
     // MARK: Email + password
 
-    public func passwordRegister(email: String, password: String, name: String) async throws -> User {
-        let r: AuthResponse = try await send("/api/auth/password/register", method: "POST", body: ["email": email, "password": password, "name": name])
+    public func passwordRegister(email: String, password: String, name: String, playerType: PlayerType? = nil) async throws -> User {
+        var body = ["email": email, "password": password, "name": name]
+        if let playerType { body["playerType"] = playerType.rawValue }
+        let r: AuthResponse = try await send("/api/auth/password/register", method: "POST", body: body)
         tokens.save(r.token)
         return r.user
+    }
+
+    /// Member or guest, asked once (Google/Apple sign-ups and older accounts answer after signing in).
+    public func setPlayerType(_ type: PlayerType) async throws {
+        let _: OK = try await send("/api/me/player-type", method: "PUT", body: ["playerType": type.rawValue])
     }
 
     public func passwordLogin(email: String, password: String) async throws -> User {

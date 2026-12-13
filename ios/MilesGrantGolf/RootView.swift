@@ -57,6 +57,7 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $showHelp) { HelpScreen { showHelp = false } }
         .sheet(item: $model.finishedRound) { RoundSummaryView(round: $0) }
+        .sheet(isPresented: $model.askPlayerType) { PlayerTypeSheet() }
         // Taps on the Home / Lock Screen widgets (milesgrant://play, scorecard, leaders, me, round/last).
         .onOpenURL { url in
             guard let link = DeepLink(url: url) else { return }

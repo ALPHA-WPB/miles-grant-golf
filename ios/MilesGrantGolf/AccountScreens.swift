@@ -72,6 +72,8 @@ struct EmailSignInView: View {
     @State private var busy = false
     @State private var problem: String?
     @State private var note: String?
+    /// Member or guest: required to create an account (owner, 2026-12-13).
+    @State private var playerType: PlayerType?
     var onDone: () -> Void
 
     var body: some View {
@@ -85,6 +87,7 @@ struct EmailSignInView: View {
                 Section {
                     if mode == .register {
                         TextField("Your name", text: $name).textContentType(.name)
+                        PlayerTypePicker(selection: $playerType)
                     }
                     TextField("Email", text: $email)
                         .textContentType(.username).keyboardType(.emailAddress)
@@ -135,7 +138,7 @@ struct EmailSignInView: View {
         let e = email.contains("@") && email.contains(".")
         switch mode {
         case .signIn: return e && !password.isEmpty
-        case .register: return e && password.count >= 8
+        case .register: return e && password.count >= 8 && playerType != nil
         case .reset: return e && (!codeSent || (code.count == 6 && password.count >= 8))
         }
     }
@@ -147,7 +150,7 @@ struct EmailSignInView: View {
         do {
             switch mode {
             case .signIn: _ = try await model.api.passwordLogin(email: e, password: password)
-            case .register: _ = try await model.api.passwordRegister(email: e, password: password, name: name)
+            case .register: _ = try await model.api.passwordRegister(email: e, password: password, name: name, playerType: playerType)
             case .reset:
                 if !codeSent {
                     try await model.api.passwordResetRequest(email: e)
@@ -162,6 +165,67 @@ struct EmailSignInView: View {
         } catch {
             problem = (error as? APIError)?.message ?? NetworkProblem(error).message
         }
+    }
+}
+
+/// "Are you a Miles Grant member or a guest?" Two big buttons; one must be picked.
+struct PlayerTypePicker: View {
+    @Binding var selection: PlayerType?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Are you a Miles Grant member or a guest?").font(.subheadline.bold())
+            HStack(spacing: 10) {
+                ForEach(PlayerType.allCases, id: \.self) { t in
+                    Button { selection = t } label: {
+                        Label(t.label, systemImage: selection == t ? "checkmark.circle.fill" : "circle")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                            .foregroundStyle(selection == t ? .black : MG.cream)
+                            .background(selection == t ? MG.gold : MG.deep, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selection == t ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Asked once after signing in when the account doesn't say yet (Apple/Google sign-ups, older accounts).
+struct PlayerTypeSheet: View {
+    @Environment(AppModel.self) private var model
+    @State private var choice: PlayerType?
+    @State private var busy = false
+    @State private var problem: String?
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 44)).foregroundStyle(MG.gold)
+            Text("One quick question").font(.system(size: 24, weight: .heavy)).foregroundStyle(MG.cream)
+            Text("It helps the club see who uses the app. You can change it later in Me.")
+                .font(.callout).foregroundStyle(MG.mist).multilineTextAlignment(.center)
+            PlayerTypePicker(selection: $choice).foregroundStyle(MG.cream)
+            Button {
+                guard let choice else { return }
+                busy = true
+                Task {
+                    defer { busy = false }
+                    if await model.savePlayerType(choice) { problem = nil } else { problem = "Couldn't save. Check your connection and try again." }
+                }
+            } label: {
+                HStack { Spacer(); if busy { ProgressView() } else { Text("Save").bold() }; Spacer() }
+                    .padding(.vertical, 12).foregroundStyle(.black)
+                    .background(MG.gold.opacity(choice == nil ? 0.4 : 1), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .disabled(choice == nil || busy)
+            if let problem { Text(problem).font(.footnote).foregroundStyle(MG.red) }
+        }
+        .padding(24)
+        .frame(maxHeight: .infinity)
+        .background(MG.deep)
+        .interactiveDismissDisabled()
+        .presentationDetents([.medium])
     }
 }
 
@@ -413,6 +477,12 @@ struct AdminView: View {
             if let s = stats {
                 Section("Totals") {
                     row("Members", "\(s.users.total)" + (s.users.today > 0 ? " (+\(s.users.today) today)" : ""))
+                    if let t = s.users.by_type {
+                        row("Club members · guests", "\(t["member"] ?? 0) · \(t["guest"] ?? 0)" + ((t["unknown"] ?? 0) > 0 ? " · \(t["unknown"]!) not set" : ""))
+                    }
+                    if let a = s.admins_excluded, a > 0 {
+                        row("Admins left out of these numbers", "\(a)")
+                    }
                     row("Rounds completed", "\(s.rounds_completed_all_time)")
                     row("Last 30 days: members", "\(s.last_30_days.member_players) players · \(s.last_30_days.member_rounds) rounds")
                     row("Last 30 days: guests", "\(s.last_30_days.guest_devices) phones · \(s.last_30_days.guest_rounds) rounds")

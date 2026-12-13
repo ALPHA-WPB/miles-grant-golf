@@ -97,6 +97,8 @@ final class AppModel {
     var weather: CourseWeather?
     /// Admins can set today's pins (asked of the server; the list isn't in the app).
     var isAdmin = false
+    /// Signed in but the account doesn't say member or guest yet: ask once.
+    var askPlayerType = false
     /// Latest rain-radar frame while the Radar button is on.
     var radar: RadarFrame?
     var radarOn = false {
@@ -186,7 +188,19 @@ final class AppModel {
     func refreshUser() async {
         guard api.isSignedIn else { user = nil; isAdmin = false; return }
         user = try? await api.me()
-        isAdmin = await api.isAdmin()
+        // The server says who is an admin (is_admin on /api/me); an older server is asked the old way.
+        if let flag = user?.is_admin { isAdmin = flag } else { isAdmin = await api.isAdmin() }
+        askPlayerType = user != nil && user?.player_type == nil
+    }
+
+    /// Saves member/guest on the account; true when it worked.
+    func savePlayerType(_ type: PlayerType) async -> Bool {
+        do {
+            try await api.setPlayerType(type)
+            user?.player_type = type.rawValue
+            askPlayerType = false
+            return true
+        } catch { return false }
     }
 
     func signedIn(callback: URL) async {
@@ -256,6 +270,7 @@ final class AppModel {
         UserDefaults.standard.set(false, forKey: "savePromptShown")
         if user == nil { Task { await guestPing("round_start", hole: nil) } }
         UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
+        UserDefaults.standard.removeObject(forKey: Self.lastScoreKey)
         if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
         saveRound()
         refreshLiveActivity()
@@ -285,6 +300,7 @@ final class AppModel {
     func setScore(hole: Int, strokes: Int) async {
         let isNew = scores[hole] == nil
         scores[hole] = strokes
+        UserDefaults.standard.set(Date(), forKey: Self.lastScoreKey)
         if user == nil, isNew { Task { await guestPing("hole", hole: hole) } }
         if user == nil, playing, scores.count >= 4, !UserDefaults.standard.bool(forKey: "savePromptShown") {
             UserDefaults.standard.set(true, forKey: "savePromptShown")
@@ -557,9 +573,29 @@ final class AppModel {
         liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))
     }
 
+    // MARK: Idle rounds
+
+    static let lastScoreKey = "roundLastScoreAt"
+    /// A round with no new score for this long is ended (owner, 2026-12-13; the server closes it the same way).
+    static let idleLimit: TimeInterval = 2 * 3600
+
+    /// Ends a round left untouched for 2 hours: no score since it started, or since the last score.
+    /// A score entered later on the website or Watch reopens it on the server.
+    func endIdleRoundIfNeeded(now: Date = .now) async {
+        guard playing else { return }
+        let d = UserDefaults.standard
+        guard let last = (d.object(forKey: Self.lastScoreKey) as? Date) ?? (d.object(forKey: "roundStartedAt") as? Date),
+              now.timeIntervalSince(last) >= Self.idleLimit else { return }
+        await finishRound()
+        message = "Your round was ended after 2 hours without a new score. Your scores are saved."
+    }
+
     /// Yardage changes as you walk; check every 5 s (the controller sends ~every 10 yds or 15 s).
     func liveActivityLoop() async {
+        var tick = 0
         while !Task.isCancelled {
+            if tick % 12 == 0 { await endIdleRoundIfNeeded() }   // every minute
+            tick += 1
             refreshLiveActivity()
             try? await Task.sleep(for: .seconds(5))
         }

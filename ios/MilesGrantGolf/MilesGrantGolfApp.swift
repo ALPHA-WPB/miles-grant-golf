@@ -51,6 +51,8 @@ struct MilesGrantGolfApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // With server push on, the app's own lightning notifications only fire while it's open.
                 model.lightningNotifier.appIsActive = phase == .active
+                // Coming back to a round left for 2 hours ends it (it may have been days).
+                if phase == .active { Task { await model.endIdleRoundIfNeeded() } }
             }
     }
 }
