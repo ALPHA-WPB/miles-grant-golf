@@ -20,9 +20,9 @@ struct MainPage: View {
     }
 }
 
-/// "H7 · Par 4" for the top-left corner.
+/// "Hole 7 · Par 4" for the top-left corner: always the full words (it shrinks to fit rather than abbreviating).
 extension WatchModel {
-    var holeTitle: String { "H\(hole.number) · Par \(hole.par)" }
+    var holeTitle: String { "Hole \(hole.number) · Par \(hole.par)" }
 }
 
 struct PlayScreen: View {
@@ -52,7 +52,10 @@ struct PlayScreen: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .scenePadding(.horizontal)
-        .padding(.bottom, 2)
+        // Use the bottom of the screen too (the first version left an empty band there), but stop short of the curved
+        // corners: checked against each watch's real screen outline in the screenshot matrix.
+        .padding(.bottom, WatchTheme.bottomGap)
+        .ignoresSafeArea(.container, edges: .bottom)
         .pageToolbar(model.holeTitle)
     }
 }
@@ -64,17 +67,29 @@ struct PinDistance: View {
 
     var body: some View {
         let d = model.screen.atBallCallout.map { WatchDistance(yards: Double($0.toPin)) } ?? model.pinDistance
+        // Away from the course the number is still the distance to today's pin, but it says so plainly
+        // ("Not on the course" over "20.9 mi") instead of a giant "20.9 MILES TO PIN".
+        let away = d != nil && !model.isOnCourse && model.screen.atBallCallout == nil
         VStack(spacing: 0) {
-            FitText(d?.value ?? "–", size: 44, weight: .bold, minScale: 0.35)
-            Text(d?.isMiles == true ? "MILES TO PIN" : d == nil ? "NO GPS" : "TO PIN")
-                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                .foregroundStyle(WatchTheme.gold)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            if away, let d {
+                Text("Not on the course")
+                    .font(.system(size: 12, weight: .heavy, design: .rounded))
+                    .foregroundStyle(WatchTheme.gold)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                FitText(d.short, size: 30, weight: .bold, minScale: 0.4)
+            } else {
+                FitText(d?.value ?? "–", size: 44, weight: .bold, minScale: 0.35)
+                Text(d?.isMiles == true ? "MILES TO PIN" : d == nil ? "NO GPS" : "TO PIN")
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(WatchTheme.gold)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassPanel(radius: 16, padding: 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(d.map { "\($0.spoken) to the pin" } ?? "No location yet")
+        .accessibilityLabel(away ? "Not on the course. \(d!.spoken) to the pin" : d.map { "\($0.spoken) to the pin" } ?? "No location yet")
     }
 }
 
@@ -82,37 +97,77 @@ extension MainScreen {
     var atBallCallout: ShotCallout? { if case .atBall(let c) = self { c } else { nil } }
 }
 
-/// One shot button for every shot (A3): tap it at your ball, before or after you swing. Pulses gold when the golfer
-/// stops near their ball (the at-ball reminder settings).
+/// The shot button (A3, redone after the first test): a golf ball (white with dimples, gold edge) that flashes "TAP
+/// BEFORE SWING"; after that tap it flashes "TAP AT BALL", like the iPhone. Works before a round has started (the
+/// first tap starts it). Pulses bigger when the golfer stops near their ball (the at-ball reminder settings).
 struct BallHereButton: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glow = false
 
     var body: some View {
         let pulsing = model.atBallFlashing
+        let atBall = model.shotInFlight
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Button { Task { await model.ballHereTapped() } } label: {
-            VStack(spacing: 2) {
-                Image(systemName: "figure.golf").font(.system(size: 20, weight: .bold))
-                Text("Ball here").font(.system(.footnote, design: .rounded).weight(.heavy))
-                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.6)
+            TimelineView(.periodic(from: .now, by: 0.6)) { t in
+                // Every 0.6 s the ball flashes gold (before the swing) or blue (at the ball); the words stay put.
+                let flash = !reduceMotion && Int(t.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 1
+                ZStack {
+                    if flash {
+                        shape.fill(atBall ? WatchTheme.front : WatchTheme.gold)
+                    } else {
+                        shape.fill(Color.white)
+                        GolfBallDimples().clipShape(shape)
+                    }
+                    Text(atBall ? "TAP AT\nBALL" : "TAP\nBEFORE\nSWING")
+                        .font(.system(size: 17, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(red: 0.04, green: 0.20, blue: 0.08))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.5)
+                        .padding(.horizontal, 4)
+                }
             }
-            .foregroundStyle(.black)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .frame(minHeight: WatchTheme.minTap)
-            .background(WatchTheme.gold, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(pulsing && glow ? 0.95 : WatchPalette.bubbleEdge), lineWidth: pulsing && glow ? 3 : 1))
+            .overlay(shape.strokeBorder(WatchTheme.gold, lineWidth: 3))
+            .overlay(shape.strokeBorder(Color.white.opacity(pulsing && glow ? 0.95 : 0), lineWidth: 2).padding(3))
         }
         .buttonStyle(.plain)
         .shadow(color: WatchTheme.gold.opacity(pulsing && glow ? 0.95 : 0), radius: pulsing && glow ? 10 : 0)
         .scaleEffect(pulsing && glow ? 1.05 : 1)
         .onAppear { if pulsing { start() } }
         .onChange(of: pulsing) { _, on in if on { start() } else { glow = false } }
-        .accessibilityLabel("Ball here")
-        .accessibilityHint("Marks where your ball is. Tap before or after you swing.")
+        .accessibilityLabel(atBall ? "Tap at your ball" : "Tap before swing")
+        .accessibilityHint(atBall ? "Measures the shot to where your ball is now." : "Marks where you hit from.")
     }
 
     private func start() { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { glow = true } }
+}
+
+/// Golf-ball dimples: light grey rings in offset rows, drawn in code so they stay sharp at any size.
+struct GolfBallDimples: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 11, r: CGFloat = 3.6
+            var row = 0
+            var y: CGFloat = step / 2
+            while y < size.height + step {
+                var x: CGFloat = (row % 2 == 0 ? step / 2 : step)
+                while x < size.width + step {
+                    let dot = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                    ctx.fill(dot, with: .color(Color(white: 0.84)))
+                    ctx.stroke(Path(ellipseIn: CGRect(x: x - r + 0.6, y: y - r + 0.6, width: r * 2 - 1.2, height: r * 2 - 1.2)),
+                               with: .color(Color(white: 0.97)), lineWidth: 0.8)
+                    x += step
+                }
+                y += step * 0.87
+                row += 1
+            }
+        }
+        .accessibilityHidden(true)
+    }
 }
 
 /// What Ball here found: "Drive 247", the club to hit next, plays-like and the sound check (beta).

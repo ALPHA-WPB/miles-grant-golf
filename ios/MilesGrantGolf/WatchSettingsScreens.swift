@@ -17,7 +17,7 @@ struct WatchSettingsView: View {
             } header: {
                 Text("Main screen")
             } footer: {
-                Text("The ticker under your distance scrolls right to left: hole, shot and score, wind, front and back. Touch and hold it to pause. Slow keeps each item readable for about 3 seconds; Off shows them standing still.")
+                Text("The ticker under your distance scrolls right to left: hole, shot and score, wind, front and back. Touch and hold it to pause. Medium keeps each item readable for about a second and a half (Slow: 2 seconds, Fast: 1); Off shows them standing still.")
             }
 
             Section {
@@ -25,9 +25,9 @@ struct WatchSettingsView: View {
                 Toggle("Auto-mark on next swing", isOn: binding(\.autoMarkOnNextSwing))
                 Toggle("Flash only once per shot", isOn: binding(\.flashOncePerShot))
             } header: {
-                Text("Ball here reminders")
+                Text("Shot button reminders")
             } footer: {
-                Text("Flash: the Ball here button pulses gold with one tap on your wrist when you stop near your ball. Auto-mark: if you never tap Ball here, your next swing's spot ends the last shot.")
+                Text("Flash: the golf ball button pulses with one tap on your wrist when you stop near your ball. Auto-mark: if you never tap it at your ball, your next swing's spot ends the last shot.")
             }
 
             Section {

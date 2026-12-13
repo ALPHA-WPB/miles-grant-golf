@@ -1,14 +1,18 @@
 # Image sources and licenses (Watch app)
 
-## Grass background — `MilesGrantGolfWatch/Assets.xcassets/Grass.imageset/grass.jpg`
-- **Original work**, made for this app by `ios/tools/make_grass.swift` (procedural: seeded random blades, drawn
-  wrapped so the texture tiles seamlessly). No photo was used; the owner's stock reference photo was only described
-  in words and is **not** in the repo or the app.
-- Released as **CC0 1.0** (public domain dedication) along with the tool.
-- 1152 × 1152 px (more than twice the 49 mm Ultra screen, 422 × 514 px), JPEG quality 0.78, 0.66 MB in the bundle,
-  5.3 MB decoded (RGBA).
-- Rebuild: `swift ios/tools/make_grass.swift ios/MilesGrantGolfWatch/Assets.xcassets/Grass.imageset/grass.jpg 1152 7`
-  (the tool prints the luminance figures used by MGGKit `WatchPalette` for the 7:1 contrast check).
+## Grass background — `MilesGrantGolfWatch/Assets.xcassets/Grass.imageset/grass.jpg` (same picture: `ios/Shared/grass-c.jpg`)
+- **Original work**, made for this app by `ios/tools/make_grass_texture.py`: the close-up "option C" the owner picked
+  on 2026-12-13 from `ios/tools/make_grass_samples.py` (procedural: seeded random blades in 7 shaded layers, a few water
+  drops). Rendered 2.5 times bigger than the samples with 2.5 times longer blades, so every watch shows the same blade
+  size the owner picked (about 80 px on the Ultra screen), and drawn wrapped across the edges so it tiles seamlessly.
+  No photo was used; the owner's stock reference photo was only described in words and is **not** in the repo or the
+  app.
+- Released as **CC0 1.0** (public domain dedication) along with the tools.
+- 1025 × 1255 px (2.4 times the 49 mm Ultra screen, 422 × 514 px), JPEG quality 84, 0.38 MB in the bundle, 4.9 MB
+  decoded (RGBA). The iPhone can reuse `ios/Shared/grass-c.jpg`.
+- Rebuild: `python3 ios/tools/make_grass_texture.py ios/Shared/grass-c.jpg 2.5` (needs numpy and Pillow), then copy
+  it to the Watch asset. The tool prints the luminance figures used by MGGKit `WatchPalette` for the 7:1 contrast
+  check.
 
 ## Hole aerial photos (Satellite map) — `MilesGrantGolfWatch/Assets.xcassets/HolePhoto1…18.imageset`
 - **Source:** USDA Farm Production and Conservation Business Center, **National Agriculture Imagery Program

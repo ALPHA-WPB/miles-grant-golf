@@ -20,7 +20,7 @@ struct WatchRootView: View {
             .tabViewStyle(.verticalPage)
         }
         .overlay { LightningGlow(on: model.lightning.glowing).allowsHitTesting(false) }
-        .overlay(alignment: .top) { ToastBanner() }
+        .overlay { ToastBanner() }
         .sheet(isPresented: Binding(get: { model.cardHole != nil }, set: { if !$0 { model.dismissCard() } })) {
             if let n = model.cardHole {
                 HoleCardView(hole: n).grassPage()
@@ -40,7 +40,7 @@ struct WatchRootView: View {
 
 extension View {
     /// Grass behind the page, edge to edge.
-    func grassPage() -> some View { containerBackground(for: .tabView) { GrassBackground() }.background { GrassBackground() } }
+    func grassPage() -> some View { containerBackground(for: .tabView) { GrassBackground() } }
 }
 
 /// Top corners on every page: the hole on the left (or a page title), lightning on the right. On glass.
@@ -139,60 +139,88 @@ private struct UndoButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly)
-                .font(.system(size: 16, weight: .bold))
-                .frame(minWidth: WatchTheme.minTap, minHeight: 36)
-                .background(Color.white.opacity(0.16), in: Capsule())
+            // The word when it fits, else just the arrow (never a cut-off "Un…").
+            ViewThatFits(in: .horizontal) {
+                Label("Undo", systemImage: "arrow.uturn.backward").fixedSize()
+                Image(systemName: "arrow.uturn.backward")
+            }
+                .font(.system(.body, design: .rounded).weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
+                .background(Color.white.opacity(0.22), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Undo")
     }
 }
 
-/// "Shot 2 marked · Undo", "Chip? ✓ / Undo", "Round started · Hole 1 · Undo", "Hole 7: 5 saved".
+/// Pop-ups ("Shot 2: swing away", "Waiting for GPS", "Chip? ✓ / Undo", "Hole 7: 5 saved"): big words on a solid black
+/// card with a gold edge, in the middle of the screen, with everything behind it dimmed so it can't be missed or
+/// misread in the sun. Tapping the dimmed part closes an information pop-up early.
 struct ToastBanner: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        if let t = model.toast {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(t.text).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(.white)
-                        .lineLimit(2).minimumScaleFactor(0.7)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let d = t.detail {
-                        Text(d).font(.caption2.weight(.semibold)).foregroundStyle(WatchTheme.dim).lineLimit(2).minimumScaleFactor(0.7)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                switch t.kind {
-                case .shot(let id):
-                    UndoButton { model.undoShot(id) }
-                case .pending(let id):
+        ZStack {
+            if let t = model.toast {
+                Color.black.opacity(0.72)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { if case .info = t.kind { model.toast = nil } }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                card(t)
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: model.toast?.id)
+    }
+
+    private func card(_ t: WatchModel.Toast) -> some View {
+        VStack(spacing: 8) {
+            Text(t.text)
+                .font(.system(.title3, design: .rounded).weight(.heavy))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(3).minimumScaleFactor(0.6)
+                .fixedSize(horizontal: false, vertical: true)
+            if let d = t.detail {
+                Text(d)
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundStyle(WatchTheme.gold)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3).minimumScaleFactor(0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            switch t.kind {
+            case .shot(let id):
+                UndoButton { model.undoShot(id) }
+            case .pending(let id):
+                HStack(spacing: 8) {
                     Button { model.confirmShot(id) } label: {
-                        Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
-                            .frame(minWidth: WatchTheme.minTap, minHeight: 36)
+                        Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).foregroundStyle(.black)
+                            .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
                             .background(WatchTheme.gold, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Confirm")
                     UndoButton { model.undoShot(id) }
-                case .roundStarted:
-                    UndoButton { model.undoRoundStart() }
-                case .info:
-                    EmptyView()
                 }
+            case .roundStarted:
+                UndoButton { model.undoRoundStart() }
+            case .info:
+                EmptyView()
             }
-            // A banner over the main page: past this size it would cover the yardage (it still grows to 2 lines).
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .glassPanel(radius: 14, padding: 7)
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(WatchTheme.gold.opacity(0.6), lineWidth: 1))
-            .padding(.horizontal, 6)
-            .padding(.top, 26)
-            .transition(.move(edge: .top).combined(with: .opacity))
-            .animation(.snappy, value: t.id)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 10).padding(.vertical, 12)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(WatchTheme.gold, lineWidth: 2))
+        // Huge text sizes: the card scrolls nothing, it shrinks its words instead.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .scenePadding(.horizontal)
+        .accessibilityElement(children: .contain)
     }
 }
 

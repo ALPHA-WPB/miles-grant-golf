@@ -39,15 +39,16 @@ public struct WatchDistance: Equatable, Sendable {
 // MARK: Ticker
 
 /// How fast the main page's ticker moves (iPhone setting). Each value is how long an item stays fully readable as it
-/// passes. Off shows the items as a still list.
+/// passes. Off shows the items as a still list. Faster after the owner's first test on the course (2026-12-13: "too
+/// slow"): Slow is now about the old Medium, and every speed moves at least half the screen per item.
 public enum TickerSpeed: String, Codable, CaseIterable, Sendable, Identifiable {
     case slow, medium, fast, off
     public var id: String { rawValue }
     public var secondsPerItem: Double? {
         switch self {
-        case .slow: 3
-        case .medium: 2
-        case .fast: 1.75
+        case .slow: 2
+        case .medium: 1.4
+        case .fast: 1
         case .off: nil
         }
     }
@@ -100,11 +101,11 @@ public struct TickerMotion: Equatable, Sendable {
     }
 
     /// The speed that keeps every item fully on screen for at least `secondsPerItem`: an item `w` wide in a
-    /// `viewport` is fully visible while it moves `viewport - w` points. Never slower than a third of the viewport
-    /// per item (very wide items would otherwise crawl).
+    /// `viewport` is fully visible while it moves `viewport - w` points. Never slower than half the viewport per item
+    /// (wide items would otherwise crawl, which is what made the first version feel slow).
     public static func speed(viewport: Double, widestItem: Double, secondsPerItem: Double) -> Double {
         guard viewport > 0, secondsPerItem > 0 else { return 0 }
-        let travel = max(viewport - widestItem, viewport / 3)
+        let travel = max(viewport - widestItem, viewport / 2)
         return travel / secondsPerItem
     }
 }
@@ -192,14 +193,16 @@ public enum WatchPalette {
     public static let warn = RGB(1.0, 0.27, 0.23)
 
     /// Black tint of the glass bubbles (over the blurred grass). 60% was the starting point; the 7:1 rule over the
-    /// brightest grass needs more (see the tests).
-    public static let bubbleTint = 0.90
+    /// brightest grass needs more (see the tests): 90% was enough for the first grass, the close-up grass the owner
+    /// picked (option C, with water drops) needs at least 94.2%.
+    public static let bubbleTint = 0.95
     /// White edge of the bubbles.
     public static let bubbleEdge = 0.20
-    /// Brightest luminance of the grass texture after the bubbles' blur (printed by ios/tools/make_grass.swift).
-    public static let grassBrightestBlurred = 0.1340
-    /// Brightest single pixel of the grass texture.
-    public static let grassBrightest = 0.3345
+    /// Brightest luminance of the grass texture after a blur like the bubbles' (printed by
+    /// ios/tools/make_grass_texture.py for ios/Shared/grass-c.jpg).
+    public static let grassBrightestBlurred = 0.2492
+    /// Brightest single pixel of the grass texture (a water drop's highlight).
+    public static let grassBrightest = 0.9936
 
     /// Luminance of a bubble sitting on the brightest part of the grass.
     public static var worstBubble: Double { RGB.blackTint(alpha: bubbleTint, over: grassBrightestBlurred) }

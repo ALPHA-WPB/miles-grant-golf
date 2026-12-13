@@ -50,6 +50,10 @@ final class WatchModel {
     var cardHole: Int?
     /// Ball here is pulsing gold (the golfer stopped away from the last shot).
     var atBallFlashing = false
+    /// The shot button's two steps, like the iPhone: false shows "TAP BEFORE SWING", true (after that tap) shows "TAP
+    /// AT BALL". Both taps mark the ball where the golfer stands (a repeat tap at the same ball is the same shot), so
+    /// a golfer who only ever taps once per shot still gets every distance.
+    var shotInFlight = false
     /// The last At ball callout's sound check grade, shown under the result (beta).
     var lastStrike: StrikeGrade?
     var mapStyle: WatchMapStyle = .drawing
@@ -319,6 +323,7 @@ final class WatchModel {
         }
         tracker.delete(shotId: id)
         play.shotSpot = shots.last?.location
+        shotInFlight = false
         toast = nil
         voice.noteInteraction()
         shotsChanged()
@@ -364,19 +369,31 @@ final class WatchModel {
             show(Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
             return
         }
+        // Works before a round has started: the first tap (on the first tee) starts it.
         if !roundActive { await startRound(hole: play.hole, auto: false) }
+        let beforeSwing = !shotInFlight
         let outcome = tracker.feed(mark: .now, location: spot)
         atBallFlashing = false
+        shotInFlight = beforeSwing
         let n: Int = switch outcome {
         case .added(let k), .replaced(let k), .swungMarked(let k): k
         case .ignored: shots.count
+        }
+        // "Tap before swing" at the ball just measured (the usual case): nothing new to show, just get ready.
+        let repeatAtSameBall: Bool = if case .replaced = outcome { true } else { false }
+        if beforeSwing && repeatAtSameBall {
+            WKInterfaceDevice.current().play(.click)
+            show(Toast(text: "Shot \(n): swing away", detail: "Then tap at your ball", kind: .info,
+                       until: .now.addingTimeInterval(3)))
+            shotsChanged()
+            return
         }
         // The shot that ended at this ball is the one before the shot marked here.
         guard n >= 2, shots.count >= n else {
             play.shotStarted(at: spot)
             WKInterfaceDevice.current().play(.click)
-            show(Toast(text: "Shot \(max(1, n)) marked", detail: "Tap Ball here again at your next ball", kind: .info,
-                       until: .now.addingTimeInterval(4)))
+            show(Toast(text: "Shot \(max(1, n)): swing away", detail: "Then tap at your ball", kind: .info,
+                       until: .now.addingTimeInterval(3)))
             shotsChanged()
             return
         }
@@ -411,6 +428,7 @@ final class WatchModel {
         guard n != play.hole else { return }
         play.setHole(n)
         tracker.holeChanged(to: n)
+        shotInFlight = false
         play.shotSpot = tracker.shots.last?.location
         atBallFlashing = false
         if by != .phone { sync.setHole(n) }
@@ -515,6 +533,7 @@ final class WatchModel {
     func undoRoundStart() {
         sync.endRound()
         play.roundActive = false
+        shotInFlight = false
         toast = nil
         workout.discard()
         roundSideEffectsOff()

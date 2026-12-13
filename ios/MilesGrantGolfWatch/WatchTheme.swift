@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 import MGGKit
 
 /// The Watch's look: close-up grass on every page, and dark smoked-glass bubbles behind every piece of text, number,
@@ -39,16 +40,25 @@ enum WatchTheme {
 
     /// Smallest tap target (points).
     static let minTap: CGFloat = 44
+    /// Space under the bottom row of buttons when a page uses the bottom of the screen: enough to keep the buttons'
+    /// corners inside the screen's curved corners with a margin on every watch size.
+    static var bottomGap: CGFloat { (WKInterfaceDevice.current().screenBounds.height * 0.09).rounded() }
 }
 
 /// Close-up turf filling the page edge to edge (an original texture made by ios/tools/make_grass.swift). Stays on in
 /// Always-On; watchOS dims it as usual.
 struct GrassBackground: View {
     var body: some View {
-        Image("Grass")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFill()
+        // A clear, full-screen box with the picture laid over it: the picture fills the whole screen (corners and the
+        // bottom included) without making anything else bigger.
+        Color.clear
+            .overlay {
+                Image("Grass")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+            }
+            .clipped()
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

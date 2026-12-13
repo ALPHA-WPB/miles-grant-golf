@@ -102,7 +102,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         let s = WatchSettings()
         #expect(s.flashWhenStopped && !s.alwaysShowAtBall && s.autoMarkOnNextSwing && !s.flashOncePerShot)
         #expect(s.voiceOn && s.muteWhenWristDown && s.microphone && s.autoSwingDetection && s.autoGreenView)
-        #expect(s.tickerSpeed == .slow && s.tickerSpeed.secondsPerItem == 3)
+        #expect(s.tickerSpeed == .medium && s.tickerSpeed.secondsPerItem == 1.4)
         var w = s
         w.setQuickToggles(voiceMuted: true, at: t0)
         #expect(s.merged(with: w).voiceMuted)

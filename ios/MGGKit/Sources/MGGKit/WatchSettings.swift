@@ -8,7 +8,7 @@ public struct WatchSettings: Codable, Equatable, Sendable {
 
     // Main screen
     /// How fast the main page's ticker scrolls (Slow by default; Off shows a still list).
-    public var tickerSpeed: TickerSpeed = .slow
+    public var tickerSpeed: TickerSpeed = .medium
     /// Ball here pulses gold (with one haptic) when the golfer stops after a shot.
     public var flashWhenStopped = true
     /// Unused since Ball here is always on the main page (kept so older settings still decode and sync).
