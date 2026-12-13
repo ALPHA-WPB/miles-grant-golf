@@ -20,13 +20,15 @@ final class AppModel {
     /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
     @ObservationIgnored var usage = UsageLog()
     @ObservationIgnored var usageSending = false
+    /// Per-user performance and diagnostics (change list 5; PerfMonitor.swift).
+    @ObservationIgnored let diagnostics = DiagnosticsCollector()
 
     var course = Course.bundled()
     var user: User?
     var currentHole = 1 {
         didSet {
             watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity()
-            if currentHole != oldValue { usageHoleChanged() }
+            if currentHole != oldValue { usageHoleChanged(); diagnostics.holeChanged(from: oldValue) }
         }
     }
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
@@ -142,6 +144,7 @@ final class AppModel {
     func start() async {
         location.start()
         usageEvent("app_open")
+        diagnostics.start(model: self)
         // The Lock Screen's swing button runs this without unlocking the phone.
         SwingIntent.handler = { [weak self] in self?.markShot() }
         Task { terrain = await Task.detached(priority: .utility) { CourseShapes.terrain }.value }
@@ -266,6 +269,7 @@ final class AppModel {
         onHoleScreen = true
         liveActivity.end(final: nil)
         playing = true
+        diagnostics.roundStarted()
         pushPlaying = true
         UserDefaults.standard.set(false, forKey: "savePromptShown")
         if user == nil { Task { await guestPing("round_start", hole: nil) } }
@@ -372,6 +376,7 @@ final class AppModel {
 
     func finishRound() async {
         liveActivity.end(final: liveActivityState)
+        diagnostics.roundEnded(hole: currentHole, roundId: round?.round.id)
         playing = false
         watch.phoneEndedRound()
         if user == nil { Task { await guestPing("round_end", hole: nil) } }
