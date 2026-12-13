@@ -202,7 +202,7 @@ struct PlayerTypeSheet: View {
         VStack(spacing: 18) {
             Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 44)).foregroundStyle(MG.gold)
             Text("One quick question").font(.system(size: 24, weight: .heavy)).foregroundStyle(MG.cream)
-            Text("It helps the club see who uses the app. You can change it later in Me.")
+            Text("It helps us understand who uses the app. You can change it later in Me.")
                 .font(.callout).foregroundStyle(MG.mist).multilineTextAlignment(.center)
             PlayerTypePicker(selection: $choice).foregroundStyle(MG.cream)
             Button {
