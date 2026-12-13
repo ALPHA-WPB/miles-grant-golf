@@ -157,6 +157,21 @@ export async function putPlayerType(request, env, user) {
   return json({ ok: true, player_type: type });
 }
 
+/** Pure: a display name, 1-40 chars, no control characters, spaces collapsed; null if unusable. */
+export function cleanDisplayName(v) {
+  // eslint-disable-next-line no-control-regex
+  const s = String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim();
+  return s.length >= 1 && s.length <= 40 ? s : null;
+}
+
+/** PUT /api/me/name {name}: the name friends and shared scorecards show. Sign-in never overwrites it. */
+export async function putDisplayName(request, env, user, toJson) {
+  const name = cleanDisplayName((await readJson(request)).name);
+  if (!name) return error(400, 'Use 1 to 40 characters.');
+  await env.DB.prepare(`UPDATE users SET full_name = ? WHERE id = ?`).bind(name, user.id).run();
+  return json({ ok: true, user: toJson({ ...user, full_name: name }) });
+}
+
 // ---- Friends (compare scores; no playing together) ----
 
 export async function listFriends(env, user) {

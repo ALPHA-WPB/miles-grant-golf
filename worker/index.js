@@ -7,7 +7,7 @@ import { registerDevice, unregisterDevice, scheduledPush } from './push.js';
 import { iosProgress } from './iosProgress.js';
 import {
   passwordRegister, passwordLogin, passwordResetRequest, passwordReset, getSettings, putSettings,
-  listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing, putPlayerType,
+  listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing, putPlayerType, putDisplayName,
 } from './account.js';
 import { myFriendCode, addFriendByCode, inviteLanding, joinRound, roundCard } from './friendcode.js';
 import { postUsage, adminHeatmap, adminMembers } from './usage.js';
@@ -84,6 +84,7 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user, url);
   if (p === '/api/me/player-type' && m === 'PUT') return putPlayerType(request, env, user);
+  if (p === '/api/me/name' && m === 'PUT') return putDisplayName(request, env, user, meJson);
   if (p === '/api/me/settings' && m === 'GET') return getSettings(user);
   if (p === '/api/me/settings' && m === 'PUT') return putSettings(request, env, user);
   if (p === '/api/friends/code' && m === 'GET') return myFriendCode(env, user);
