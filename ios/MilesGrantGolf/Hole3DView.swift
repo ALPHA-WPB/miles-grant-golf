@@ -84,8 +84,18 @@ final class Hole3DController {
         let built = await Task.detached(priority: .userInitiated) { () -> BuiltHole in
             guard let course = CourseShapes.shared else { return BuiltHole(scene: nil, builder: nil, flight: nil) }
             let b = HoleSceneBuilder(course: course, terrain: CourseShapes.terrain, hole: hole, tee: tee)
-            let photos = await b.aerialPhotos()
-            return BuiltHole(scene: b.build(aerial: photos), builder: b, flight: b.flight())
+            let t0 = Date()
+            // Plan the flight while the satellite pictures download.
+            async let pictures = b.aerialPhotos()
+            let flight = b.flight()
+            let photos = await pictures
+            let t1 = Date()
+            let built = BuiltHole(scene: b.build(aerial: photos), builder: b, flight: flight)
+            #if DEBUG
+            NSLog("MGGLOAD hole %d: photos %.1f s (%@), scene %.1f s", hole.number, t1.timeIntervalSince(t0),
+                  photos.near == nil ? "none" : "ok", Date().timeIntervalSince(t1))
+            #endif
+            return built
         }.value
         if Task.isCancelled { return }
         builder = built.builder
