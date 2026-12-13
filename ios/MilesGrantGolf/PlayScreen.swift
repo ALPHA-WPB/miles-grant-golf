@@ -21,6 +21,10 @@ struct PlayScreen: View {
     @State private var focusTask: Task<Void, Never>?
     @State private var showPicker = false
     @State private var showForecast = false
+    /// Where the tour's demo tap landed on the 3D hole (screen points), for the pulsing tap ring.
+    @State private var tourTap: CGPoint?
+    /// The tour's pin step shows the "Pin moved?" button even off the green, so it can point at it.
+    @State private var tourShowPin = false
     @State private var showRadar = false
     @State private var askClubs = false
     @State private var showPinRequest = false
@@ -131,6 +135,9 @@ struct PlayScreen: View {
         } message: {
             Text("After each measured shot you can tap the club you hit. The app then suggests a club for the distance you have left. You can change this on the Me tab.")
         }
+        .onReceive(NotificationCenter.default.publisher(for: .mggTourAction)) { n in
+            tourAction(n.object as? String ?? "none", hole: model.hole)
+        }
         .task(id: model.shotFlash?.id) {
             guard model.shotFlash != nil else { return }
             try? await Task.sleep(for: .seconds(7))
@@ -179,6 +186,9 @@ struct PlayScreen: View {
         if is3D {
             ZStack {
                 Color(red: 0.62, green: 0.79, blue: 0.92)
+                if let p = tourTap {
+                    TourTapRing().position(p).zIndex(3).allowsHitTesting(false)
+                }
                 if view3D.scene != nil {
                     Hole3DSceneView(controller: view3D,
                                     onHold: { holding = $0 },
@@ -212,6 +222,52 @@ struct PlayScreen: View {
                              padding: UIEdgeInsets(top: topHeight + 20, left: 24, bottom: dockHeight + 40, right: 24),
                              recenter: recenter, onTap: tapMap, onHold: { holding = $0 })
         }
+    }
+
+    /// A tour step asks to show something on the hole (GuidedTour).
+    private func tourAction(_ action: String, hole: Hole) {
+        switch action {
+        case "overview":
+            tourReset()
+            if !is3D { mapMode = "3d" }
+            view3D.holeView(duration: 1, overhead: true)
+        case "measure":
+            showForecast = false
+            if !is3D { mapMode = "3d" }
+            // A spot on the fairway a bit past halfway from the tee to the green.
+            let t = hole.tee(model.tee).coordinate
+            let spot = Coordinate(lat: t.lat + (hole.green.lat - t.lat) * 0.58, lng: t.lng + (hole.green.lng - t.lng) * 0.58)
+            if view3D.viewing { view3D.endView() }
+            // From the tee, so it shows both: from the tee and to the pin.
+            tourTap = view3D.measure(spot: spot, me: nil, hole: hole, tee: model.tee) { from, to in
+                tournamentMode ? nil : PlaysLike.compute(from: from, to: to, terrain: model.terrain, wind: model.wind)?.yards
+            }
+        case "viewFrom":
+            tourTap = nil
+            if view3D.rangefinder == nil { tourAction("measure", hole: hole); tourTap = nil }
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                if let r = view3D.rangefinder, !view3D.viewing { view3D.lookFrom(r.spot, green: hole.green) }
+            }
+        case "forecast":
+            tourReset()
+            showForecast = true
+        case "pin":
+            tourReset()
+            tourShowPin = true
+        default:
+            tourReset()
+        }
+    }
+
+    private func tourReset() {
+        // A still screen for the tour (taps on its buttons were lost while the fly-over ran).
+        if view3D.flying { view3D.skipFly() }
+        tourTap = nil
+        tourShowPin = false
+        showForecast = false
+        if view3D.viewing { view3D.endView() }
+        view3D.rangefinder = nil
     }
 
     /// Tap rangefinder in 3D. False when the tap wasn't on the ground (sky), so the tap does its usual job.
@@ -271,6 +327,7 @@ struct PlayScreen: View {
                                          onView: { view3D.lookFrom(r.spot, green: hole.green) },
                                          onCloseView: { view3D.endView() },
                                          onClose: { view3D.rangefinder = nil })
+                        .tourTarget("rangefinder")
                     }
                     if slopeShown, slopeOn3D, slopeMaps[hole.number] != nil {
                         SlopeLegend { slopeOn = false; slopeHiddenHole = hole.number }
@@ -281,13 +338,14 @@ struct PlayScreen: View {
                     }
                     if model.longestToday > 0 { LongestPill(yards: model.longestToday) }
                     // On the green: anyone can ask for the pin to be moved to where they stand.
-                    if model.location.isOnCourse, let toPin = model.yardsToPin, toPin <= 25, !model.isAdmin {
+                    if !model.isAdmin, tourShowPin || (model.location.isOnCourse && (model.yardsToPin ?? 999) <= 25) {
                         Button { showPinRequest = true } label: {
                             Label("Pin moved? Request new pin", systemImage: "flag.badge.ellipsis")
                                 .font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
                                 .padding(.horizontal, 10).padding(.vertical, 6).mgPanel(radius: 12)
                         }
                         .buttonStyle(.plain)
+                        .tourTarget("pinrequest")
                     }
                     if !tournamentMode, let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
                         Text("Your \(c.club.label) ≈ \(Dist.text(c.typical))").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
@@ -349,6 +407,7 @@ struct PlayScreen: View {
                     Text(t.value).font(.system(size: 44, weight: .heavy, design: .rounded)).foregroundStyle(MG.gold)
                         .minimumScaleFactor(0.6).lineLimit(1).contentTransition(.numericText()).animation(.snappy, value: d)
                     Text(t.unit).font(.system(size: 14, weight: .semibold)).foregroundStyle(MG.cream)
+                        .tourTarget("topinnum")
                 } else {
                     Text("—").font(.system(size: 36, weight: .heavy)).foregroundStyle(MG.muted)
                     Text("No GPS")
@@ -362,6 +421,7 @@ struct PlayScreen: View {
                         Text("B \(model.yardsToBack.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.mist)
                     }
                     .font(.system(size: 14, weight: .bold))
+                    .tourTarget("frontback")
                 }
                 // Plays-like right under the real distance when wind, slope or heat change it (owner's P5); tap for why.
                 if let p = model.playsLike, model.yardsToPin != nil, abs(p.adjustment) >= 2 {
@@ -379,6 +439,7 @@ struct PlayScreen: View {
                     .buttonStyle(.plain)
                     .popover(isPresented: $showPlaysLike) { PlaysLikeDetail(p: p).presentationCompactAdaptation(.popover) }
                     .accessibilityLabel("Plays like \(p.yards) yards. Tap for the breakdown")
+                    .tourTarget("playslike")
                 }
                 if let age = model.pinAge {
                     Text("Pin \(age)").font(.system(size: 10, weight: .bold)).foregroundStyle(MG.mist.opacity(0.7))
@@ -388,6 +449,7 @@ struct PlayScreen: View {
             .frame(width: 118)
             .mgPanel(radius: 16)
             .accessibilityElement(children: .combine)
+            .tourTarget("topin")
 
             // Shots
             VStack(spacing: 4) {
@@ -422,6 +484,7 @@ struct PlayScreen: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Set today's pin on hole \(hole.number)")
+                .tourTarget("setpin")
             }
         }
     }
@@ -430,9 +493,10 @@ struct PlayScreen: View {
         VStack(spacing: 5) {
             stripButton(label: "Help", value: "?", valueColor: MG.gold, action: onHelp)
                 .accessibilityLabel("How this app works")
+                .tourTarget("help")
             if let w = model.weather {
                 let t = w.feelsLikeF ?? w.tempF
-                TempButton(temp: t) { showForecast = true }
+                TempButton(temp: t) { showForecast = true }.tourTarget("temp")
             }
             if let wind = model.wind {
                 // The arrow points where the wind really blows as the phone turns (compass); the hole's line without one.
@@ -443,15 +507,18 @@ struct PlayScreen: View {
                         .animation(.easeOut(duration: 0.25), value: heading)
                         .foregroundStyle(MG.blue))) { showForecast = true }
                     .accessibilityLabel("Wind \(Int(wind.mph.rounded())) miles per hour")
+                    .tourTarget("wind")
             }
             if let w = model.weather {
                 stripButton(label: "Rain", value: rainText(w.rainMinutes), valueColor: rainColor(w.rainMinutes)) { showForecast = true }
+                    .tourTarget("rain")
             }
             // Opens the animated radar panel (owner, 2026-12-12) instead of tinting the Sat map.
             stripButton(label: "Radar", value: nil, icon: AnyView(Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.system(size: 15)).foregroundStyle(MG.cream))) {
                 showRadar = true
             }
+            .tourTarget("radar")
             // One map button: shows the view you'd switch to.
             stripButton(label: is3D ? "Sat" : "3D", value: nil, icon: AnyView(Image(systemName: is3D ? "globe.americas.fill" : "cube.fill")
                 .font(.system(size: 15)).foregroundStyle(MG.cream))) {
@@ -460,12 +527,14 @@ struct PlayScreen: View {
                 mapMode = is3D ? "2d" : "3d"
             }
             .accessibilityLabel(is3D ? "Show the satellite map" : "Show the 3D hole")
+            .tourTarget("sat")
             stripButton(label: "Sound", value: nil, icon: AnyView(Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
                 .font(.system(size: 14)).foregroundStyle(soundOn ? MG.cream : MG.muted))) {
                 soundOn.toggle()
                 if !soundOn { Speech.shared.stop() }
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+            .tourTarget("sound")
             if !tournamentMode {
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
@@ -474,6 +543,7 @@ struct PlayScreen: View {
                 }
             }
             .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
+            .tourTarget("slope")
             }
         }
         .frame(width: 54)
@@ -640,6 +710,7 @@ struct HoleBar: View {
             HStack(spacing: 0) {
                 arrow("chevron.left", enabled: model.currentHole > model.roundHoles.lowerBound, lit: !reduceMotion && tick == 0) { model.previousHole() }
                     .accessibilityLabel("Previous hole")
+                    .tourTarget("holeprev")
                 Button(action: onPick) {
                     VStack(spacing: 0) {
                         HStack(spacing: 6) {
@@ -655,8 +726,10 @@ struct HoleBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards. Change hole")
+                .tourTarget("holechange")
                 arrow("chevron.right", enabled: model.currentHole < model.roundHoles.upperBound, lit: !reduceMotion && tick == 1) { model.nextHole() }
                     .accessibilityLabel("Next hole")
+                    .tourTarget("holenext")
             }
             .padding(4)
             .frame(height: 54)
@@ -989,6 +1062,7 @@ struct RangefinderBadge: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close the view and go back above the hole")
+                .tourTarget("viewfrom")
             } else {
                 Button(action: onView) {
                     TimelineView(.periodic(from: .now, by: 1.25)) { t in
@@ -1003,6 +1077,7 @@ struct RangefinderBadge: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("View from this spot toward the flag")
+                .tourTarget("viewfrom")
             }
         }
         .padding(.leading, 10).padding(.trailing, 4).padding(.top, 6).padding(.bottom, 8)

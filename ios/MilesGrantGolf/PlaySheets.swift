@@ -193,6 +193,7 @@ struct ForecastPanel: View {
             .padding(18)
             .frame(maxWidth: 440)
             .mgPanel(radius: 20, border: MG.gold, fill: MG.deep.opacity(0.95))
+            .tourTarget("forecast")
             .padding(12)
         }
         .contentShape(Rectangle())
