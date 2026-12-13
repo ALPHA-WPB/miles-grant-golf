@@ -151,7 +151,20 @@ final class Hole3DController {
                 try? await Task.sleep(for: .milliseconds(8))
             }
             guard !Task.isCancelled else { return }
-            try? await Task.sleep(for: .milliseconds(600))
+            // Round the pin so the whole green shows, then up to the whole hole.
+            let orbitStart = Date()
+            while !Task.isCancelled, !flight.orbit.isEmpty {
+                let t = Date().timeIntervalSince(orbitStart) / HoleFlight.orbitDuration
+                if let cam = self?.camera {
+                    let p = flight.orbitPose(at: min(1, t))
+                    cam.simdPosition = p.position
+                    cam.simdOrientation = p.orientation
+                }
+                if t >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             self?.flying = false
             self?.holeView(duration: 1.1)

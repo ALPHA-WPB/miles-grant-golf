@@ -254,8 +254,8 @@ struct SatelliteHoleMap: UIViewRepresentable {
             let host: UIView
             switch kind {
             case "pin":
-                host = UIHostingController(rootView: Image(systemName: "flag.fill").font(.system(size: 24)).foregroundStyle(.red)
-                    .shadow(radius: 2)).view
+                host = UIHostingController(rootView: Image(systemName: "flag.fill").font(.system(size: 24)).foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.8), radius: 2)).view
                 v.centerOffset = CGPoint(x: 8, y: -12)
             case let k where k.hasPrefix("tee-"):
                 let colors = HoleSceneBuilder.teeColor(TeeKind(rawValue: String(k.dropFirst(4))) ?? .mens)

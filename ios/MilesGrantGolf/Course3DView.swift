@@ -247,7 +247,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
               let cap = balls.value(forKey: "mggCap") as? Float else { return }
         let eye = cam.presentation.simdWorldPosition
         for b in balls.childNodes {
-            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.0045))
+            let r = min(cap, max(0.15, simd_distance(eye, b.simdWorldPosition) * 0.003))
             b.simdScale = SIMD3(repeating: r / 0.15)
             if let y = b.value(forKey: "mggY") as? Float { b.simdPosition.y = y + r }   // sits on the grass at any size
         }
@@ -601,9 +601,10 @@ struct HoleSceneBuilder {
         pole.geometry?.firstMaterial = material(.white)
         pole.position = SCNVector3(base.x, base.y + 1.15, base.z)
         let flag = SCNNode(geometry: SCNPlane(width: 0.75, height: 0.5))
-        let red = material(UIColor(red: 0.85, green: 0.12, blue: 0.12, alpha: 1))
-        red.isDoubleSided = true
-        flag.geometry?.firstMaterial = red
+        // Owner, 2026-12-13: a white flag on a white flagstick.
+        let cloth = material(UIColor(white: 0.97, alpha: 1))
+        cloth.isDoubleSided = true
+        flag.geometry?.firstMaterial = cloth
         flag.position = SCNVector3(base.x + 0.38, base.y + 2.0, base.z)
         let cup = SCNNode(geometry: SCNCylinder(radius: 0.11, height: 0.02))
         cup.geometry?.firstMaterial = material(UIColor(white: 0.12, alpha: 1))
@@ -690,7 +691,8 @@ struct HoleSceneBuilder {
         for i in kinds.indices { for j in kinds.indices where j > i {
             closest = min(closest, Geo.yards(hole.tee(kinds[i]).coordinate, hole.tee(kinds[j]).coordinate) * 0.9144)
         } }
-        node.setValue(Float(min(0.9, closest / 2.6)), forKey: "mggCap")
+        // Tiny, like real tee markers: never more than 0.5 m across, so a pair always reads as two balls.
+        node.setValue(Float(min(0.5, closest / 3)), forKey: "mggCap")
         let g = frame.meters(hole.green)
         for kind in kinds {
             let spot = hole.tee(kind).coordinate
