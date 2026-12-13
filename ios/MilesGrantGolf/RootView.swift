@@ -78,6 +78,11 @@ struct RootView: View {
         #if DEBUG
         .modifier(DemoSheetHost())
         .overlay { if UserDefaults.standard.string(forKey: "MGGDemoSheet") == "pdf" { DemoPDFMaker().background(.white).font(.largeTitle) } }
+        .task {
+            // Simulator checks only: `-MGGOpenHole N` opens the Play screen on hole N.
+            let n = UserDefaults.standard.integer(forKey: "MGGOpenHole")
+            if n > 0 { try? await Task.sleep(for: .seconds(1)); model.goToHole(n); model.onHoleScreen = true; tab = .play; playPage = .hole }
+        }
         #endif
         .sheet(item: $model.finishedRound) { RoundSummaryView(round: $0) }
         .sheet(isPresented: $model.askPlayerType) { PlayerTypeSheet() }

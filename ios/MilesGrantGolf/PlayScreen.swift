@@ -14,6 +14,7 @@ struct PlayScreen: View {
     @State private var view3D = Hole3DController()
     @AppStorage("showPerformance") private var showPerformance = false
     @State private var askPause = false
+    @State private var showSimpleInfo = false
     @State private var topHeight: CGFloat = 70
     /// Bottom of the To pin / Shots cards, in screen points.
     @State private var topBottom: CGFloat = 280
@@ -537,7 +538,7 @@ struct PlayScreen: View {
     }
 
     private var edgeStrip: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 4) {
             stripButton(label: "Help", value: "?", valueColor: MG.gold, action: onHelp)
                 .accessibilityLabel("How this app works")
                 .tourTarget("help")
@@ -582,7 +583,20 @@ struct PlayScreen: View {
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
             .tourTarget("sound")
-            // Simple mode is switched in Me. A Simple button here pushed Slope off the bottom of the strip (2026-12-13).
+            // Back on the strip (owner, 23:40), with the buttons a little shorter so Slope still fits. The first tap or a
+            // long press explains Simple and Pro before switching.
+            stripButton(label: "Simple", value: nil, icon: AnyView(Image(systemName: "textformat.size.larger")
+                .font(.system(size: 14)).foregroundStyle(MG.cream))) {
+                if UserDefaults.standard.bool(forKey: "seenSimpleInfo") { switchToSimple() } else { showSimpleInfo = true }
+            }
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "info.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(MG.gold)
+                    .background(Circle().fill(MG.deep)).offset(x: 3, y: -3).allowsHitTesting(false)
+            }
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in showSimpleInfo = true })
+            .accessibilityLabel("Switch to Simple mode: big numbers and one big tap button")
+            .accessibilityHint("Touch and hold to read what Simple and Pro mean")
+            .tourTarget("simple")
             if !tournamentMode {
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
@@ -595,6 +609,19 @@ struct PlayScreen: View {
             }
         }
         .frame(width: 54)
+        .alert("Simple or Pro", isPresented: $showSimpleInfo) {
+            Button("Switch to Simple") { switchToSimple() }
+            Button("Stay in Pro", role: .cancel) { UserDefaults.standard.set(true, forKey: "seenSimpleInfo") }
+        } message: {
+            Text(AppModeInfo.simple + "\n\n" + AppModeInfo.pro + "\n\nYou can switch back any time (Pro mode button, or Me > Settings).")
+        }
+    }
+
+    private func switchToSimple() {
+        UserDefaults.standard.set(true, forKey: "seenSimpleInfo")
+        UserDefaults.standard.set("simple", forKey: AppMode.key)
+        UserDefaults.standard.set(true, forKey: "soundOn")
+        model.usageEvent("simple_mode")
     }
 
     private func rainText(_ m: Int?) -> String {
@@ -619,8 +646,8 @@ struct PlayScreen: View {
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
             }
-            .frame(width: 54, height: 44)
-            .mgPanel(radius: 13, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
+            .frame(width: 54, height: 38)
+            .mgPanel(radius: 12, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
         }
         .tapSound(.mapbutton)
     }

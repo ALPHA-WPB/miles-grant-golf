@@ -51,8 +51,12 @@ struct MeSettingsView: View {
                     .pickerStyle(.segmented)
                 } header: {
                     Text("Simple or Pro")
-                } footer: {
-                    Text("Simple: big numbers, a 2D map, one big tap button, voice on and slower, and it moves to the next hole by itself. Pro: everything, including the 3D hole.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label { Text(AppModeInfo.simple) } icon: { Image(systemName: "textformat.size.larger").foregroundStyle(MG.gold) }
+                        Label { Text(AppModeInfo.pro) } icon: { Image(systemName: "cube.fill").foregroundStyle(MG.gold) }
+                    }
+                    .font(.subheadline).foregroundStyle(MG.cream)
+                    .padding(.vertical, 4)
                 }
                 Section("Tees") {
                     Picker("Your tees", selection: $model.tee) {
