@@ -255,7 +255,7 @@ final class AppModel {
     /// The network part of starting a round: the account's round, the Watch, push permission.
     func finishStartingRound() async {
         if user != nil {
-            do { round = try await api.createRound(tee: tee, type: type) } catch {
+            do { round = try await api.createRound(tee: tee, type: roundType) } catch {
                 // Score on the phone anyway; the round just won't be saved to the account.
                 message = NetworkProblem(error) == .offline
                     ? "You're offline, so this round is kept on this phone only. Yardages and scoring work as normal."

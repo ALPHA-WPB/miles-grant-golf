@@ -7,18 +7,24 @@ import Testing
 
     @Test func keepsOnlyPointsOnTheCourse() {
         var log = UsageLog()
-        #expect(log.addPoint(lat: 27.1482, lng: -80.1782, hole: 7, at: t0))
-        #expect(!log.addPoint(lat: 27.2000, lng: -80.1782, hole: 7, at: t0.addingTimeInterval(120)))   // home, off course
+        let ok1 = log.addPoint(lat: 27.1482, lng: -80.1782, hole: 7, at: t0)
+        #expect(ok1)
+        let home = log.addPoint(lat: 27.2000, lng: -80.1782, hole: 7, at: t0.addingTimeInterval(120))   // off course
+        #expect(!home)
         #expect(log.points.count == 1)
         #expect(log.points[0].lat == 27.1482 && log.points[0].hole == 7)
     }
 
     @Test func onePointAMinuteUnlessTheHoleChanges() {
         var log = UsageLog()
-        #expect(log.addPoint(lat: 27.148, lng: -80.178, hole: 1, at: t0))
-        #expect(!log.addPoint(lat: 27.148, lng: -80.178, hole: 1, at: t0.addingTimeInterval(30)))
-        #expect(log.addPoint(lat: 27.148, lng: -80.178, hole: 2, at: t0.addingTimeInterval(31), force: true))
-        #expect(log.addPoint(lat: 27.148, lng: -80.178, hole: 2, at: t0.addingTimeInterval(95)))
+        let ok2 = log.addPoint(lat: 27.148, lng: -80.178, hole: 1, at: t0)
+        #expect(ok2)
+        let ok3 = log.addPoint(lat: 27.148, lng: -80.178, hole: 1, at: t0.addingTimeInterval(30))
+        #expect(!ok3)
+        let ok4 = log.addPoint(lat: 27.148, lng: -80.178, hole: 2, at: t0.addingTimeInterval(31), force: true)
+        #expect(ok4)
+        let ok5 = log.addPoint(lat: 27.148, lng: -80.178, hole: 2, at: t0.addingTimeInterval(95))
+        #expect(ok5)
         #expect(log.points.count == 3)
     }
 
