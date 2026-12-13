@@ -378,6 +378,26 @@ enum TreeKit {
         for t in stride(from: 0, to: ico.tris.count, by: 3) { m.tri(first + ico.tris[t], first + ico.tris[t + 1], first + ico.tris[t + 2]) }
     }
 
+    /// The icosahedron split once (80 faces, on the unit sphere): rounder leaf masses for near and middle trees.
+    static let icosphere: (verts: [V], tris: [UInt32]) = {
+        var verts = icosahedron.verts
+        var mid: [Int: UInt32] = [:]
+        func m(_ a: UInt32, _ b: UInt32) -> UInt32 {
+            let key = Int(min(a, b)) << 16 | Int(max(a, b))
+            if let i = mid[key] { return i }
+            verts.append(simd_normalize(verts[Int(a)] + verts[Int(b)]))
+            let i = UInt32(verts.count - 1); mid[key] = i; return i
+        }
+        var tris: [UInt32] = []
+        let t = icosahedron.tris
+        for k in stride(from: 0, to: t.count, by: 3) {
+            let a = t[k], b = t[k + 1], c = t[k + 2]
+            let ab = m(a, b), bc = m(b, c), ca = m(c, a)
+            tris += [a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca]
+        }
+        return (verts, tris)
+    }()
+
     /// Unit icosahedron (20 faces), counter-clockwise seen from outside.
     static let icosahedron: (verts: [V], tris: [UInt32]) = {
         let t: Float = (1 + Float(5).squareRoot()) / 2
@@ -563,10 +583,11 @@ enum TreeKit {
             }
             // The dark inner mass (always) and leaf cards round it (near and middle).
             let spr = TreeTextures.sprigSpec(F.sprig)
-            let inner = TreeKit.linear(V(Float(TreeKit.hexValue(spr.cols[2]).x) * 0.55, Float(TreeKit.hexValue(spr.cols[2]).y) * 0.55,
-                                         Float(TreeKit.hexValue(spr.cols[2]).z) * 0.55)) * leafTint
+            // A little lighter than before, so crowns read as leaves in shade rather than black lumps.
+            let inner = TreeKit.linear(V(Float(TreeKit.hexValue(spr.cols[2]).x) * 0.68, Float(TreeKit.hexValue(spr.cols[2]).y) * 0.68,
+                                         Float(TreeKit.hexValue(spr.cols[2]).z) * 0.68)) * leafTint
             let crownMid = base + V(0, cb + ch * 0.45, 0)
-            let ico = TreeKit.icosahedron
+            let ico = lod <= 1 ? TreeKit.icosphere : TreeKit.icosahedron
             for (li, l) in lobes.enumerated() {
                 let first = UInt32(masses.positions.count)
                 for v in ico.verts {
@@ -582,7 +603,7 @@ enum TreeKit {
             guard lod <= 1 else { return }
             let lobeArea = lobes.reduce(Float(0)) { $0 + $1.r.x * $1.r.z + $1.r.x * $1.r.y }
             let cardSize = min(2.6, max(0.9, rad * 0.42)) * F.cardScale
-            let cards = min(lod == 0 ? 220 : 90, max(12, Int(lobeArea * 2.4 / (cardSize * cardSize) * (lod == 0 ? 1 : 0.45))))
+            let cards = min(lod == 0 ? 310 : 120, max(16, Int(lobeArea * 3.4 / (cardSize * cardSize) * (lod == 0 ? 1 : 0.45))))
             var mesh = sprigs.removeValue(forKey: F.sprig) ?? LeafMesh()   // moved out, so adding to it never copies
             for _ in 0..<cards {
                 let l = lobes[Int(rnd.next() * Float(lobes.count)) % lobes.count]
