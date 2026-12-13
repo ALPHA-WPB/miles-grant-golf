@@ -340,7 +340,8 @@ struct HoleSceneBuilder {
 
     func build() -> SCNScene {
         let scene = SCNScene()
-        scene.background.contents = Self.skyImage()
+        // A sky dome with clouds that turns with the camera (the old flat gradient stayed fixed on screen).
+        scene.background.contents = SkyDome.faces
         scene.fogColor = UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1)
         scene.fogStartDistance = 650
         scene.fogEndDistance = 1800
@@ -543,20 +544,6 @@ struct HoleSceneBuilder {
     }
 
     /// Sky as an equirectangular picture: deep blue overhead fading to a pale haze at the horizon.
-    private static func skyImage() -> UIImage {
-        let size = CGSize(width: 16, height: 256)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { r in
-            let colors = [UIColor(red: 0.33, green: 0.58, blue: 0.86, alpha: 1).cgColor,
-                          UIColor(red: 0.55, green: 0.76, blue: 0.93, alpha: 1).cgColor,
-                          UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1).cgColor,
-                          UIColor(red: 0.84, green: 0.90, blue: 0.93, alpha: 1).cgColor]
-            let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.32, 0.5, 1])!
-            r.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-        }
-    }
-
     // MARK: Houses and trees
 
     private func vertexColorMaterial(doubleSided: Bool = false) -> SCNMaterial {
@@ -806,13 +793,19 @@ struct HoleSceneBuilder {
     }
 
     private func addLights(_ scene: SCNScene) {
-        // Sun high in the south (shadows painted on the ground fall north), slightly from the east.
+        // The real sun at the course right now (owner, 2026-12-13): its direction sets where the shadows fall. Low
+        // sun is a little warmer. At night or near sunrise and sunset, a mid-morning sun from the south-east.
+        let s = SunPosition.light(lat: hole.green.lat, lng: hole.green.lng, date: .now)
+        let az = s.azimuth * .pi / 180, el = s.elevation * .pi / 180
+        let toSun = SIMD3<Float>(Float(sin(az) * cos(el)), Float(sin(el)), Float(-cos(az) * cos(el)))   // x east, z south
         let sun = SCNNode()
         sun.light = SCNLight()
         sun.light?.type = .directional
         sun.light?.intensity = 1000
-        sun.light?.color = UIColor(red: 1, green: 0.97, blue: 0.9, alpha: 1)
-        sun.eulerAngles = SCNVector3(-Float.pi / 3.2, Float.pi / 8, 0)
+        let warm = Float(max(0, min(1, (35 - s.elevation) / 20)))
+        sun.light?.color = UIColor(red: 1, green: CGFloat(0.97 - 0.06 * warm), blue: CGFloat(0.9 - 0.14 * warm), alpha: 1)
+        sun.simdPosition = toSun * 100
+        sun.simdLook(at: .zero)
         if Self.realShadows {
             // Soft real shadows from trees and buildings: three 1024 px cascades (about 12 MB), sharp near the camera.
             sun.light?.castsShadow = true
