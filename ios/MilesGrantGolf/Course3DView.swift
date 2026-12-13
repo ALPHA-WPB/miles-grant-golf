@@ -142,6 +142,11 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
     /// Where the camera may be: scene x/z box around this hole, and the highest it may go above the ground.
     struct Bounds: Sendable { var minX, maxX, minZ, maxZ, maxAbove: Float }
     private var bounds: Bounds?
+    /// Slope mode (owner, list 4): the camera stays within `radius` of the green's middle (scene x, z), between
+    /// `minAbove` and `maxAbove` over it, so a pinch can't send you across the course.
+    struct Focus: Sendable { var x, z, radius, ground, minAbove, maxAbove: Float }
+    private var focus: Focus?
+    func setFocus(_ f: Focus?) { lock.lock(); focus = f; lock.unlock() }
     func setGround(_ g: (@Sendable (Float, Float) -> Float)?, bounds: Bounds? = nil) {
         lock.lock(); ground = g; self.bounds = bounds; lock.unlock()
     }
@@ -174,10 +179,15 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
     /// Whatever the fingers do, the camera stays over this hole, at least 2 m above the ground, never rolls upside down and never
     /// tips up past a little above the horizon (from under the ground you'd only see the buildings' insides).
     private func keepCameraUpright(_ renderer: any SCNSceneRenderer) {
-        lock.lock(); let ground = self.ground, bounds = self.bounds; lock.unlock()
+        lock.lock(); let ground = self.ground, bounds = self.bounds, focus = self.focus; lock.unlock()
         guard let ground, let cam = renderer.pointOfView else { return }
         var p = cam.simdWorldPosition
         let q = p
+        if let f = focus {
+            var d = SIMD2(p.x - f.x, p.z - f.z)
+            if simd_length(d) > f.radius { d = simd_normalize(d) * f.radius; p.x = f.x + d.x; p.z = f.z + d.y }
+            p.y = min(max(p.y, f.ground + f.minAbove), f.ground + f.maxAbove)
+        }
         // Stay over this hole: a quick swipe or pinch can't send the camera off to other holes or kilometers away.
         if let b = bounds {
             p.x = min(max(p.x, b.minX), b.maxX)
@@ -214,8 +224,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         }
     }
 
-    /// Flag far away vs up close, like the website: while the real 2.3 m flagstick would be under 16 points tall on
-    /// screen, a marker about 44 points tall stands on the pin instead; closer, only the real flag (waving downwind).
+    /// Flag far away vs up close, like the website: while the real 2.3 m flagstick would be under 22 points tall on
+    /// screen, a marker stands on the pin instead, 36 points wide from far away and shrinking toward the real flag's
+    /// size as you get close (owner, list 4); closer, only the real flag (waving downwind).
     static func scaleFlag(_ renderer: any SCNSceneRenderer) {
         guard let cam = renderer.pointOfView, let camera = cam.camera,
               let marker = renderer.scene?.rootNode.childNode(withName: "flagMarker", recursively: true) else { return }
@@ -224,8 +235,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         let viewH = Float(max(1, renderer.currentViewport.height)) / 3
         let ptsPerMeter = viewH / 2 / tan(Float(camera.fieldOfView) * .pi / 360) / max(1, d)
         let poleOnScreen = 2.3 * ptsPerMeter
-        marker.isHidden = poleOnScreen >= 16
-        if !marker.isHidden { marker.simdScale = SIMD3(repeating: 30 / ptsPerMeter) }   // 30 pt wide, 44 pt tall
+        marker.isHidden = poleOnScreen >= 22
+        let near = min(1, max(0, (poleOnScreen - 6) / 16))
+        if !marker.isHidden { marker.simdScale = SIMD3(repeating: 36 * (1 - 0.45 * near) / ptsPerMeter) }
     }
 
     /// Keeps the tap-to-measure dot and lines readable from high above (where 1 m lines vanish) without turning
@@ -685,15 +697,26 @@ struct HoleSceneBuilder {
     private func flagNode() -> SCNNode {
         let base = point(hole.green, lift: 0.05)
         let node = SCNNode()
-        let pole = SCNNode(geometry: SCNCylinder(radius: 0.04, height: 2.3))
+        // The real 2.3 m stick, a little thicker than life, with a black outline so it stands out against the
+        // grass and sky (owner, list 4): a slightly larger black stick drawn inside-out round it.
+        let pole = SCNNode(geometry: SCNCylinder(radius: 0.05, height: 2.3))
         pole.geometry?.firstMaterial = material(.white)
         pole.position = SCNVector3(base.x, base.y + 1.15, base.z)
-        let flag = SCNNode(geometry: SCNPlane(width: 0.75, height: 0.5))
-        // Owner, 2026-12-13: a white flag on a white flagstick.
+        let outline = SCNNode(geometry: SCNCylinder(radius: 0.075, height: 2.36))
+        let ink = SCNMaterial()
+        ink.diffuse.contents = UIColor.black
+        ink.lightingModel = .constant
+        ink.cullMode = .front
+        outline.geometry?.firstMaterial = ink
+        outline.castsShadow = false
+        pole.addChildNode(outline)
+        let flag = SCNNode(geometry: SCNPlane(width: 0.9, height: 0.6))
+        // Owner, 2026-12-13: a white flag on a white flagstick; list 4: a black edge round the cloth.
         let cloth = material(UIColor(white: 0.97, alpha: 1))
+        cloth.diffuse.contents = Self.outlinedCloth
         cloth.isDoubleSided = true
         flag.geometry?.firstMaterial = cloth
-        flag.position = SCNVector3(0.38, 0, 0)
+        flag.position = SCNVector3(0.46, 0, 0)
         // The cloth hangs from a holder on the pole that turns it downwind (setFlagWind).
         let holder = SCNNode()
         holder.name = "flagCloth"
@@ -701,7 +724,7 @@ struct HoleSceneBuilder {
         holder.addChildNode(flag)
         // The cloth ripples a little, more toward its free end.
         flag.geometry?.firstMaterial?.shaderModifiers = [.geometry: """
-        float free = clamp(_geometry.position.x / 0.75 + 0.5, 0.0, 1.0);
+        float free = clamp(_geometry.position.x / 0.9 + 0.5, 0.0, 1.0);
         float t = scn_frame.time;
         _geometry.position.z += free * (0.07 * sin(t * 5.0 - _geometry.position.x * 9.0) + 0.03 * sin(t * 8.3 - _geometry.position.y * 7.0));
         """]
@@ -722,6 +745,19 @@ struct HoleSceneBuilder {
         return node
     }
 
+    /// White cloth with a black edge, for the real flag.
+    nonisolated(unsafe) static let outlinedCloth: UIImage = {
+        let size = CGSize(width: 96, height: 64)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIColor.black.setFill()
+            UIBezierPath(rect: CGRect(origin: .zero, size: size)).fill()
+            UIColor(white: 0.97, alpha: 1).setFill()
+            UIBezierPath(rect: CGRect(origin: .zero, size: size).insetBy(dx: 5, dy: 5)).fill()
+        }
+    }()
+
     /// The big flag marker seen from far away (owner's P4, as on the website): a white flag with the hole number on a
     /// white pole, the same size on screen wherever the camera is. `scaleFlag` swaps it for the real flagstick once
     /// that is big enough to see.
@@ -731,14 +767,17 @@ struct HoleSceneBuilder {
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
             let c = ctx.cgContext
-            c.setShadow(offset: CGSize(width: 0, height: 2), blur: 8, color: UIColor.black.withAlphaComponent(0.6).cgColor)
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 4, y: 4, width: 12, height: 168), cornerRadius: 6).fill()
-            let cloth = CGRect(x: 16, y: 4, width: 96, height: 64)
-            UIBezierPath(rect: cloth).fill()
+            // A black outline round the pole and the cloth (owner, list 4), so it reads against grass and sky.
+            let poleR = CGRect(x: 6, y: 6, width: 12, height: 164), cloth = CGRect(x: 18, y: 6, width: 94, height: 62)
+            let shape = UIBezierPath(roundedRect: poleR, cornerRadius: 6)
+            shape.append(UIBezierPath(rect: cloth))
+            c.setShadow(offset: CGSize(width: 0, height: 2), blur: 6, color: UIColor.black.withAlphaComponent(0.5).cgColor)
+            UIColor.black.setStroke()
+            shape.lineWidth = 7
+            shape.stroke()
             c.setShadow(offset: .zero, blur: 0)
-            UIColor.black.withAlphaComponent(0.35).setStroke()
-            UIBezierPath(rect: cloth.insetBy(dx: 1, dy: 1)).stroke()
+            UIColor.white.setFill()
+            shape.fill()
             let text = "\(hole.number)" as NSString
             let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 46, weight: .black),
                                                         .foregroundColor: UIColor(red: 0.04, green: 0.10, blue: 0.06, alpha: 1)]
@@ -757,7 +796,7 @@ struct HoleSceneBuilder {
         node.renderingOrder = 50
         node.castsShadow = false
         // Pole foot on the cup: the plane's bottom-left corner sits on the pin.
-        node.pivot = SCNMatrix4MakeTranslation(-0.45, -Float(plane.height) / 2, 0)
+        node.pivot = SCNMatrix4MakeTranslation(-0.4, -Float(plane.height) / 2 + 0.05, 0)
         node.position = base
         // Faces the camera on every axis, so it still reads as a flag from straight above.
         node.constraints = [SCNBillboardConstraint()]

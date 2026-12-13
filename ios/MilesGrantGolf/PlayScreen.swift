@@ -118,6 +118,20 @@ struct PlayScreen: View {
             if let m = await Task.detached(priority: .userInitiated, operation: { SlopeMap.compute(green: g, terrain: t) }).value { slopeMaps[n] = m }
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
+        .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)") {
+            // Slope mode turns itself off after 10 s with no touch on the 3D view (owner, list 4), so nobody gets
+            // stuck in it. Touching the green keeps it on.
+            guard slopeOn3D, slopeShown else { return }
+            let shownAt = Date()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                if Date().timeIntervalSince(max(shownAt, view3D.lastTouch)) >= 10 {
+                    slopeOn = false; slopeHiddenHole = model.currentHole
+                    view3D.holeView(duration: 1.2)
+                    return
+                }
+            }
+        }
         .task(id: "\(slopeOn3D)-\(slopeShown)-\(slopeMaps[model.currentHole] != nil)-\(view3D.loadedHole ?? 0)-\(view3D.scene != nil)") {
             view3D.showSlope(slopeOn3D && slopeShown ? slopeMaps[model.currentHole] : nil)
         }

@@ -2,10 +2,10 @@ import Foundation
 import simd
 import MGGKit
 
-/// The fly-through at the start of each hole (owner's change list 3, P4): planned ahead of time by `FlightPlan` from
-/// behind the tee about 30 ft (9 m) up, along the line you'd hit the ball (round a dogleg's bend, turning smoothly
-/// toward the pin) and through real gaps between the trees, to a hover about 100 ft from the pin; then one full slow
-/// circle round the pin (10 s), before the view glides up to the whole hole from overhead. Every move eases in and out.
+/// The fly-through at the start of each hole (owner's change list 4): planned ahead of time by `FlightPlan` from
+/// behind the farthest tee about 30 ft (9 m) up, in straight lines (one gentle pan at a dogleg's corner) climbing over
+/// trees rather than round them, to about 100 ft from the pin; then one full circle round the green far enough back to
+/// keep all of it in view, then the flight in reverse back to the tee, and up to the whole hole from overhead.
 struct HoleFlight: Sendable {
     struct Sample: Sendable { var position: SIMD3<Float>; var yaw: Float; var dip: Float }
     let samples: [Sample]
@@ -57,13 +57,13 @@ extension HoleSceneBuilder {
             let f = (s - ss[lo]) / max(0.001, ss[hi] - ss[lo])
             return xy[lo] + (xy[hi] - xy[lo]) * f
         }
-        // Look down the planned line (so the view turns with the dogleg), toward the flag at the start and the end.
+        // Look down the planned line (so the view pans with the dogleg only), turning to the flag over the end.
         var yaw = [Double](), dip = [Double]()
         for i in 0..<n {
             let s = ss[i]
             var A = V(0, 0)
             for d in [35.0, 55, 75] { A += at(min(s + d, total)) / 3 }
-            let w = max(1 - smoothstep(15, 110, s), smoothstep(total - 150, total - 40, s))
+            let w = smoothstep(total - 150, total - 40, s)
             let T = A + (G - A) * w
             let tAlt = groundAt(A) + 1 + (pinAlt - groundAt(A) - 1) * w
             let d = T - xy[i]

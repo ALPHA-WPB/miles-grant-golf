@@ -34,15 +34,10 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 
 Coding docs/claude/change-list-3.md first (radar + P1-P9), then back to this loop.
 
-## Paused until the owner says "recode" (2026-12-13 19:08 UTC)
+## Fly-through, flag and slope (change list 4, item 13, done 2026-12-13)
 
-Richard sent detailed notes on the fly-throughs, the flag and pin, and slope mode. They are on the NEXT change list.
-The loop must not touch these until he says "recode":
-- Fly-throughs: straight lines with no weaving, over trees rather than around them, orbit of the whole green, reverse back to the tee.
-- Flag and pin: black outline, a little bigger, a larger far-away flag that shrinks near the green.
-- Slope mode: green only, smoother heat map out to the fringe, camera held within ~100 ft of the pin, turns itself off after 10 s.
-
-Other graphics items (ground, bunkers, trees, houses, lighting, water) carry on.
+The owner said "recode" at 20:10 UTC; the paused work is now done: straight fly-throughs that climb over trees,
+the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, smooth slope map and slope lock.
 
 ## Backlog (in order)
 
@@ -56,7 +51,7 @@ Other graphics items (ground, bunkers, trees, houses, lighting, water) carry on.
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Ambient occlusion tried 2026-12-13 and dropped: strong settings speckle the house roofs at this scene depth, clean settings show no visible change.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
-- [ ] 8. (PAUSED: owner's new fly-through notes wait for "recode".) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
+- [x] 8. (Done in change list 4: straight lines, over the trees, whole-green orbit, reverse.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
 
 ## Log
 

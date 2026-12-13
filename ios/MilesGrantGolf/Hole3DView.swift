@@ -26,7 +26,9 @@ final class Hole3DController {
     /// True while standing at a measured spot ("View from here").
     private(set) var viewing = false { didSet { refreshLive() } }
     /// Fingers on the scene right now.
-    private var touching = 0 { didSet { refreshLive() } }
+    private var touching = 0 { didSet { refreshLive(); lastTouch = Date() } }
+    /// When a finger last went down or came up on the scene (slope mode's 10 s auto-off counts from it).
+    private(set) var lastTouch = Date.distantPast
 
     /// The view draws only when something changes; camera moves made from code need it drawing every frame while
     /// they run (fly-over, glides, View from here, touch), then it goes quiet again to save battery.
@@ -144,7 +146,8 @@ final class Hole3DController {
 
     // MARK: Fly-over
 
-    /// FLY: plays the fly-over from behind the tees to the flag, then a short beat and a quick glide up to the whole hole.
+    /// FLY: plays the fly-over from behind the tees to the flag, round the green, back to the tee in reverse, then a
+    /// glide up to the whole hole. While it plays the button reads STOP (skipFly).
     func fly() {
         flyTask?.cancel()
         endView(goBack: false)
@@ -153,31 +156,30 @@ final class Hole3DController {
         stats.reset()
         flyTask = Task { [weak self] in
             self?.stats.reset()
-            let start = Date()
-            while !Task.isCancelled {
-                let t = Date().timeIntervalSince(start) / flight.duration
-                if let cam = self?.camera {
-                    let p = flight.pose(at: min(1, t))
-                    cam.removeAllActions()
-                    cam.simdPosition = p.position
-                    cam.simdOrientation = p.orientation
+            // Each phase runs on its own clock that advances at most 1/20 s per step, so a slow first frame (the
+            // ground pictures uploading) pauses the flight instead of skipping most of it.
+            @MainActor func play(_ seconds: Double, _ pose: (Double) -> (position: SIMD3<Float>, orientation: simd_quatf)) async {
+                var t = 0.0, last = Date()
+                while !Task.isCancelled {
+                    let now = Date()
+                    t += min(0.05, now.timeIntervalSince(last)) / seconds
+                    last = now
+                    if let cam = self?.camera {
+                        let p = pose(min(1, t))
+                        cam.removeAllActions()
+                        cam.simdPosition = p.position
+                        cam.simdOrientation = p.orientation
+                    }
+                    if t >= 1 { return }
+                    try? await Task.sleep(for: .milliseconds(8))
                 }
-                if t >= 1 { break }
-                try? await Task.sleep(for: .milliseconds(8))
             }
+            await play(flight.duration) { flight.pose(at: $0) }
             guard !Task.isCancelled else { return }
-            // Round the pin so the whole green shows, then up to the whole hole.
-            let orbitStart = Date()
-            while !Task.isCancelled, !flight.orbit.isEmpty {
-                let t = Date().timeIntervalSince(orbitStart) / HoleFlight.orbitDuration
-                if let cam = self?.camera {
-                    let p = flight.orbitPose(at: min(1, t))
-                    cam.simdPosition = p.position
-                    cam.simdOrientation = p.orientation
-                }
-                if t >= 1 { break }
-                try? await Task.sleep(for: .milliseconds(8))
-            }
+            // Round the green so all of it shows, then the flight in reverse back to the tee (owner, list 4).
+            if !flight.orbit.isEmpty { await play(HoleFlight.orbitDuration) { flight.orbitPose(at: $0) } }
+            guard !Task.isCancelled else { return }
+            await play(flight.duration * 0.75) { flight.pose(at: 1 - $0) }
             #if DEBUG
             NSLog("MGGFPS %@", self?.stats.summary() ?? "-")
             #endif
@@ -735,7 +737,12 @@ final class Hole3DController {
         if map?.center == slopeCenter, scene.rootNode.childNode(withName: "slope", recursively: false) != nil || map == nil { return }
         scene.rootNode.childNode(withName: "slope", recursively: false)?.removeFromParentNode()
         slopeCenter = map?.center
-        guard let map, let b = builder else { return }
+        guard let map, let b = builder else { stats.setFocus(nil); return }
+        // Held round the green while the slope shows (owner, list 4): about 100 ft round it, never off across the course.
+        let g = SIMD3<Float>(b.point(map.center))
+        let reach = Float(max(55, map.radius * 4.5))
+        stats.setFocus(FrameStats.Focus(x: g.x, z: g.z, radius: max(30.5, reach * 0.6), ground: g.y, minAbove: 6,
+                                        maxAbove: reach * 1.3))
         scene.rootNode.addChildNode(SlopeMesh.node(map, builder: b))
         #if DEBUG
         let xs = map.cells.map(\.x), ys = map.cells.map(\.y)
@@ -762,7 +769,7 @@ final class Hole3DController {
     private var hole0Tee: Coordinate? { builder?.teeSpot }
 }
 
-/// The slope drawn on the 3D green: a vertex-coloured mesh on 1 m cells (colours blend between cell corners) and a
+/// The slope drawn on the 3D green: a smooth vertex-coloured mesh on a half-metre lattice over the green and its fringe, and a
 /// white chevron every 4 m pointing downhill. Draped 12 cm above the LiDAR ground: heights are never exaggerated.
 enum SlopeMesh {
     @MainActor
@@ -772,29 +779,59 @@ enum SlopeMesh {
         func coord(_ x: Double, _ y: Double) -> Coordinate {
             Coordinate(lat: map.center.lat + y / mLat, lng: map.center.lng + x / mLng)
         }
-        // Cells sit on a 1 m lattice; index them so neighbours share corners.
+        // Cells sit on a 1 m lattice. Each lattice corner gets a smoothed slope (Gaussian over the cells within 2 m),
+        // and the mesh is drawn on a half-metre lattice that blends between them, so the colours flow instead of
+        // showing 1 m squares (owner, list 4). The outer edge fades out rather than ending in a staircase.
         guard let x0 = map.cells.map(\.x).min(), let y0 = map.cells.map(\.y).min() else { return node }
         struct Key: Hashable { var i, j: Int }
         var cells: [Key: Double] = [:]
         for c in map.cells { cells[Key(i: Int((c.x - x0).rounded()), j: Int((c.y - y0).rounded()))] = c.percent }
-        var index: [Key: Int32] = [:]
+        var cornerValue: [Key: (pct: Double, cover: Double)] = [:]
+        func corner(_ k: Key) -> (pct: Double, cover: Double) {
+            if let v = cornerValue[k] { return v }
+            var s = 0.0, w = 0.0
+            for di in -2...1 { for dj in -2...1 {
+                guard let p = cells[Key(i: k.i + di, j: k.j + dj)] else { continue }
+                let dx = Double(di) + 0.5, dy = Double(dj) + 0.5
+                let kw = exp(-(dx * dx + dy * dy) / (2 * 1.1 * 1.1))
+                s += p * kw; w += kw
+            } }
+            var cover = 0.0
+            for di in -1...0 { for dj in -1...0 where cells[Key(i: k.i + di, j: k.j + dj)] != nil { cover += 0.25 } }
+            let v = (pct: w > 0 ? s / w : 0, cover: cover)
+            cornerValue[k] = v
+            return v
+        }
+        var index: [Key: Int32] = [:]   // on the half-metre lattice
         var verts: [SCNVector3] = [], colors: [SIMD4<Float>] = [], tris: [Int32] = []
-        func corner(_ k: Key) -> Int32 {
-            if let n = index[k] { return n }
-            // Corner (i, j) touches cells (i-1...i, j-1...j); its colour is their average slope.
-            var s = 0.0, n = 0.0
-            for di in -1...0 { for dj in -1...0 { if let p = cells[Key(i: k.i + di, j: k.j + dj)] { s += p; n += 1 } } }
-            let x = x0 + Double(k.i) - 0.5, y = y0 + Double(k.j) - 0.5
+        func vertex(_ h: Key) -> Int32 {
+            if let n = index[h] { return n }
+            // Half-lattice (h.i, h.j) lies between whole corners; blend their values.
+            let i0 = Int((Double(h.i) / 2).rounded(.down)), j0 = Int((Double(h.j) / 2).rounded(.down))
+            let fx = Double(h.i - 2 * i0) / 2, fy = Double(h.j - 2 * j0) / 2
+            let a = corner(Key(i: i0, j: j0)), b2 = corner(Key(i: i0 + 1, j: j0))
+            let c2 = corner(Key(i: i0, j: j0 + 1)), d2 = corner(Key(i: i0 + 1, j: j0 + 1))
+            func mix(_ p: Double, _ q: Double, _ r: Double, _ t: Double) -> Double {
+                (p * (1 - fx) + q * fx) * (1 - fy) + (r * (1 - fx) + t * fx) * fy
+            }
+            let pct = mix(a.pct, b2.pct, c2.pct, d2.pct), cover = mix(a.cover, b2.cover, c2.cover, d2.cover)
+            let x = x0 + Double(h.i) / 2 - 0.5, y = y0 + Double(h.j) / 2 - 0.5
             verts.append(b.point(coord(x, y), lift: 0.12))
-            colors.append(rgba(n > 0 ? s / n : 0))
+            var col = rgba(pct)
+            col.w = Float(min(1, max(0, (cover - 0.25) / 0.75)))
+            colors.append(col)
             let id = Int32(verts.count - 1)
-            index[k] = id
+            index[h] = id
             return id
         }
         for k in cells.keys {
-            let a = corner(k), c1 = corner(Key(i: k.i + 1, j: k.j)), d = corner(Key(i: k.i + 1, j: k.j + 1)), e = corner(Key(i: k.i, j: k.j + 1))
-            // Scene z is south, so these wind counter-clockwise seen from above.
-            tris += [a, d, c1, a, e, d]
+            for si in 0...1 { for sj in 0...1 {
+                let hi = 2 * k.i + si, hj = 2 * k.j + sj
+                let a = vertex(Key(i: hi, j: hj)), c1 = vertex(Key(i: hi + 1, j: hj))
+                let d = vertex(Key(i: hi + 1, j: hj + 1)), e = vertex(Key(i: hi, j: hj + 1))
+                // Scene z is south, so these wind counter-clockwise seen from above.
+                tris += [a, d, c1, a, e, d]
+            } }
         }
         let colorData = colors.withUnsafeBufferPointer { Data(buffer: $0) }
         let colorSource = SCNGeometrySource(data: colorData, semantic: .color, vectorCount: colors.count, usesFloatComponents: true,
@@ -972,11 +1009,14 @@ struct Hole3DControls<Accessory: View>: View {
                 }
                 .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
                 .tourTarget("angle")
-                square { AppModel.shared.usageEvent("fly_replay", hole: AppModel.shared.currentHole); controller.fly() } content: {
-                    Image(systemName: "play.fill").font(.system(size: 14, weight: .bold))
-                    MGLabel(text: "Fly", color: MG.cream, size: 8)
+                square {
+                    if controller.flying { controller.skipFly() }
+                    else { AppModel.shared.usageEvent("fly_replay", hole: AppModel.shared.currentHole); controller.fly() }
+                } content: {
+                    Image(systemName: controller.flying ? "stop.fill" : "play.fill").font(.system(size: 14, weight: .bold))
+                    MGLabel(text: controller.flying ? "Stop" : "Fly", color: MG.cream, size: 8)
                 }
-                .accessibilityLabel("Replay the fly-over")
+                .accessibilityLabel(controller.flying ? "Stop the fly-over" : "Replay the fly-over")
                 .tourTarget("fly")
             }
             .opacity(dimmed ? 0.35 : 1)
