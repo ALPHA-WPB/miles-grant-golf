@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-13T23:10:00Z",
+  "updated": "2026-12-14T00:10:00Z",
   "branch": "main",
-  "phase": "Change lists 4 and 5 coded and merged; final TestFlight build being uploaded",
-  "summary": "All of change list 4 (13 items) and change list 5 (device performance stats, Admin > Performance, privacy) are coded, tested in the Simulator and merged to main (PRs 70 to 77). The final TestFlight build with all of it is being uploaded. The graphics loop starts again after it.",
+  "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
+  "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
   "milestones": [
     {
       "title": "Original iPhone + Watch app (Nov 30 to Dec 10 plan)",
@@ -432,6 +432,21 @@
     }
   ],
   "testflightBuilds": [
+    {
+      "build": "202612132352",
+      "state": "IN_BETA_TESTING",
+      "contents": "all of lists 4 and 5; Simple back on the Play strip with Slope; Simple / Pro explained on Me"
+    },
+    {
+      "build": "202612132324",
+      "state": "IN_BETA_TESTING",
+      "contents": "lists 4 and 5 with the motion purpose string restored (Simple button pushed Slope off the strip)"
+    },
+    {
+      "build": "202612132300",
+      "state": "REJECTED",
+      "contents": "ITMS-90683: missing NSMotionUsageDescription"
+    },
     {
       "build": "202612132042",
       "state": "IN_BETA_TESTING",
