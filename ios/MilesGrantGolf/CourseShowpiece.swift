@@ -213,3 +213,72 @@ extension HoleSceneBuilder {
         return UIImage(cgImage: cg)
     }()
 }
+
+/// Close-up detail for the hole's ground picture (owner's list A3): grass blades on the turf and grains in the sand,
+/// tiled in true meters so they stay sharp when the camera is down at eye height. Two small tiling textures (128 px)
+/// and one surface shader; colours come from the painted picture, so the measured layout never changes.
+enum GroundDetail {
+    nonisolated(unsafe) static let grass: UIImage = noise(seed: 3, blades: true)
+    nonisolated(unsafe) static let sand: UIImage = noise(seed: 7, blades: false)
+
+    static func noise(seed: Double, blades: Bool) -> UIImage {
+        let n = 128
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for j in 0..<n {
+            for i in 0..<n {
+                var v: Double
+                if blades {
+                    // Short upright blades: streaks that tile, plus a little clumping.
+                    let a = TreeTextures.valueNoise(Double(i) / 2, Double(j) / 9, 64, 14, seed)
+                    let b = TreeTextures.valueNoise(Double(i) / 8, Double(j) / 8, 16, 16, seed + 1)
+                    v = 0.62 * a + 0.38 * b
+                } else {
+                    let a = TreeTextures.hash3(Double(i), Double(j), seed)
+                    let b = TreeTextures.valueNoise(Double(i) / 6, Double(j) / 6, 21, 21, seed + 2)
+                    v = 0.55 * a + 0.45 * b
+                }
+                let g = UInt8(max(0, min(255, v * 255)))
+                let k = (j * n + i) * 4
+                px[k] = g; px[k + 1] = g; px[k + 2] = g
+            }
+        }
+        let provider = CGDataProvider(data: Data(px) as CFData)!
+        let cg = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                         shouldInterpolate: true, intent: .defaultIntent)!
+        return UIImage(cgImage: cg)
+    }
+
+    /// Adds the detail to a ground material whose picture covers `width` x `height` meters. Sandy pixels (yellow,
+    /// pale) get grains, the rest blades; it fades out with distance so far ground never shimmers.
+    static func apply(to m: SCNMaterial, width: Double, height: Double) {
+        let grassP = SCNMaterialProperty(contents: grass)
+        grassP.wrapS = .repeat; grassP.wrapT = .repeat; grassP.mipFilter = .linear
+        let sandP = SCNMaterialProperty(contents: sand)
+        sandP.wrapS = .repeat; sandP.wrapT = .repeat; sandP.mipFilter = .linear
+        m.setValue(grassP, forKey: "grassTex")
+        m.setValue(sandP, forKey: "sandTex")
+        m.setValue(NSValue(cgSize: CGSize(width: width, height: height)), forKey: "groundSize")
+        m.shaderModifiers = [.surface: """
+        #pragma arguments
+        texture2d<float> grassTex;
+        texture2d<float> sandTex;
+        float2 groundSize;
+        #pragma body
+        constexpr sampler rs(filter::linear, mip_filter::linear, address::repeat);
+        float2 meters = _surface.diffuseTexcoord * groundSize;
+        float3 c = _surface.diffuse.rgb;
+        float sandy = smoothstep(0.02, 0.10, c.r - c.g * 0.92) * smoothstep(0.25, 0.45, c.r);
+        float g1 = grassTex.sample(rs, meters / 1.6).r;
+        float g2 = grassTex.sample(rs, meters / 5.3 + 0.37).r;
+        float s1 = sandTex.sample(rs, meters / 0.9).r;
+        float grassD = 0.80 + 0.26 * g1 + 0.12 * (g2 - 0.5);
+        float sandD = 0.90 + 0.18 * s1;
+        // Blades only on green turf (not roads, paths or water), grains only on sand.
+        float grassy = smoothstep(0.01, 0.06, c.g - c.r) * (1.0 - smoothstep(0.0, 0.03, c.b - c.g * 0.95));
+        float d = mix(mix(1.0, grassD, grassy), sandD, sandy);
+        float far = smoothstep(60.0, 220.0, length(_surface.position));
+        _surface.diffuse.rgb = c * mix(d, 1.0, far);
+        """]
+    }
+}

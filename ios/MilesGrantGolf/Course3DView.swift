@@ -366,10 +366,12 @@ struct HoleSceneBuilder {
         let farPaint = GroundPainter(frame: frame, minX: far.minX, minY: far.minY, maxX: far.maxX, maxY: far.maxY, scale: farScale)
         let farImage = farPaint.paint(features: flat, trees: trees, arcs: [], line: (teeSpot, hole.green))
 
-        // Mesh about 1 m apart over the hole, coarser on very long holes (stays near 160k points).
-        let nearStep = max(1.0, (near.width * near.height / 160_000).squareRoot())
+        // Mesh at the measured ground's own spacing over the hole (1 m), coarser only on very long holes
+        // (stays near 220k points).
+        let nearStep = max(1.0, (near.width * near.height / 220_000).squareRoot())
         var tris = 0
         let nearGround = terrainNode(near, step: nearStep, image: nearImage, cutout: nil, drop: 0)
+        if let m = nearGround.node.geometry?.firstMaterial { GroundDetail.apply(to: m, width: near.width, height: near.height) }
         let farGround = terrainNode(far, step: Self.farStep, image: farImage, cutout: near, drop: 0.04)
         tris += nearGround.tris + farGround.tris
         scene.rootNode.addChildNode(nearGround.node)
