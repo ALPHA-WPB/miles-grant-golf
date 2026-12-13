@@ -9,6 +9,7 @@ import {
   passwordRegister, passwordLogin, passwordResetRequest, passwordReset, getSettings, putSettings,
   listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing, putPlayerType,
 } from './account.js';
+import { myFriendCode, addFriendByCode, inviteLanding, joinRound, roundCard } from './friendcode.js';
 import { postUsage, adminHeatmap, adminMembers } from './usage.js';
 import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
 
@@ -65,6 +66,8 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/auth/password/reset' && m === 'POST') return passwordReset(request, env);
   if (p === '/api/guest/ping' && m === 'POST') return guestPing(request, env);
 
+  const inv = p.match(/^\/api\/invite\/([A-Za-z0-9_.-]{20,40})$/);
+  if (inv && m === 'GET') return inviteLanding(env, inv[1]);
   const user = await getSessionUser(request, env);
   // Signed in or not: contact form and pin requests
   if (p === '/api/contact' && m === 'POST') return contact(request, env, ctx, user);
@@ -81,6 +84,11 @@ async function handleApi(request, env, ctx, url) {
   if (p === '/api/me/player-type' && m === 'PUT') return putPlayerType(request, env, user);
   if (p === '/api/me/settings' && m === 'GET') return getSettings(user);
   if (p === '/api/me/settings' && m === 'PUT') return putSettings(request, env, user);
+  if (p === '/api/friends/code' && m === 'GET') return myFriendCode(env, user);
+  if (p === '/api/friends/code' && m === 'POST') return addFriendByCode(request, env, user);
+  if (p === '/api/rounds/join' && m === 'POST') return joinRound(request, env, user);
+  const card = p.match(/^\/api\/rounds\/([0-9a-f-]{36})\/card$/);
+  if (card && m === 'GET') return roundCard(env, user, card[1]);
   if (p === '/api/friends' && m === 'GET') return listFriends(env, user);
   if (p === '/api/friends' && m === 'POST') return addFriend(request, env, user);
   if (p === '/api/friends/scores' && m === 'GET') return friendScores(env, user);
