@@ -24,6 +24,12 @@ struct ProfileView: View {
                     Section("Signed in") {
                         LabeledContent("Name", value: user.displayName)
                         LabeledContent("Email", value: user.email)
+                        Picker("I'm a", selection: Binding(
+                            get: { PlayerType(rawValue: user.player_type ?? "") },
+                            set: { t in if let t { Task { _ = await model.savePlayerType(t) } } })) {
+                            Text("Not set").tag(PlayerType?.none)
+                            ForEach(PlayerType.allCases, id: \.self) { Text($0.label).tag(PlayerType?.some($0)) }
+                        }
                         Button("Sign out", role: .destructive) { Task { await model.signOut() } }
                     }
                     Section {

@@ -38,6 +38,7 @@ struct AdminMembersView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
                             Text(m.name ?? "No name").font(.headline).foregroundStyle(MG.cream)
+                            AdminTypeBadge(member: m)
                             Spacer()
                             Text("\(m.rounds ?? 0) rounds").font(.caption.monospacedDigit()).foregroundStyle(MG.gold)
                         }
@@ -254,5 +255,20 @@ struct AdminUsageMapView: View {
                 withAnimation { camera = .region(Self.courseRegion) }
             }
         } catch { problem = (error as? APIError)?.message ?? NetworkProblem(error).message }
+    }
+}
+
+/// Member / Guest / Admin tag on a row of Admin > Members (owner, 2026-12-13).
+struct AdminTypeBadge: View {
+    let member: AdminMember
+    var body: some View {
+        let (text, color): (String, Color) = member.is_admin == true ? ("ADMIN", MG.red)
+            : member.player_type == "member" ? ("MEMBER", MG.gold)
+            : member.player_type == "guest" ? ("GUEST", Color(red: 0.38, green: 0.65, blue: 0.98))
+            : ("NOT SET", MG.mist)
+        Text(text).font(.system(size: 9, weight: .heavy)).tracking(0.4)
+            .foregroundStyle(color)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .overlay(Capsule().stroke(color, lineWidth: 1))
     }
 }
