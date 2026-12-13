@@ -15,6 +15,10 @@ struct RootView: View {
     @State private var tourFromHelp = false
     /// The steps being shown (nil: no tour running).
     @State private var tourSteps: [TourStep]?
+    /// The day the daily opening screen was last shown (list 4 item 1).
+    @AppStorage("dailyOpenDay") private var dailyOpenDay = ""
+    @State private var showDaily = false
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Tab { case play, weather, more, me }
     enum PlayPage { case hole, complete, grid, scorecard }
@@ -29,6 +33,9 @@ struct RootView: View {
                     #endif
             } else if !seenHelp {
                 HelpScreen { seenHelp = true }
+            } else if showDaily {
+                DailyOpeningScreen { showDaily = false; tab = .play; playPage = .hole }
+                    .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     content.frame(maxHeight: .infinity)
@@ -88,6 +95,25 @@ struct RootView: View {
             }
         }
         .onChange(of: model.user) { _, u in if u != nil { guest = false } }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            let today = Date().formatted(.iso8601.year().month().day())
+            guard dailyOpenDay != today else { return }
+            dailyOpenDay = today
+            // A moment later, once the saved round has been loaded at launch. Never in the middle of a round being
+            // played (a paused one is fine).
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                let signedIn = model.user != nil || guest || model.api.isSignedIn
+                if signedIn && seenHelp && !(model.playing && !model.paused) { showDaily = true }
+            }
+        }
+        .alert("You have a paused round", isPresented: Binding(get: { model.askPausedRound && !showDaily }, set: { model.askPausedRound = $0 })) {
+            Button("Continue this round") { model.resumeRound(); tab = .play; playPage = .hole }
+            Button("Start a new round") { Task { await model.discardPausedRound(); tab = .play; playPage = .hole } }
+        } message: {
+            Text("Hole \(model.currentHole), \(model.scores.count) \(model.scores.count == 1 ? "hole" : "holes") scored. Starting a new round saves this one to your history.")
+        }
         .alert("Miles Grant Golf", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: {
@@ -125,26 +151,45 @@ struct RootView: View {
 
     /// The website's bottom bar.
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            tabButton("flag.fill", "Play", active: tab == .play && playPage == .hole) {
-                if tab == .play && playPage == .hole && model.onHoleScreen == false { return }
-                tab = .play; playPage = .hole
+        // Play in the middle, a little bigger than the others (owner, list 4 item 7).
+        HStack(alignment: .bottom, spacing: 0) {
+            tabButton("list.clipboard.fill", model.playing ? "Scorecard" : "Keep score",
+                      active: tab == .play && playPage == .scorecard) {
+                if model.playing { tab = .play; playPage = .scorecard }
+                else { Task { await model.startScoring() }; tab = .play; playPage = .hole }
             }
-            if model.onHoleScreen || model.playing {
-                tabButton("list.clipboard.fill", model.playing ? "Scorecard" : "Keep score",
-                          active: tab == .play && playPage == .scorecard) {
-                    if model.playing { tab = .play; playPage = .scorecard }
-                    else { Task { await model.startScoring() }; tab = .play; playPage = .hole }
-                }
-                .tourTarget("scorecard")
-            }
+            .tourTarget("scorecard")
             tabButton("cloud.sun.fill", "Weather", active: tab == .weather) { tab = .weather }.tourTarget("weather")
+            playButton
             tabButton("line.3.horizontal", "More", active: tab == .more) { tab = .more }
             tabButton("person.fill", "Me", active: tab == .me) { tab = .me }.tourTarget("me")
         }
         .padding(.top, 8)
         .background(Color(red: 0.035, green: 0.082, blue: 0.055).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(MG.gold.opacity(0.25)).frame(height: 1) }
+    }
+
+    private var playButton: some View {
+        let active = tab == .play && playPage == .hole
+        return Button {
+            if tab == .play && playPage == .hole && model.onHoleScreen == false { return }
+            tab = .play; playPage = .hole
+        } label: {
+            VStack(spacing: 2) {
+                ZStack {
+                    Circle().fill(active ? MG.gold : Color(red: 0.07, green: 0.16, blue: 0.10))
+                    Circle().stroke(MG.gold, lineWidth: 2)
+                    Image(systemName: "flag.fill").font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(active ? Color(red: 0.035, green: 0.082, blue: 0.055) : MG.gold)
+                }
+                .frame(width: 50, height: 50)
+                .offset(y: -4)
+                Text("Play").font(.system(size: 15, weight: .heavy)).foregroundStyle(active ? MG.gold : MG.mist)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play")
     }
 
     private func tabButton(_ icon: String, _ label: String, active: Bool, _ action: @escaping () -> Void) -> some View {

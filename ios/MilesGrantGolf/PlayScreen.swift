@@ -13,6 +13,7 @@ struct PlayScreen: View {
     @AppStorage("mapMode") private var mapMode = "3d"
     @State private var view3D = Hole3DController()
     @AppStorage("showPerformance") private var showPerformance = false
+    @State private var askPause = false
     @State private var topHeight: CGFloat = 70
     /// Bottom of the To pin / Shots cards, in screen points.
     @State private var topBottom: CGFloat = 280
@@ -501,6 +502,27 @@ struct PlayScreen: View {
             .padding(.vertical, 7).padding(.horizontal, 8)
             .frame(width: 118)
             .mgPanel(radius: 16)
+
+            if model.playing {
+                Button { askPause = true } label: {
+                    Label(model.paused ? "Paused" : "Pause", systemImage: model.paused ? "play.fill" : "pause.fill")
+                        .font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
+                        .frame(width: 118, height: 34).mgPanel(radius: 12)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.paused ? "Round paused. Tap to continue or end it" : "Pause or end this round")
+                .confirmationDialog(model.paused ? "This round is paused" : "Pause or end this round?", isPresented: $askPause, titleVisibility: .visible) {
+                    if model.paused {
+                        Button("Continue this round") { model.resumeRound() }
+                    } else {
+                        Button("Pause this round") { model.pauseRound() }
+                    }
+                    Button("End round", role: .destructive) { onFinish() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(model.paused ? "Your scores are saved." : "Pause keeps your scores and shots for later, even another day.")
+                }
+            }
 
             if model.isAdmin {
                 Button { showPinSetter = true } label: {
