@@ -220,6 +220,27 @@ extension HoleSceneBuilder {
 enum GroundDetail {
     nonisolated(unsafe) static let grass: UIImage = noise(seed: 3, blades: true)
     nonisolated(unsafe) static let sand: UIImage = noise(seed: 7, blades: false)
+    nonisolated(unsafe) static let patches: UIImage = patchNoise(seed: 11)
+
+    /// Soft blotches that tile (64 px): lighter and darker turf a few metres across, as real grass grows.
+    static func patchNoise(seed: Double) -> UIImage {
+        let n = 64
+        var px = [UInt8](repeating: 255, count: n * n * 4)
+        for j in 0..<n {
+            for i in 0..<n {
+                let a = TreeTextures.valueNoise(Double(i) / 8, Double(j) / 8, 8, 8, seed)
+                let b = TreeTextures.valueNoise(Double(i) / 4, Double(j) / 4, 16, 16, seed + 1)
+                let g = UInt8(max(0, min(255, (0.6 * a + 0.4 * b) * 255)))
+                let k = (j * n + i) * 4
+                px[k] = g; px[k + 1] = g; px[k + 2] = g
+            }
+        }
+        let provider = CGDataProvider(data: Data(px) as CFData)!
+        let cg = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
+                         shouldInterpolate: true, intent: .defaultIntent)!
+        return UIImage(cgImage: cg)
+    }
 
     static func noise(seed: Double, blades: Bool) -> UIImage {
         let n = 128
@@ -256,6 +277,9 @@ enum GroundDetail {
         grassP.wrapS = .repeat; grassP.wrapT = .repeat; grassP.mipFilter = .linear
         let sandP = SCNMaterialProperty(contents: sand)
         sandP.wrapS = .repeat; sandP.wrapT = .repeat; sandP.mipFilter = .linear
+        let patchP = SCNMaterialProperty(contents: patches)
+        patchP.wrapS = .repeat; patchP.wrapT = .repeat; patchP.mipFilter = .linear
+        m.setValue(patchP, forKey: "patchTex")
         m.setValue(grassP, forKey: "grassTex")
         m.setValue(sandP, forKey: "sandTex")
         m.setValue(NSNumber(value: Float(width)), forKey: "groundW")
@@ -267,6 +291,7 @@ enum GroundDetail {
         #pragma arguments
         texture2d grassTex;
         texture2d sandTex;
+        texture2d patchTex;
         float groundW;
         float groundH;
         float groundX0;
@@ -286,6 +311,12 @@ enum GroundDetail {
         float d = mix(mix(1.0, grassD, grassy), sandD, sandy);
         float far = smoothstep(60.0, 220.0, length(_surface.position));
         _surface.diffuse.rgb = c * mix(d, 1.0, far);
+        // Turf patches a few metres across (lighter and a touch yellow, or darker and bluer), still there from the
+        // usual camera height where the blades have faded, so the rough isn't one flat colour.
+        float p = patchTex.sample(rs, meters / 60.0).r * 0.65 + patchTex.sample(rs, meters / 23.0 + 0.29).r * 0.35;
+        float3 tint = mix(float3(0.90, 0.94, 0.93), float3(1.08, 1.06, 0.93), smoothstep(0.25, 0.75, p));
+        float patchFar = smoothstep(500.0, 1200.0, length(_surface.position));
+        _surface.diffuse.rgb *= mix(float3(1.0), tint, grassy * (1.0 - patchFar));
         // Open water in the photo (dark, as blue as it is green): reflect the sky, more at grazing angles.
         float lum = dot(c, float3(0.3, 0.59, 0.11));
         float wet = smoothstep(-0.02, 0.03, c.b - c.g * 0.85) * (1.0 - smoothstep(0.10, 0.22, lum)) * (1.0 - sandy);
