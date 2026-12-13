@@ -374,13 +374,13 @@ final class RadarLoop {
         opts.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: c.lat, longitude: c.lng),
                                          span: MKCoordinateSpan(latitudeDelta: north - south, longitudeDelta: east - west))
         opts.size = size
-        opts.traitCollection = UITraitCollection(userInterfaceStyle: .light)
-        // Muted grey map so the radar colours (green, yellow, red) stand out.
-        let cfg = MKStandardMapConfiguration(emphasisStyle: .muted)
+        // Satellite overview with road names (owner, 2026-12-13: "a satellite overview with the live radar"),
+        // toned down a little so the rain colours stand out on it.
+        let cfg = MKHybridMapConfiguration(elevationStyle: .flat)
         cfg.pointOfInterestFilter = .excludingAll
         opts.preferredConfiguration = cfg
         guard let snap = try? await MKMapSnapshotter(options: opts).start() else { failed = true; return }
-        base = Self.grey(snap.image)
+        base = Self.mute(snap.image)
 
         // Course marker and lightning, drawn where the snapshot puts them.
         marks = UIGraphicsImageRenderer(size: size, format: Self.format(opaque: false)).image { ctx in
@@ -440,12 +440,13 @@ final class RadarLoop {
     }
 
     /// Grey, slightly dark version of the map so radar colours stand out (MapKit's own muted style still tints land).
-    static func grey(_ img: UIImage) -> UIImage {
+    /// Softer satellite: less colour and a little darker, so green/yellow/red rain reads clearly on top.
+    static func mute(_ img: UIImage) -> UIImage {
         guard let ci = CIImage(image: img), let f = CIFilter(name: "CIColorControls") else { return img }
         f.setValue(ci, forKey: kCIInputImageKey)
-        f.setValue(0.0, forKey: kCIInputSaturationKey)
-        f.setValue(-0.22, forKey: kCIInputBrightnessKey)
-        f.setValue(1.1, forKey: kCIInputContrastKey)
+        f.setValue(0.45, forKey: kCIInputSaturationKey)
+        f.setValue(-0.06, forKey: kCIInputBrightnessKey)
+        f.setValue(0.95, forKey: kCIInputContrastKey)
         guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: ci.extent) else { return img }
         return UIImage(cgImage: cg, scale: img.scale, orientation: img.imageOrientation)
     }
