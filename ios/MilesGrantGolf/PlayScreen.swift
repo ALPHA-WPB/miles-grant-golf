@@ -25,6 +25,7 @@ struct PlayScreen: View {
     @State private var askClubs = false
     @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
+    @AppStorage("tournamentMode") private var tournamentMode = false
     @State private var slopeOn = false
     @State private var slopeHiddenHole: Int?
     @State private var slopeMaps: [Int: SlopeMap] = [:]
@@ -32,7 +33,7 @@ struct PlayScreen: View {
 
     /// Shown when switched on, or automatically within about 40 yards of the green (unless closed on this hole).
     private var slopeShown: Bool {
-        guard slopeHiddenHole != model.currentHole else { return false }
+        guard !tournamentMode, slopeHiddenHole != model.currentHole else { return false }
         return slopeOn || (slopeAuto && (model.yardsToPin ?? 999) <= 40)
     }
     @State private var showScorecard = false
@@ -209,7 +210,7 @@ struct PlayScreen: View {
     @discardableResult
     private func measure3D(at p: CGPoint, hole: Hole) -> Bool {
         view3D.measure(at: p, me: model.gps, hole: hole, tee: model.tee) { from, to in
-            PlaysLike.compute(from: from, to: to, terrain: model.terrain, wind: model.wind)?.yards
+            tournamentMode ? nil : PlaysLike.compute(from: from, to: to, terrain: model.terrain, wind: model.wind)?.yards
         }
     }
 
@@ -278,7 +279,7 @@ struct PlayScreen: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    if let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
+                    if !tournamentMode, let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
                         Text("Your \(c.club.label) ≈ \(Dist.text(c.typical))").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
                             .padding(.horizontal, 10).padding(.vertical, 5).mgPanel(radius: 12)
                             .accessibilityLabel("Suggested club: your \(c.club.label), about \(c.typical) yards")
@@ -352,9 +353,18 @@ struct PlayScreen: View {
                     }
                     .font(.system(size: 14, weight: .bold))
                 }
+                // Plays-like right under the real distance when wind, slope or heat change it (owner's P5); tap for why.
                 if let p = model.playsLike, model.yardsToPin != nil, abs(p.adjustment) >= 2 {
                     Button { showPlaysLike.toggle() } label: {
-                        Text("≈ plays \(p.yards)").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.amber)
+                        HStack(spacing: 3) {
+                            Text("Plays").font(.system(size: 12, weight: .bold))
+                            Text("\(p.yards)").font(.system(size: 18, weight: .heavy, design: .rounded)).fixedSize()
+                            Image(systemName: "info.circle").font(.system(size: 10, weight: .bold))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(MG.amber)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(MG.amber.opacity(0.14), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .popover(isPresented: $showPlaysLike) { PlaysLikeDetail(p: p).presentationCompactAdaptation(.popover) }
@@ -446,6 +456,7 @@ struct PlayScreen: View {
                 if !soundOn { Speech.shared.stop() }
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+            if !tournamentMode {
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
                 if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else {
@@ -453,6 +464,7 @@ struct PlayScreen: View {
                 }
             }
             .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
+            }
         }
         .frame(width: 54)
     }

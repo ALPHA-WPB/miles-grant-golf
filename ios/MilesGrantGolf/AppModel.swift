@@ -111,8 +111,13 @@ final class AppModel {
     /// The LiDAR ground, for the plays-like slope (loaded off the main thread at launch).
     var terrain: TerrainGrid?
 
-    /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds.
+    /// Tournament mode (owner's P5): no plays-like, slope or club suggestions, as in competition rules.
+    static var tournamentMode: Bool { UserDefaults.standard.bool(forKey: "tournamentMode") }
+
+    /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds,
+    /// and in Tournament mode.
     var playsLike: PlaysLike? {
+        guard !Self.tournamentMode else { return nil }
         let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
         return PlaysLike.compute(from: spot, to: hole.green, terrain: terrain, wind: wind)
     }
