@@ -207,6 +207,14 @@ final class AppModel {
     }
 
     /// Saves member/guest on the account; true when it worked.
+    /// Me > Edit: a new display name. Returns a problem to show, or nil when saved.
+    func saveDisplayName(_ raw: String) async -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...40).contains(name.count) else { return "Use 1 to 40 letters." }
+        do { user = try await api.setDisplayName(name); return nil }
+        catch { return (error as? APIError)?.message ?? NetworkProblem(error).message }
+    }
+
     func savePlayerType(_ type: PlayerType) async -> Bool {
         do {
             try await api.setPlayerType(type)

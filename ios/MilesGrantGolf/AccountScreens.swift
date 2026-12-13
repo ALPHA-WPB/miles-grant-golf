@@ -722,7 +722,7 @@ struct PinRequestSheet: View {
 }
 
 #if DEBUG
-/// Simulator checks only: `-MGGDemoSheet email|save|pin|perf|detail` opens that screen at launch.
+/// Simulator checks only: `-MGGDemoSheet email|save|pin|perf|pdf|detail` opens that screen at launch.
 struct DemoSheetHost: ViewModifier {
     @State private var which: String? = UserDefaults.standard.string(forKey: "MGGDemoSheet")
     func body(content: Content) -> some View {
@@ -741,6 +741,34 @@ struct DemoSheetHost: ViewModifier {
                         total: 39))
                 }
             }
+        }
+    }
+}
+/// Builds the Email round PDF for a made-up front nine (shots along each hole) and saves it to Documents.
+struct DemoPDFMaker: View {
+    @Environment(AppModel.self) private var model
+    @State private var done = "Making…"
+    var body: some View {
+        Text(done).task {
+            var shots: [Int: [TrackedShot]] = [:]
+            for h in model.course.holes.prefix(9) {
+                let t = h.tee(.mens).coordinate, g = h.green
+                shots[h.number] = [0.0, 0.55, 0.9].map { f in
+                    TrackedShot(hole: h.number, time: .now, location: Coordinate(lat: t.lat + (g.lat - t.lat) * f + (f == 0.55 ? 0.0002 : 0),
+                                                                                 lng: t.lng + (g.lng - t.lng) * f),
+                                source: .manual, kind: .full, yards: nil)
+                }
+            }
+            let strokes = Dictionary(uniqueKeysWithValues: (1...9).map { ($0, [5, 4, 6, 3, 5, 4, 4, 5, 3][$0 - 1]) })
+            let round = FinishedRound(type: .front9, tee: .mens, strokes: strokes, putts: [:], handicapIndex: nil, shots: shots,
+                                      startedAt: Date().addingTimeInterval(-7200), weather: "82° sunny")
+            let r = RoundReport(round: round, course: model.course)
+            if let url = await RoundPDF.make(for: r, course: model.course) {
+                let dest = URL.documentsDirectory.appendingPathComponent("demo-round.pdf")
+                try? FileManager.default.removeItem(at: dest)
+                try? FileManager.default.copyItem(at: url, to: dest)
+                done = "Saved"
+            } else { done = "Failed" }
         }
     }
 }

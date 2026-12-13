@@ -4,6 +4,7 @@ import AuthenticationServices
 import MGGKit
 
 struct MeSettingsView: View {
+    @AppStorage(AppMode.key) private var appMode = "pro"
     @AppStorage("clubTracking") private var clubTracking = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
@@ -41,6 +42,17 @@ struct MeSettingsView: View {
                     NavigationLink { WatchSettingsView() } label: { Label("Apple Watch", systemImage: "applewatch") }
                 } footer: {
                     Text("Main screen, at-ball reminders, swing detection, sound check, voice and club distances for the Watch app.")
+                }
+                Section {
+                    Picker("App mode", selection: $appMode) {
+                        Text("Simple").tag("simple")
+                        Text("Pro").tag("pro")
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Simple or Pro")
+                } footer: {
+                    Text("Simple: big numbers, a 2D map, one big tap button, voice on and slower, and it moves to the next hole by itself. Pro: everything, including the 3D hole.")
                 }
                 Section("Tees") {
                     Picker("Your tees", selection: $model.tee) {

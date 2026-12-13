@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var tab: Tab = .play
     @State private var playPage: PlayPage = .hole
     @State private var showHelp = false
+    @AppStorage(AppMode.key) private var appMode = "pro"
     @State private var tourAsk = false
     /// The menu was opened from Help (no "Don't ask again").
     @State private var tourFromHelp = false
@@ -28,9 +29,6 @@ struct RootView: View {
         Group {
             if model.user == nil && !guest && !model.api.isSignedIn {
                 AuthScreen(onGuest: { guest = true }, onHelp: { showHelp = true })
-                    #if DEBUG
-                    .modifier(DemoSheetHost())
-                    #endif
             } else if !seenHelp {
                 HelpScreen { seenHelp = true }
             } else if showDaily {
@@ -65,7 +63,7 @@ struct RootView: View {
                 .animation(.easeInOut(duration: 0.25), value: tourAsk)
                 // Offer the tour once a day, a moment after the Play screen opens.
                 .task(id: model.onHoleScreen && tab == .play) {
-                    guard model.onHoleScreen, tab == .play, Tour.shouldAsk else { return }
+                    guard model.onHoleScreen, tab == .play, Tour.shouldAsk, appMode != "simple" else { return }
                     try? await Task.sleep(for: .seconds(2.5))
                     if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil { tourFromHelp = false; tourAsk = true }
                 }
@@ -77,6 +75,10 @@ struct RootView: View {
             }
         }
         .fullScreenCover(isPresented: $showHelp) { HelpScreen { showHelp = false } }
+        #if DEBUG
+        .modifier(DemoSheetHost())
+        .overlay { if UserDefaults.standard.string(forKey: "MGGDemoSheet") == "pdf" { DemoPDFMaker().background(.white).font(.largeTitle) } }
+        #endif
         .sheet(item: $model.finishedRound) { RoundSummaryView(round: $0) }
         .sheet(isPresented: $model.askPlayerType) { PlayerTypeSheet() }
         // Taps on the Home / Lock Screen widgets (milesgrant://play, scorecard, leaders, me, round/last).
@@ -132,7 +134,11 @@ struct RootView: View {
             switch playPage {
             case .hole:
                 if model.onHoleScreen {
-                    PlayScreen(onFinish: { playPage = .complete }, onHelp: { showHelp = true })
+                    if appMode == "simple" {
+                        SimplePlayScreen(onFinish: { playPage = .complete })
+                    } else {
+                        PlayScreen(onFinish: { playPage = .complete }, onHelp: { showHelp = true })
+                    }
                 } else {
                     StartScreen()
                 }

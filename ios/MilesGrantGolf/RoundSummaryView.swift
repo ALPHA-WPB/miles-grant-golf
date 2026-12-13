@@ -10,6 +10,17 @@ struct RoundSummaryView: View {
     @Environment(\.dismiss) private var dismiss
     let round: FinishedRound
     @State private var share: [Any]?
+    @State private var making = false
+    @State private var mailPDF: URL?
+
+    /// List 4 item 9: build the PDF on the phone, then Mail with it attached (the share sheet when Mail isn't set up).
+    private func emailRound(_ r: RoundReport) async {
+        making = true
+        defer { making = false }
+        AppModel.shared.usageEvent("email_round")
+        guard let url = await RoundPDF.make(for: r, course: model.course) else { return }
+        if MailComposer.canSend { mailPDF = url } else { share = [url] }
+    }
 
     var body: some View {
         let r = RoundReport(round: round, course: model.course)
@@ -22,12 +33,17 @@ struct RoundSummaryView: View {
                     highlights(r)
                     holeTable(r)
                     details(r)
-                    if r.summary.total.holesPlayed >= 9 {
-                        Button { share = RoundShare.items(for: r); AppModel.shared.usageEvent("share_report") } label: {
-                            Label("Text or email my round", systemImage: "square.and.arrow.up")
+                    if r.summary.total.holesPlayed >= 1 {
+                        Button { Task { await emailRound(r) } } label: {
+                            Label(making ? "Making your PDF…" : "Email round", systemImage: "envelope.fill")
                         }
                         .buttonStyle(MGGoldButtonStyle(size: 18))
-                        .accessibilityHint("Makes a picture of your round and a PDF with every hole, then opens Messages, Mail and more")
+                        .disabled(making)
+                        .accessibilityHint("Makes a PDF with your score and a map of every hole with your shots, then opens Mail")
+                        Button { share = RoundShare.items(for: r); AppModel.shared.usageEvent("share_report") } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(MGOutlineButtonStyle())
                     }
                 }
                 .padding(.horizontal, 14)
@@ -38,6 +54,13 @@ struct RoundSummaryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.tint(MG.gold) } }
+            .sheet(isPresented: Binding(get: { mailPDF != nil }, set: { if !$0 { mailPDF = nil } })) {
+                if let url = mailPDF {
+                    MailComposer(subject: "My round at Miles Grant", body: "Here's my round from the MG GOLF app: \(r.summary.total.gross) (\(RoundSummary.toParText(r.summary.total.toPar))).",
+                                 attachment: url) { mailPDF = nil }
+                        .ignoresSafeArea()
+                }
+            }
             .sheet(isPresented: Binding(get: { share != nil }, set: { if !$0 { share = nil } })) {
                 ShareSheet(items: share ?? []).presentationDetents([.medium, .large])
             }
