@@ -602,8 +602,10 @@ enum TreeKit {
             }
             guard lod <= 1 else { return }
             let lobeArea = lobes.reduce(Float(0)) { $0 + $1.r.x * $1.r.z + $1.r.x * $1.r.y }
-            let cardSize = min(2.6, max(0.9, rad * 0.42)) * F.cardScale
-            let cards = min(lod == 0 ? 310 : 120, max(16, Int(lobeArea * 3.4 / (cardSize * cardSize) * (lod == 0 ? 1 : 0.45))))
+            // Larger cards (x1.25) cover the dark inner mass better for the same number of triangles.
+            let cardSize = min(3.2, max(1.1, rad * 0.52)) * F.cardScale
+            let countSize = min(2.6, max(0.9, rad * 0.42)) * F.cardScale   // count as before, so the bigger cards add cover
+            let cards = min(lod == 0 ? 310 : 120, max(16, Int(lobeArea * 3.4 / (countSize * countSize) * (lod == 0 ? 1 : 0.45))))
             var mesh = sprigs.removeValue(forKey: F.sprig) ?? LeafMesh()   // moved out, so adding to it never copies
             for _ in 0..<cards {
                 let l = lobes[Int(rnd.next() * Float(lobes.count)) % lobes.count]
