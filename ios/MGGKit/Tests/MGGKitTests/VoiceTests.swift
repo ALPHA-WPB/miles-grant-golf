@@ -13,8 +13,11 @@ import Foundation
     #expect(fromTee.front < fromTee.middle && fromTee.middle < fromTee.back)
     #expect(fromTee.spoken.hasPrefix("Hole 7: \(fromTee.middle) to the middle, \(fromTee.front) to the front"))
     #expect(fromTee.spoken.hasSuffix("From the white tee."))
-    let far = Coordinate(lat: 40.7, lng: -74.0)   // New York: not on the course, so still from the tee
-    #expect(Voice.Yardage(course: course, hole: h7, spot: far, tee: .mens) == fromTee)
+    // Far away (New York): still measured from you, said in miles.
+    let far = Voice.Yardage(course: course, hole: h7, spot: Coordinate(lat: 40.7, lng: -74.0), tee: .mens)
+    #expect(far.fromTee == nil && far.middle > 1760 * 900)
+    #expect(far.spoken.hasSuffix("miles to the green.") && far.short.hasSuffix(" mi"))
+    #expect(DistanceText.text(142) == "142 yds" && DistanceText.text(1760 * 3 + 700) == "3.4 mi")
 
     // On the course, halfway up the hole: from that spot, no tee sentence.
     let t = h7.tee(.mens).coordinate

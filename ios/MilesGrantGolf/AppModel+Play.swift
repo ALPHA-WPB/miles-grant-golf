@@ -46,12 +46,12 @@ extension AppModel {
     /// Scoring is on ("Keep score" pressed or a round started).
     var scoring: Bool { playing }
 
-    // MARK: Yardages (website: shown only within 600 yds)
+    // MARK: Yardages
 
-    private func within600(_ d: Double) -> Int? { d <= 600 ? Int(d.rounded()) : nil }
-    var yardsToPin: Int? { gps.flatMap { within600(Geo.yards($0, hole.green)) } }
-    var yardsToFront: Int? { gps.flatMap { within600(Geo.yards($0, hole.greenFront)) } }
-    var yardsToBack: Int? { gps.flatMap { within600(Geo.yards($0, hole.greenBack)) } }
+    // Owner, 2026-12-13: always show the distance, on the course or not (yards under a mile, miles over; see Dist).
+    var yardsToPin: Int? { gps.map { Int(Geo.yards($0, hole.green).rounded()) } }
+    var yardsToFront: Int? { gps.map { Int(Geo.yards($0, hole.greenFront).rounded()) } }
+    var yardsToBack: Int? { gps.map { Int(Geo.yards($0, hole.greenBack).rounded()) } }
 
     /// "set today", "set yesterday", "set 3 days ago" (website `pinAge`).
     var pinAge: String? {
@@ -82,10 +82,15 @@ extension AppModel {
     /// starts the next one from there.
     func markShot() {
         guard let here = gps else { return }
+        // The first tap starts the round (and its Lock Screen Live Activity), on the course or not.
+        if !playing {
+            beginRound(type: roundType, startingHole: currentHole)
+            Task { await finishStartingRound() }
+        }
         if let from = shotFrom {
             let yards = Int(Geo.yards(from, here).rounded())
             let onCourse = Course.isOnCourse(here) && Course.isOnCourse(from)
-            let toPin: Int? = Course.isOnCourse(here) ? Int(Geo.yards(here, hole.green).rounded()) : nil
+            let toPin: Int? = Int(Geo.yards(here, hole.green).rounded())
             var list = phoneShots[currentHole] ?? []
             list.append(PhoneShot(from: from, to: here, yards: yards))
             phoneShots[currentHole] = list
@@ -97,11 +102,8 @@ extension AppModel {
                 UserDefaults.standard.set(yards, forKey: Self.longestKey())
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            if let toPin, onCourse {
-                speak("Shot \(list.count), \(yards) yards." + (callout.map { " \($0)" } ?? "") + " You are \(toPin) yards from the pin.")
-            } else {
-                speak("Not on the course.")
-            }
+            func said(_ y: Int) -> String { y < 1760 ? "\(y) yards" : String(format: "%.1f miles", Double(y) / 1760) }
+            speak("Shot \(list.count), \(said(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(said(toPin ?? 0)) from the pin.")
         } else {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }

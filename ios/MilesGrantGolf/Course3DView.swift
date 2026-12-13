@@ -205,6 +205,7 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
             let d = simd_distance(eye, node.simdWorldPosition)
             let s = max(0.4, angle * d / width)
             node.simdScale = SIMD3(repeating: s)
+            if node.value(forKey: "mggArc") != nil { node.isHidden = d > 650 }   // ring numbers gone when zoomed right out
         }
     }
 
@@ -647,7 +648,10 @@ struct HoleSceneBuilder {
         let right = SIMD2(-back.y, back.x)          // right-hand side, facing the green from the tee
         let delta = 0.75 * min(0.5, 32 / meters)    // the painted arc runs about 32 m each side of the line
         let p = SIMD2(g.x, g.y) + meters * (cos(delta) * back + sin(delta) * right)
-        let node = billboard(text: "\(Int((meters / 0.9144).rounded()))", sub: nil, width: 3, angle: 0.065)
+        // Small and subtle (owner, 2026-12-13); hidden from far above (scaleLabels).
+        let node = billboard(text: "\(Int((meters / 0.9144).rounded()))", sub: nil, width: 1.6, angle: 0.03)
+        node.opacity = 0.7
+        node.setValue(true, forKey: "mggArc")
         node.position = SCNVector3(Float(p.x), Float(ground(x: p.x, y: p.y) + 2), Float(-p.y))
         return node
     }

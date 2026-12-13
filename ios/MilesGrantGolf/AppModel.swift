@@ -93,9 +93,10 @@ final class AppModel {
 
     var hole: Hole { course.hole(currentHole) ?? course.holes[0] }
 
-    /// Front/middle/back from where you're standing when on the course, otherwise from your tee.
+    /// Front/middle/back from where you're standing (anywhere, owner 2026-12-13: always show the distance),
+    /// otherwise from your tee.
     var yardages: GreenYardages {
-        let spot = location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate
+        let spot = location.coordinate ?? hole.tee(tee).coordinate
         return course.yardages(from: spot, to: hole)
     }
 
@@ -212,6 +213,13 @@ final class AppModel {
     // MARK: Round & scoring
 
     func startRound(type: RoundType, startingHole: Int? = nil) async {
+        beginRound(type: type, startingHole: startingHole)
+        await finishStartingRound()
+    }
+
+    /// The local part of starting a round: fresh card, playing, and the Lock Screen Live Activity requested right
+    /// away (Activity.request only works while the app is in front, which it is when this runs from a tap).
+    func beginRound(type: RoundType, startingHole: Int? = nil) {
         scores = [:]
         putts = [:]
         shots = [:]
@@ -230,6 +238,12 @@ final class AppModel {
         if user == nil { Task { await guestPing("round_start", hole: nil) } }
         UserDefaults.standard.set(Date(), forKey: "roundStartedAt")
         if let w = weather { UserDefaults.standard.set(Self.weatherLine(w), forKey: "roundStartWeather") }
+        saveRound()
+        refreshLiveActivity()
+    }
+
+    /// The network part of starting a round: the account's round, the Watch, push permission.
+    func finishStartingRound() async {
         if user != nil {
             do { round = try await api.createRound(tee: tee, type: type) } catch {
                 // Score on the phone anyway; the round just won't be saved to the account.
@@ -498,7 +512,7 @@ final class AppModel {
 
     /// What the Lock Screen shows right now: hole, par, yardages, score against par, lightning.
     var liveActivityState: RoundActivityAttributes.ContentState {
-        var s = RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.isOnCourse,
+        var s = RoundActivityAttributes.ContentState(hole: hole.number, par: hole.par, yardages: yardages, live: location.coordinate != nil,
                                                      toPar: totalStrokes - parForScoredHoles, holesScored: scores.count,
                                                      lightning: lightningAlert)
         s.shotStarted = shotFrom != nil

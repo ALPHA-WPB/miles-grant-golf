@@ -326,15 +326,15 @@ struct PlayScreen: View {
                     Text(t.unit).font(.system(size: 14, weight: .semibold)).foregroundStyle(MG.cream)
                 } else {
                     Text("—").font(.system(size: 36, weight: .heavy)).foregroundStyle(MG.muted)
-                    Text(model.location.coordinate == nil ? "No GPS" : model.location.isOnCourse ? "off this hole" : "Not on the course")
+                    Text("No GPS")
                         .font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
                         .foregroundStyle(MG.mist)
                 }
                 if model.yardsToFront != nil || model.yardsToBack != nil {
                     HStack(spacing: 4) {
-                        Text("F \(model.yardsToFront.map(String.init) ?? "—")").foregroundStyle(MG.player)
+                        Text("F \(model.yardsToFront.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.player)
                         Text("·").foregroundStyle(MG.mist.opacity(0.5))
-                        Text("B \(model.yardsToBack.map(String.init) ?? "—")").foregroundStyle(MG.mist)
+                        Text("B \(model.yardsToBack.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.mist)
                     }
                     .font(.system(size: 14, weight: .bold))
                 }
@@ -669,13 +669,7 @@ struct TempButton: View {
 }
 
 /// Distances: yards up to 0.999 mile, then miles with one decimal ("1.4 mi").
-enum Dist {
-    static func parts(_ yards: Int) -> (value: String, unit: String, short: String) {
-        if yards < 1760 { return ("\(yards)", "yards", "yds") }
-        return (String(format: "%.1f", Double(yards) / 1760), "miles", "mi")
-    }
-    static func text(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.short)" }
-}
+typealias Dist = DistanceText
 
 /// Compass heading for the wind arrow (true north when available).
 @MainActor
