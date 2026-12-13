@@ -138,12 +138,17 @@ struct RoundLockScreenView: View {
             } else {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 1) {
-                        if state.shotStarted == true {
+                        // What the last tap did, so you know it worked without unlocking (owner's P6).
+                        if let n = state.notice {
+                            Text(n).font(.caption.bold()).foregroundStyle(gold).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        if state.shotStarted == true, state.notice == nil || state.lastShot == nil {
                             Text("This shot so far").font(.caption2).foregroundStyle(cream.opacity(0.7))
                             Text("\(state.shotSoFar ?? 0) yds").font(.headline.monospacedDigit()).foregroundStyle(cream)
                         } else if let l = state.lastShot {
                             Text("Last shot").font(.caption2).foregroundStyle(cream.opacity(0.7))
-                            Text("\(l) yds").font(.headline.monospacedDigit()).foregroundStyle(cream)
+                            Text("\(l) yds" + (state.lastToPin.map { " · \($0) to pin" } ?? ""))
+                                .font(.headline.monospacedDigit()).foregroundStyle(cream).lineLimit(1).minimumScaleFactor(0.7)
                         } else {
                             Text("F \(state.front) · B \(state.back)").font(.caption.monospacedDigit()).foregroundStyle(cream.opacity(0.8))
                         }

@@ -68,6 +68,10 @@ final class AppModel {
     var onHoleScreen = false
     /// Where "Tap before swing" was pressed; nil when no shot is in progress.
     var shotFrom: Coordinate?
+    /// The Lock Screen's confirmation of the last shot-button tap (owner's P6), and when it was made.
+    var shotNotice: (text: String, at: Date)?
+    /// Where and when the shot button last took a spot, to ignore a double tap (10 s and 5 yds).
+    var lastMark: (spot: Coordinate, at: Date)?
     /// Shots measured on the phone, by hole (tap before swing, tap at ball).
     var phoneShots: [Int: [PhoneShot]] = [:]
     /// The big distance card after a shot (closes itself after 7 s).
@@ -534,6 +538,9 @@ final class AppModel {
         s.shotStarted = shotFrom != nil
         if let from = shotFrom, let here = gps { s.shotSoFar = Int(Geo.yards(from, here).rounded()) }
         s.lastShot = holeShots.last?.yards
+        if let last = phoneShots[currentHole]?.last { s.lastToPin = Int(Geo.yards(last.to, hole.green).rounded()) }
+        // The tap's confirmation stays up for a minute.
+        if let n = shotNotice, Date().timeIntervalSince(n.at) < 60 { s.notice = n.text }
         if let w = wind {
             s.windMph = Int(w.mph.rounded())
             s.windArrow = w.arrowDegrees(heading: Geo.bearing(location.isOnCourse ? location.coordinate! : hole.tee(tee).coordinate, hole.green))
