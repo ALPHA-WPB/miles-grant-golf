@@ -46,7 +46,7 @@ export default function Instructions({ onClose }) {
           ))}
         </div>
         <p style={{textAlign:"center", fontSize:13, color:"#c8d8cc", marginTop:14, lineHeight:1.5}}>
-          Tap <b>? Help</b> at the top right to see this again. Unofficial app, not affiliated with Miles Grant Country Club. Made free by a member, for members.
+          Tap <b>? Help</b> at the top right to see this again. Unofficial app, not affiliated with Miles Grant Country Club. Created by a member's son. Free for all members and guests.
         </p>
         <button onClick={onClose}
           style={{width:"100%", marginTop:16, padding:"18px", borderRadius:16, border:"none", background:"#d4af37", color:"#000", fontWeight:900, fontSize:24, cursor:"pointer", fontFamily:"'Inter',sans-serif", letterSpacing:"0.03em"}}>

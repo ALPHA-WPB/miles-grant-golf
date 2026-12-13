@@ -70,7 +70,7 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 ${body}
 </main>
 <footer>
-<p>Miles Grant Golf is a free app made by a Miles Grant member. It is unofficial: it is not made by, endorsed by or affiliated with Miles Grant Country Club. Yardages come from the scorecard.</p>
+<p>Miles Grant Golf was created by a Miles Grant member's son, free for all members and guests. It is unofficial: it is not made by, endorsed by or affiliated with Miles Grant Country Club. Yardages come from the scorecard.</p>
 <p><a href="/">Open the app</a> · <a href="/course/">Course guide</a></p>
 </footer>
 </body>
@@ -97,7 +97,7 @@ export function buildSeo(today = new Date().toISOString().slice(0, 10)) {
     ["What is par at Miles Grant?", `Par is ${par}: ${count(3)} par 3s, ${count(4)} par 4s and ${count(5)} par 5s.`],
     ["Which is the hardest hole at Miles Grant?", `By handicap, hole ${hardest.number}: a par ${hardest.par} of ${hardest.tees.champ.yards} yards from the Blue tees. The easiest by handicap is hole ${easiest.number}, a par ${easiest.par} of ${easiest.tees.champ.yards} yards.`],
     ["Which are the longest and shortest holes?", `The longest is hole ${longest.number} (par ${longest.par}, ${longest.tees.champ.yards} yards from the Blue tees). The shortest is hole ${shortest.number} (par ${shortest.par}, ${shortest.tees.champ.yards} yards).`],
-    ["Is this the official Miles Grant Country Club app?", `No. It is an unofficial app made by a member for other members and their guests. It is not made by or affiliated with the club.`],
+    ["Is this the official Miles Grant Country Club app?", `No. It is an unofficial app created by a member's son, free for all members and guests. It is not made by or affiliated with the club.`],
     ["Do I need an account?", `No. You can play as a guest. A free account saves your rounds and puts you on the leaderboard.`],
   ];
   out.push({

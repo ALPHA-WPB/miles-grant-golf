@@ -26,7 +26,7 @@ export default function About() {
         );
       })}
       <p style={{ fontSize: 14, color: "#7a9e84", textAlign: "center", lineHeight: 1.5, marginTop: 4 }}>
-        Free for Miles Grant members. Unofficial: not made by Miles Grant Country Club.
+        Created by a member's son. Free for all members and guests. Unofficial: not made by Miles Grant Country Club.
       </p>
     </div>
   );
