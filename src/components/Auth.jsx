@@ -40,6 +40,9 @@ const css = `
   .mg-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; }
   .mg-input { width: 100%; min-height: 2.9rem; border-radius: .55rem; border: 1px solid #eae2cc66; background: #10170ee0; color: #fcf8ef; padding: 0 .9rem; font-size: 16px; }
   .mg-input::placeholder { color: #a9b29c; }
+  .mg-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+  .mg-actions .mg-choice button { padding-inline: .5rem; background: #1d251ac9; color: #fcf8ef; border-color: #eae2cc66; }
+  .mg-actions .mg-choice button[aria-pressed="true"] { background: #efd099; color: #1a1f14; border-color: #efd099; }
   .mg-ver { font-size: .7rem; color: #cfc8b6; margin-top: .35rem; }
   @media (hover:hover) { .mg-open button:hover { filter: brightness(1.1); } }
   @media (max-height:600px) { .mg-brand { margin: .8rem 0 .3rem; } .mg-logo { font-size: 3.6rem; } }
@@ -96,11 +99,22 @@ function useOpeningScene(canvasRef, imgRef) {
   }, [canvasRef, imgRef]);
 }
 
+/** Miles Grant member or guest, two buttons (owner, 2026-12-13). Also used by the one-time question after Google/Apple sign-up. */
+export function MemberGuestChoice({ value, onChange, disabled }) {
+  return (
+    <div className="mg-choice" role="group" aria-label="Member or guest">
+      <button type="button" aria-pressed={value === 'member'} disabled={disabled} onClick={() => onChange('member')}>Member</button>
+      <button type="button" aria-pressed={value === 'guest'} disabled={disabled} onClick={() => onChange('guest')}>Guest</button>
+    </div>
+  );
+}
+
 function EmailSignIn({ onBack, onDone, playDriver }) {
   const [mode, setMode] = useState('signin'); // signin | register | forgot | reset
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [playerType, setPlayerType] = useState(null); // 'member' | 'guest', asked at sign-up
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -112,9 +126,11 @@ function EmailSignIn({ onBack, onDone, playDriver }) {
       if (mode === 'forgot') {
         await api('/api/auth/password/reset-request', { method: 'POST', body: { email } });
         setMode('reset'); setMsg('If that email has an account, a 6-digit code is on its way.');
+      } else if (mode === 'register' && !playerType) {
+        setMsg('Are you a Miles Grant member or a guest?');
       } else {
         const path = mode === 'register' ? 'register' : mode === 'reset' ? 'reset' : 'login';
-        const body = mode === 'register' ? { email, password, name } : mode === 'reset' ? { email, code, password } : { email, password };
+        const body = mode === 'register' ? { email, password, name, playerType } : mode === 'reset' ? { email, code, password } : { email, password };
         await api(`/api/auth/password/${path}`, { method: 'POST', body });
         playDriver();
         onDone();
@@ -131,6 +147,7 @@ function EmailSignIn({ onBack, onDone, playDriver }) {
     <form onSubmit={submit} className="mg-actions" aria-label={title}>
       <p className="mg-status" role="status">{msg || title}</p>
       {mode === 'register' && <input className="mg-input" placeholder="Your name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />}
+      {mode === 'register' && <MemberGuestChoice value={playerType} onChange={setPlayerType} />}
       <input className="mg-input" type="email" required placeholder="Email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} />
       {mode === 'reset' && <input className="mg-input" inputMode="numeric" required placeholder="6-digit code" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} />}
       {mode !== 'forgot' && <input className="mg-input" type="password" required minLength={mode === 'signin' ? undefined : 8}

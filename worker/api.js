@@ -1,4 +1,4 @@
-import { ADMIN_EMAILS, now, json, error, missingSchema } from './util.js';
+import { now, json, error, missingSchema, isAdmin } from './util.js';
 
 const NINE = ['front9', 'back9', 'nine'];
 const ROUND_TYPES = ['open', 'all18', 'front9', 'back9', 'nine', 'partial'];
@@ -72,17 +72,75 @@ export async function upsertScore(request, env, user) {
        ON CONFLICT (round_player_id, hole_number) DO UPDATE SET strokes = excluded.strokes, updated_at = excluded.updated_at`
     ).bind(crypto.randomUUID(), roundPlayerId, hole, s, t).run();
   }
+  await touchRound(env, roundPlayerId, t);
   return json(await env.DB.prepare(`SELECT * FROM scores WHERE round_player_id = ? AND hole_number = ?`).bind(roundPlayerId, hole).first());
+}
+
+/** A score is activity: it keeps the round open, and reopens one the server closed after 2 idle hours. */
+async function touchRound(env, roundPlayerId, t) {
+  try {
+    await env.DB.prepare(
+      `UPDATE rounds SET updated_at = ?,
+         status = CASE WHEN closed_by = 'auto' THEN 'in_progress' ELSE status END,
+         end_time = CASE WHEN closed_by = 'auto' THEN NULL ELSE end_time END,
+         closed_by = NULL
+       WHERE id = (SELECT round_id FROM round_players WHERE id = ?)`
+    ).bind(t, roundPlayerId).run();
+  } catch (e) {
+    if (!missingSchema(e)) throw e;
+    await env.DB.prepare(`UPDATE rounds SET updated_at = ? WHERE id = (SELECT round_id FROM round_players WHERE id = ?)`).bind(t, roundPlayerId).run();
+  }
+}
+
+export const IDLE_CLOSE_MS = 2 * 3600 * 1000; // owner (2026-12-13): close a round nobody has touched for 2 hours
+
+/** Pure: the round type from the holes that have a score, same rule as the app's "End round". */
+export function roundTypeFor(holes) {
+  const h = [...new Set(holes)].filter(n => n >= 1 && n <= 18);
+  if (h.length === 18) return 'all18';
+  if (h.length === 9) return h.every(n => n <= 9) ? 'front9' : h.every(n => n >= 10) ? 'back9' : 'nine';
+  return 'partial';
+}
+
+/**
+ * Cron: rounds still "in progress" with no score and no other change for 2 hours are closed.
+ * With scores they count as completed rounds (typed by the holes scored, ending at the last score);
+ * without any score they become 'abandoned' and show nowhere.
+ */
+export async function autoCloseRounds(env, nowMs = Date.now()) {
+  const cutoff = new Date(nowMs - IDLE_CLOSE_MS).toISOString();
+  const { results } = await env.DB.prepare(
+    `SELECT r.id, MAX(COALESCE(r.updated_at, r.start_time), COALESCE(r.start_time, ''), COALESCE(MAX(s.updated_at), '')) AS last_activity,
+            GROUP_CONCAT(CASE WHEN s.strokes > 0 THEN s.hole_number END) AS holes
+     FROM rounds r LEFT JOIN round_players rp ON rp.round_id = r.id LEFT JOIN scores s ON s.round_player_id = rp.id
+     WHERE r.status = 'in_progress' GROUP BY r.id HAVING last_activity < ? LIMIT 500`
+  ).bind(cutoff).all();
+  if (!results.length) return 0;
+  const t = new Date(nowMs).toISOString();
+  await env.DB.batch(results.map(r => {
+    const holes = String(r.holes || '').split(',').filter(Boolean).map(Number);
+    return holes.length
+      ? env.DB.prepare(`UPDATE rounds SET status = 'completed', closed_by = 'auto', round_type = ?, end_time = ?, updated_at = ? WHERE id = ? AND status = 'in_progress'`)
+        .bind(roundTypeFor(holes), r.last_activity, t, r.id)
+      : env.DB.prepare(`UPDATE rounds SET status = 'abandoned', closed_by = 'auto', end_time = ?, updated_at = ? WHERE id = ? AND status = 'in_progress'`)
+        .bind(r.last_activity, t, r.id);
+  }));
+  return results.length;
 }
 
 export async function finalizeRound(request, env, user, roundId) {
   const { roundType } = await readJson(request);
   const t = now();
   const type = ROUND_TYPES.includes(roundType) ? roundType : null;
-  const r = await env.DB.prepare(
-    `UPDATE rounds SET status = 'completed', end_time = ?, updated_at = ?, round_type = COALESCE(?, round_type)
-     WHERE id = ? AND creator_id = ?`
-  ).bind(t, t, type, roundId, user.id).run();
+  const sql = clear => `UPDATE rounds SET status = 'completed',${clear ? ' closed_by = NULL,' : ''} end_time = ?, updated_at = ?, round_type = COALESCE(?, round_type)
+     WHERE id = ? AND creator_id = ?`;
+  let r;
+  try {
+    r = await env.DB.prepare(sql(true)).bind(t, t, type, roundId, user.id).run();
+  } catch (e) {
+    if (!missingSchema(e)) throw e; // before migrations/0006
+    r = await env.DB.prepare(sql(false)).bind(t, t, type, roundId, user.id).run();
+  }
   if (!r.meta.changes) return error(404, 'Round not found');
   return json({ ok: true });
 }
@@ -145,9 +203,12 @@ export async function leaderboard(env) {
 }
 
 export async function adminUsers(env, user) {
-  if (!ADMIN_EMAILS.includes(user.email.toLowerCase())) return error(403, 'Admins only');
+  if (!isAdmin(user)) return error(403, 'Admins only');
   const { results } = await env.DB.prepare(
-    `SELECT id, full_name, email, created_at, updated_at FROM users ORDER BY created_at DESC`
+    `SELECT * FROM users ORDER BY created_at DESC`
   ).all();
-  return json(results);
+  return json(results.map(u => ({
+    id: u.id, full_name: u.full_name, email: u.email, created_at: u.created_at, updated_at: u.updated_at,
+    player_type: u.player_type || null, is_admin: isAdmin(u),
+  })));
 }

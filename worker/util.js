@@ -55,6 +55,16 @@ export function escapeHtml(s) {
 
 export const isAdmin = user => ADMIN_EMAILS.includes(String(user?.email || '').toLowerCase());
 
+/** Ids of admin accounts, so admin stats can leave the admins' own play out (owner, 2026-12-13). */
+export async function adminIds(env) {
+  const marks = ADMIN_EMAILS.map(() => '?').join(',');
+  const { results } = await env.DB.prepare(`SELECT id FROM users WHERE lower(email) IN (${marks})`).bind(...ADMIN_EMAILS).all();
+  return results.map(r => r.id);
+}
+
+/** SQL "AND col NOT IN (...)" for a list of ids (ids are server-made UUIDs; still bound, not pasted). */
+export const notIn = (col, ids) => (ids.length ? { sql: ` AND ${col} NOT IN (${ids.map(() => '?').join(',')})`, binds: ids } : { sql: '', binds: [] });
+
 export async function readJson(request) {
   try { return await request.json(); } catch { return {}; }
 }

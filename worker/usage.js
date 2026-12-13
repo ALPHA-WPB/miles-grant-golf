@@ -1,6 +1,6 @@
 // Anonymous usage: on-course GPS points for the admin heat map, feature-use counts, and the admin members list.
 // Nothing here stores a name, email or device id with a point or event (see Privacy & Terms, "Usage map").
-import { now, json, error, readJson, isAdmin, missingSchema } from './util.js';
+import { now, json, error, readJson, isAdmin, missingSchema, notIn } from './util.js';
 
 export const COURSE_BOX = { s: 27.140, n: 27.156, w: -80.190, e: -80.166 };
 const EVENT_NAME = /^[a-z0-9_.:-]{1,40}$/;
@@ -32,7 +32,9 @@ export function cleanEvents(events) {
 /** POST /api/usage {points:[{lat,lng,hole}], events:[{name,hole?}], appVersion?} — auth optional. */
 export async function postUsage(request, env, user) {
   const body = await readJson(request);
-  const points = cleanPoints(body.points), events = cleanEvents(body.events);
+  // Admins' own use is not counted (owner, 2026-12-13: "see true usage"); their last-seen still updates.
+  const counted = !isAdmin(user);
+  const points = counted ? cleanPoints(body.points) : [], events = counted ? cleanEvents(body.events) : [];
   const member = user ? 1 : 0, ver = String(body.appVersion || '').slice(0, 20) || null;
   const stmts = [
     ...points.map(p => env.DB.prepare(`INSERT INTO usage_points (hole, lat, lng, member) VALUES (?, ?, ?, ?)`).bind(p.hole, p.lat, p.lng, member)),
@@ -78,7 +80,8 @@ export async function adminHeatmap(env, user, url) {
 export async function adminMembers(env, user) {
   if (!isAdmin(user)) return error(403, 'Admins only');
   const q = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results; } catch (e) { if (missingSchema(e)) return []; throw e; } };
-  let users = await q(`SELECT id, full_name, email, created_at, last_seen_at FROM users ORDER BY created_at DESC`);
+  let users = await q(`SELECT id, full_name, email, created_at, last_seen_at, player_type FROM users ORDER BY created_at DESC`);
+  if (!users.length) users = await q(`SELECT id, full_name, email, created_at, last_seen_at FROM users ORDER BY created_at DESC`);
   if (!users.length) users = await q(`SELECT id, full_name, email, created_at FROM users ORDER BY created_at DESC`);
   const rounds = await q(
     `SELECT rp.user_id, COUNT(DISTINCT r.id) AS rounds, SUM(r.status = 'completed') AS completed, MAX(r.start_time) AS last_played
@@ -94,6 +97,7 @@ export async function adminMembers(env, user) {
   const R = by(rounds), S = by(strokes), M = by(methods), D = by(devices), F = by(friends), P = new Set(pw.map(r => r.id));
   return json(users.map(u => ({
     id: u.id, name: u.full_name, email: u.email, joined: u.created_at,
+    player_type: u.player_type || null, is_admin: isAdmin(u),
     last_seen: [u.last_seen_at, R[u.id]?.last_played].filter(Boolean).sort().pop() || null,
     sign_in: [...(M[u.id]?.providers?.split(',') || []), ...(P.has(u.id) ? ['password'] : [])],
     rounds: R[u.id]?.rounds || 0, rounds_completed: R[u.id]?.completed || 0, last_played: R[u.id]?.last_played || null,
@@ -105,27 +109,30 @@ export async function adminMembers(env, user) {
 }
 
 /** Extra numbers merged into /api/admin/stats. */
-export async function usageStats(env) {
+export async function usageStats(env, admins = []) {
   const q = async (sql, ...b) => { try { return (await env.DB.prepare(sql).bind(...b).all()).results; } catch (e) { if (missingSchema(e)) return []; throw e; } };
+  // Rounds that had no admin in them; admins themselves are left out of every count below.
+  const nonAdminRound = admins.length ? ` AND NOT EXISTS (SELECT 1 FROM round_players xa WHERE xa.round_id = r.id AND xa.user_id IN (${admins.map(() => '?').join(',')}))` : '';
+  const nu = notIn('u.id', admins), nrp = notIn('user_id', admins), ns = notIn('rp.user_id', admins);
   const since30 = new Date(Date.now() - 30 * 864e5).toISOString();
   const since7 = new Date(Date.now() - 7 * 864e5).toISOString();
   const busiestHoles = await q(
     `SELECT hole, COUNT(*) AS n FROM (
        SELECT hole FROM usage_points WHERE hole IS NOT NULL AND created_at > ?
        UNION ALL SELECT hole FROM guest_events WHERE event = 'hole' AND hole IS NOT NULL AND created_at > ?
-       UNION ALL SELECT s.hole_number FROM scores s WHERE s.created_at > ?)
-     GROUP BY hole ORDER BY n DESC`, since30, since30, since30);
+       UNION ALL SELECT s.hole_number FROM scores s JOIN round_players rp ON rp.id = s.round_player_id WHERE s.created_at > ?${ns.sql})
+     GROUP BY hole ORDER BY n DESC`, since30, since30, since30, ...ns.binds);
   const features = await q(`SELECT name, COUNT(*) AS uses, SUM(member) AS by_members FROM usage_events WHERE created_at > ? GROUP BY name ORDER BY uses DESC LIMIT 40`, since30);
   const weekdays = await q(
-    `SELECT CAST(strftime('%w', datetime(start_time, '-5 hours')) AS INTEGER) AS weekday, COUNT(*) AS rounds FROM rounds WHERE start_time > ? GROUP BY 1 ORDER BY 1`,
-    new Date(Date.now() - 90 * 864e5).toISOString());
+    `SELECT CAST(strftime('%w', datetime(start_time, '-5 hours')) AS INTEGER) AS weekday, COUNT(*) AS rounds FROM rounds r WHERE start_time > ?${nonAdminRound} GROUP BY 1 ORDER BY 1`,
+    new Date(Date.now() - 90 * 864e5).toISOString(), ...admins);
   const duration = await q(
-    `SELECT ROUND(AVG((julianday(end_time) - julianday(start_time)) * 1440)) AS minutes, COUNT(*) AS n FROM rounds
-     WHERE status = 'completed' AND end_time IS NOT NULL AND (julianday(end_time) - julianday(start_time)) * 1440 BETWEEN 20 AND 420`);
+    `SELECT ROUND(AVG((julianday(end_time) - julianday(start_time)) * 1440)) AS minutes, COUNT(*) AS n FROM rounds r
+     WHERE status = 'completed' AND end_time IS NOT NULL AND (julianday(end_time) - julianday(start_time)) * 1440 BETWEEN 20 AND 420${nonAdminRound}`, ...admins);
   const active = await q(
-    `SELECT SUM(x > ?) AS d7, COUNT(*) AS d30 FROM (SELECT MAX(COALESCE(u.last_seen_at, '')) AS x FROM users u WHERE COALESCE(u.last_seen_at, '') > ? GROUP BY u.id)`, since7, since30);
-  const repeat = await q(`SELECT SUM(n > 1) AS repeat_players, COUNT(*) AS players FROM (SELECT user_id, COUNT(*) AS n FROM round_players GROUP BY user_id)`);
-  const status = await q(`SELECT status, COUNT(*) AS n FROM rounds GROUP BY status`);
+    `SELECT SUM(x > ?) AS d7, COUNT(*) AS d30 FROM (SELECT MAX(COALESCE(u.last_seen_at, '')) AS x FROM users u WHERE COALESCE(u.last_seen_at, '') > ?${nu.sql} GROUP BY u.id)`, since7, since30, ...nu.binds);
+  const repeat = await q(`SELECT SUM(n > 1) AS repeat_players, COUNT(*) AS players FROM (SELECT user_id, COUNT(*) AS n FROM round_players WHERE 1${nrp.sql} GROUP BY user_id)`, ...nrp.binds);
+  const status = await q(`SELECT status, COUNT(*) AS n FROM rounds r WHERE 1${nonAdminRound} GROUP BY status`, ...admins);
   const points = await q(`SELECT COUNT(*) AS n FROM usage_points`);
   return {
     busiest_holes_30d: busiestHoles,

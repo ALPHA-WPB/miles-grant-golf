@@ -1,5 +1,5 @@
 // Admin screen data (Me > Admin in the app) and the admin's once-a-day digest push.
-import { ADMIN_EMAILS, now, json, error, isAdmin, missingSchema } from './util.js';
+import { ADMIN_EMAILS, now, json, error, isAdmin, missingSchema, adminIds, notIn } from './util.js';
 import { sendPlain } from './push.js';
 import { usageStats } from './usage.js';
 
@@ -38,10 +38,13 @@ export async function adminStats(env, user) {
   const nowMs = Date.now();
   const since90 = new Date(nowMs - 90 * 864e5).toISOString();
   const since30 = new Date(nowMs - 30 * 864e5).toISOString();
+  // Admins' own accounts and play are left out of every number here (owner, 2026-12-13: "true usage").
+  const admins = await adminIds(env);
+  const nu = notIn('id', admins), nrp = notIn('rp.user_id', admins), nd = notIn('user_id', admins);
 
-  const users = await all(env, `SELECT created_at FROM users`);
+  const users = await all(env, `SELECT created_at FROM users WHERE 1${nu.sql}`, ...nu.binds);
   const memberRounds = await all(env,
-    `SELECT r.start_time, r.status, rp.user_id FROM rounds r JOIN round_players rp ON rp.round_id = r.id WHERE r.start_time > ?`, since90);
+    `SELECT r.start_time, r.status, rp.user_id FROM rounds r JOIN round_players rp ON rp.round_id = r.id WHERE r.start_time > ?${nrp.sql}`, since90, ...nrp.binds);
   const guestStarts = await all(env, `SELECT device_id, created_at FROM guest_events WHERE event = 'round_start' AND created_at > ?`, since90);
   const t = s => Date.parse(s);
 
@@ -60,24 +63,27 @@ export async function adminStats(env, user) {
   const holeAvg = await all(env,
     `SELECT s.hole_number AS hole, ROUND(AVG(s.strokes), 2) AS avg_strokes, COUNT(*) AS scores
      FROM scores s JOIN round_players rp ON rp.id = s.round_player_id JOIN rounds r ON r.id = rp.round_id
-     WHERE r.status = 'completed' AND s.strokes > 0 GROUP BY s.hole_number ORDER BY s.hole_number`);
-  const providers = await all(env, `SELECT provider, COUNT(DISTINCT user_id) AS users FROM identities GROUP BY provider`);
-  const password = await first(env, `SELECT COUNT(*) AS n FROM users WHERE password_hash IS NOT NULL`);
-  const devices = await first(env, `SELECT COUNT(*) AS total, SUM(alerts_enabled) AS alerts_on FROM push_devices`);
-  const appVersions = await all(env, `SELECT COALESCE(app_version, '?') AS version, COUNT(*) AS devices FROM push_devices GROUP BY 1 ORDER BY 2 DESC LIMIT 10`);
-  const osVersions = await all(env, `SELECT COALESCE(os_version, '?') AS version, COUNT(*) AS devices FROM push_devices GROUP BY 1 ORDER BY 2 DESC LIMIT 10`);
+     WHERE r.status = 'completed' AND s.strokes > 0${nrp.sql} GROUP BY s.hole_number ORDER BY s.hole_number`, ...nrp.binds);
+  const providers = await all(env, `SELECT provider, COUNT(DISTINCT user_id) AS users FROM identities WHERE 1${nd.sql} GROUP BY provider`, ...nd.binds);
+  const password = await first(env, `SELECT COUNT(*) AS n FROM users WHERE password_hash IS NOT NULL${nu.sql}`, ...nu.binds);
+  const devices = await first(env, `SELECT COUNT(*) AS total, SUM(alerts_enabled) AS alerts_on FROM push_devices WHERE (user_id IS NULL OR 1${nd.sql})`, ...nd.binds);
+  const appVersions = await all(env, `SELECT COALESCE(app_version, '?') AS version, COUNT(*) AS devices FROM push_devices WHERE (user_id IS NULL OR 1${nd.sql}) GROUP BY 1 ORDER BY 2 DESC LIMIT 10`, ...nd.binds);
+  const osVersions = await all(env, `SELECT COALESCE(os_version, '?') AS version, COUNT(*) AS devices FROM push_devices WHERE (user_id IS NULL OR 1${nd.sql}) GROUP BY 1 ORDER BY 2 DESC LIMIT 10`, ...nd.binds);
   const guests30 = await first(env, `SELECT COUNT(DISTINCT device_id) AS devices, SUM(event = 'round_start') AS rounds FROM guest_events WHERE created_at > ?`, since30);
   const members30 = await first(env,
-    `SELECT COUNT(DISTINCT rp.user_id) AS players, COUNT(*) AS rounds FROM rounds r JOIN round_players rp ON rp.round_id = r.id WHERE r.start_time > ?`, since30);
-  const completed = await first(env, `SELECT COUNT(*) AS n FROM rounds WHERE status = 'completed'`);
+    `SELECT COUNT(DISTINCT rp.user_id) AS players, COUNT(*) AS rounds FROM rounds r JOIN round_players rp ON rp.round_id = r.id WHERE r.start_time > ?${nrp.sql}`, since30, ...nrp.binds);
+  const withAdmin = admins.length ? ` AND NOT EXISTS (SELECT 1 FROM round_players rp WHERE rp.round_id = r.id AND rp.user_id IN (${admins.map(() => '?').join(',')}))` : '';
+  const completed = await first(env, `SELECT COUNT(*) AS n FROM rounds r WHERE status = 'completed'${withAdmin}`, ...admins);
   const pendingPins = await first(env, `SELECT COUNT(*) AS n FROM pin_requests WHERE status = 'pending'`);
   const unread = await first(env, `SELECT COUNT(*) AS n FROM contact_messages WHERE read_at IS NULL`);
+  const types = await all(env, `SELECT COALESCE(player_type, 'unknown') AS type, COUNT(*) AS n FROM users WHERE 1${nu.sql} GROUP BY 1`, ...nu.binds);
   const today = etDate(nowMs);
 
   return json({
     generated_at: now(),
     users: { total: users.length, today: users.filter(u => etDate(t(u.created_at)) === today).length,
-      signups_by_week: bucket(users.map(u => t(u.created_at)), weekKey).slice(-12) },
+      signups_by_week: bucket(users.map(u => t(u.created_at)), weekKey).slice(-12),
+      by_type: Object.fromEntries(types.map(r => [r.type, r.n])) },
     players_by_week: Object.entries(playersByWeek).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-12)
       .map(([week, v]) => ({ week, members: v.members.size, guests: v.guests.size })),
     rounds_by_day: Object.entries(roundsByDay).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, ...v })),
@@ -92,7 +98,8 @@ export async function adminStats(env, user) {
     os_versions: osVersions,
     pending_pin_requests: pendingPins?.n || 0,
     unread_messages: unread?.n || 0,
-    ...(await usageStats(env)),
+    admins_excluded: admins.length,
+    ...(await usageStats(env, admins)),
   });
 }
 
@@ -143,9 +150,10 @@ export async function maybeSendDigest(env, nowMs = Date.now()) {
 
   const since = new Date(nowMs - 26 * 3600 * 1000).toISOString();
   const isToday = s => etDate(Date.parse(s)) === today;
-  const users = await all(env, `SELECT full_name, created_at FROM users`);
+  const admins = await adminIds(env), nu = notIn('u.id', admins);
+  const users = await all(env, `SELECT full_name, created_at FROM users u WHERE 1${nu.sql}`, ...nu.binds);
   const played = await all(env,
-    `SELECT DISTINCT u.full_name, r.start_time FROM rounds r JOIN round_players rp ON rp.round_id = r.id JOIN users u ON u.id = rp.user_id WHERE r.start_time > ?`, since);
+    `SELECT DISTINCT u.full_name, r.start_time FROM rounds r JOIN round_players rp ON rp.round_id = r.id JOIN users u ON u.id = rp.user_id WHERE r.start_time > ?${nu.sql}`, since, ...nu.binds);
   const guests = await all(env, `SELECT created_at FROM guest_events WHERE event = 'round_start' AND created_at > ?`, since);
   const body = digestText({
     totalUsers: users.length,

@@ -6,7 +6,10 @@ import { startSession, sessionJson } from './auth.js';
 const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
 const ITERATIONS = 100000; // the most PBKDF2 iterations Workers allow
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
-const publicUser = u => ({ id: u.id, email: u.email, full_name: u.full_name, avatar_url: u.avatar_url, created_at: u.created_at });
+const publicUser = u => ({ id: u.id, email: u.email, full_name: u.full_name, avatar_url: u.avatar_url, created_at: u.created_at, player_type: u.player_type || null });
+
+/** 'member' (Miles Grant member) or 'guest'; anything else is null (not answered). */
+export const playerType = v => (v === 'member' || v === 'guest' ? v : null);
 
 // ---- Passwords ----
 
@@ -36,9 +39,10 @@ export const passwordProblem = p =>
   : p.length > 200 ? 'That password is too long.' : null;
 
 export async function passwordRegister(request, env, ctx, onNewUser) {
-  const { email, password, name } = await readJson(request);
+  const { email, password, name, playerType: pt } = await readJson(request);
   const e = String(email || '').toLowerCase().trim();
   if (!EMAIL_RE.test(e)) return error(400, 'Enter a valid email address.');
+  const type = playerType(pt);
   const bad = passwordProblem(password);
   if (bad) return error(400, bad);
   const fullName = String(name || '').trim().slice(0, 80) || e.split('@')[0];
@@ -50,10 +54,12 @@ export async function passwordRegister(request, env, ctx, onNewUser) {
     if (existing.password_hash) return error(409, 'That email already has an account. Sign in instead.');
     await env.DB.prepare(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`).bind(hash, now(), existing.id).run();
     user = existing;
+    if (type && !existing.player_type) user = { ...existing, player_type: await savePlayerType(env, existing.id, type) };
   } else {
-    user = { id: crypto.randomUUID(), email: e, full_name: fullName, avatar_url: null, created_at: now() };
+    user = { id: crypto.randomUUID(), email: e, full_name: fullName, avatar_url: null, created_at: now(), player_type: type };
     await env.DB.prepare(`INSERT INTO users (id, email, full_name, password_hash) VALUES (?, ?, ?, ?)`)
       .bind(user.id, e, fullName, hash).run();
+    if (type) await savePlayerType(env, user.id, type);
     ctx.waitUntil(onNewUser(user).catch(err => console.error('signup alert failed', err)));
   }
   { const token = await startSession(env, user.id, 'password'); return sessionJson(token, { token, user: publicUser(user) }); }
@@ -132,6 +138,23 @@ export async function putSettings(request, env, user) {
   for (const k of SETTING_KEYS) if (typeof body[k] === 'boolean') next[k] = body[k];
   await env.DB.prepare(`UPDATE users SET settings = ?, updated_at = ? WHERE id = ?`).bind(JSON.stringify(next), now(), user.id).run();
   return json(next);
+}
+
+// ---- Member or guest (asked at sign-up; Google/Apple sign-ups are asked once right after) ----
+
+async function savePlayerType(env, userId, type) {
+  try {
+    await env.DB.prepare(`UPDATE users SET player_type = ?, updated_at = ? WHERE id = ?`).bind(type, now(), userId).run();
+    return type;
+  } catch (e) { if (missingSchema(e)) return null; throw e; }
+}
+
+/** PUT /api/me/player-type {playerType: 'member' | 'guest'} */
+export async function putPlayerType(request, env, user) {
+  const type = playerType((await readJson(request)).playerType);
+  if (!type) return error(400, "Choose 'member' or 'guest'.");
+  await savePlayerType(env, user.id, type);
+  return json({ ok: true, player_type: type });
 }
 
 // ---- Friends (compare scores; no playing together) ----

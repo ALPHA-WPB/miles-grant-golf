@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-rotate";
 import { authService } from "./services/authService";
+import PlayerTypePrompt from "./components/PlayerTypePrompt";
 import { roundService } from "./services/roundService";
 import Auth from "./components/Auth";
 import Instructions from "./components/Instructions";
@@ -2255,6 +2256,7 @@ export default function App() {
       <MainApp user={user} profile={profile} onProfileUpdate={setProfile} onShowInstructions={openInstructions} />
       <LightningBanner />
       {instructionsOverlay}
+      {!user.player_type && !showInstructions && <PlayerTypePrompt onDone={t => setUser(u => ({ ...u, player_type: t }))} />}
     </>
   );
 
