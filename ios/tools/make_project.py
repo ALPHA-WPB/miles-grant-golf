@@ -94,6 +94,9 @@ ios = {
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.sports",
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": location_text,
     "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",  # round in progress on the Lock Screen
+    # MGGKit links CoreMotion, so Apple requires this even though the iPhone no longer moves the 3D view by tilt
+    # (ITMS-90683 on build 202612132300). Config/iOS-Info.plist carries the same text.
+    "INFOPLIST_KEY_NSMotionUsageDescription": "MG GOLF uses your phone's motion sensors only to support swing and shot features during a round. Nothing is recorded or sent anywhere.",
     "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
     "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
