@@ -39,7 +39,7 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 - [ ] 3. Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
 - [ ] 4. Bunkers: proper lips, sand texture, rake lines.
 - [ ] 5. Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
-- [ ] 6. Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
+- [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [ ] 7. Greens: fringe, a real cup, the flag's shadow, subtle sheen.
 - [ ] 8. Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
@@ -47,3 +47,4 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 ## Log
 
 - 2026-12-13: loop started. Ground strips: about 17 cm a pixel instead of 30 cm near the hole.
+- 2026-12-13: sky dome with clouds (cube map, 1.5 MB) and the real sun position (MGGKit SunPosition, tested). Hole 18 in 3D: 276 MB footprint, 316 MB peak.
