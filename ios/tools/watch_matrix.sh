@@ -12,8 +12,8 @@ cd "$(dirname "$0")/.."
 
 DERIVED="${MGG_DERIVED_DATA:-/Volumes/MGGDev/DerivedData}"
 OUT="AppStore/watch-matrix"
-SCREENS=(tee moving stopped atball green card scorecard map map-sat map-3d round round-idle offcourse
-         permission-location permission-health permission-motion permission-microphone permission-notifications)
+SCREENS=(${=MGG_SCREENS:-tee moving stopped atball green card scorecard map map-sat map-3d round round-idle offcourse
+         permission-location permission-health permission-motion permission-microphone permission-notifications})  # MGG_SCREENS="tee map" for a few
 EXTRA=("stopped:lightning8:-watchLightning 8" "tee:lightning15:-watchLightning 15" "moving:toast-shot:-watchToast shot"
        "moving:toast-pending:-watchToast pending" "tee:toast-round:-watchToast round" "moving:toast-saved:-watchToast saved"
        "map:map-far:-watchMapCrown 0.6" "map-sat:map-sat-far:-watchMapCrown 0.6" "map-3d:map-3d-far:-watchMapCrown 0.6")
@@ -54,6 +54,8 @@ for r,ds in json.load(sys.stdin)['devices'].items():
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl install "$udid" "$APP"
+  # The first launch on a fresh simulator can come up on the real first-run screen; throw one launch away.
+  xcrun simctl launch "$udid" $BUNDLE -watchDemo YES -watchScreen tee >/dev/null 2>&1 || true; sleep 4
   for text in $TEXTS; do
     tname=${text%%:*}; rest=${text#*:}; tval=${rest%%:*}; tcat=${rest#*:}
     xcrun simctl ui "$udid" content_size "$tval" 2>/dev/null || true
