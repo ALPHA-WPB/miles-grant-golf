@@ -338,7 +338,20 @@ struct HoleSceneBuilder {
     }
     private var farRect: Rect { nearRect.inset(-Self.farMargin) }
 
-    func build() -> SCNScene {
+    private func box(_ r: Rect) -> LocalFrame.Box {
+        let sw = frame.coordinate(x: r.minX, y: r.minY), ne = frame.coordinate(x: r.maxX, y: r.maxY)
+        return LocalFrame.Box(south: sw.lat, north: ne.lat, west: sw.lng, east: ne.lng)
+    }
+
+    /// The real satellite pictures under the hole's ground: a wide one for the surroundings and a sharp one over
+    /// the hole. Nil when offline (the ground is then painted plain, as before).
+    func aerialPhotos() async -> (near: AerialPhoto?, far: AerialPhoto?) {
+        async let far = AerialPhoto.fetch(box(farRect), maxPixels: 2048)
+        async let near = AerialPhoto.fetch(box(nearRect), maxPixels: 2048)
+        return await (near, far)
+    }
+
+    func build(aerial: (near: AerialPhoto?, far: AerialPhoto?) = (nil, nil)) -> SCNScene {
         let scene = SCNScene()
         // A sky dome with clouds that turns with the camera (the old flat gradient stayed fixed on screen).
         scene.background.contents = SkyDome.faces
@@ -366,7 +379,7 @@ struct HoleSceneBuilder {
         let tiles = Self.groundTiles(near, step: max(1.0, (near.width * near.height / 220_000).squareRoot()))
         let farScale = min(1.0, 1024 / max(far.width, far.height))
         let farPaint = GroundPainter(frame: frame, minX: far.minX, minY: far.minY, maxX: far.maxX, maxY: far.maxY, scale: farScale)
-        let farImage = farPaint.paint(features: flat, trees: trees, arcs: [], line: (teeSpot, hole.green))
+        let farImage = farPaint.paint(features: flat, trees: trees, arcs: [], line: (teeSpot, hole.green), aerial: aerial.far)
 
         // Mesh at the measured ground's own spacing over the hole (1 m), coarser only on very long holes
         // (stays near 220k points).
@@ -376,7 +389,8 @@ struct HoleSceneBuilder {
         for t in tiles.rects {
             let paint = GroundPainter(frame: frame, minX: t.minX, minY: t.minY, maxX: t.maxX, maxY: t.maxY, scale: tiles.scale)
             // Over the hole the sun casts real shadows (addLights), so the painted tree shadows are only used farther out.
-            let image = paint.paint(features: flat, trees: Self.realShadows ? [] : trees, arcs: arcs, line: (teeSpot, hole.green))
+            let image = paint.paint(features: flat, trees: Self.realShadows ? [] : trees, arcs: arcs, line: (teeSpot, hole.green),
+                                    aerial: aerial.near ?? aerial.far)
             nearPixels += paint.pixelWidth * paint.pixelHeight
             let tile = terrainNode(t, step: nearStep, image: image, cutout: nil, drop: 0)
             if let m = tile.node.geometry?.firstMaterial {
@@ -531,8 +545,9 @@ struct HoleSceneBuilder {
         }
         let plane = SCNPlane(width: 9000, height: 9000)
         let m = SCNMaterial()
-        m.lightingModel = .lambert
-        m.diffuse.contents = UIColor(red: 0.36, green: 0.58, blue: 0.30, alpha: 1)
+        // Unlit, so it never catches stray streaks from the sun's shadow map far from the hole.
+        m.lightingModel = .constant
+        m.diffuse.contents = UIColor(red: 0.33, green: 0.52, blue: 0.28, alpha: 1)
         plane.firstMaterial = m
         let node = SCNNode(geometry: plane)
         node.eulerAngles.x = -.pi / 2
@@ -543,7 +558,6 @@ struct HoleSceneBuilder {
         return node
     }
 
-    /// Sky as an equirectangular picture: deep blue overhead fading to a pale haze at the horizon.
     // MARK: Houses and trees
 
     private func vertexColorMaterial(doubleSided: Bool = false) -> SCNMaterial {

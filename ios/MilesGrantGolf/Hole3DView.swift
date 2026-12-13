@@ -84,7 +84,8 @@ final class Hole3DController {
         let built = await Task.detached(priority: .userInitiated) { () -> BuiltHole in
             guard let course = CourseShapes.shared else { return BuiltHole(scene: nil, builder: nil, flight: nil) }
             let b = HoleSceneBuilder(course: course, terrain: CourseShapes.terrain, hole: hole, tee: tee)
-            return BuiltHole(scene: b.build(), builder: b, flight: b.flight())
+            let photos = await b.aerialPhotos()
+            return BuiltHole(scene: b.build(aerial: photos), builder: b, flight: b.flight())
         }.value
         if Task.isCancelled { return }
         builder = built.builder
