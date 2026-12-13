@@ -71,7 +71,7 @@ Home-screen name: "Miles Grant".
 >
 > Distances are GPS estimates for casual play and can be off by a few yards. Not for tournament use.
 >
-> This is an unofficial app made by a member. It is not affiliated with, endorsed by, or operated by Miles Grant
+> This is an unofficial app created by a member's son, free for all members and guests. It is not affiliated with, endorsed by, or operated by Miles Grant
 > Country Club.
 
 ## Keywords (100 max, comma separated, no spaces)
