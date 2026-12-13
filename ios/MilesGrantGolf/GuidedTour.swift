@@ -53,33 +53,16 @@ extension View {
     }
 }
 
-/// Reads the tour aloud with the nicest en-US voice installed (premium, then enhanced, then the default).
+/// Reads the tour aloud in the chosen voice (VoiceChoice: Profile > Voice, else the best English female voice).
 @MainActor
 final class TourVoice {
     static let shared = TourVoice()
     private let synth = AVSpeechSynthesizer()
-    /// The voice's identifier, looked up once off the main thread: asking iOS for its voice list can block for
-    /// seconds (it froze the tour in the Simulator), so the first line may use the default voice.
-    private var voiceId: String?
-    private var lookingUp = false
-
-    private func findVoice() {
-        guard voiceId == nil, !lookingUp else { return }
-        lookingUp = true
-        Task.detached(priority: .utility) {
-            let us = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-US" }
-            let best = us.first { $0.quality == .premium } ?? us.first { $0.quality == .enhanced }
-            let id = best?.identifier
-            await MainActor.run { TourVoice.shared.voiceId = id ?? ""; TourVoice.shared.lookingUp = false }
-        }
-    }
-
     func say(_ text: String) {
         synth.stopSpeaking(at: .immediate)
         guard UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true else { return }
-        findVoice()
         let u = AVSpeechUtterance(string: text)
-        u.voice = voiceId.flatMap { $0.isEmpty ? nil : AVSpeechSynthesisVoice(identifier: $0) } ?? AVSpeechSynthesisVoice(language: "en-US")
+        u.voice = VoiceChoice.voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
         u.pitchMultiplier = 1.02
         u.preUtteranceDelay = 0.15

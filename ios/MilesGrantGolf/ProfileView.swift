@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 import AuthenticationServices
 import MGGKit
 
@@ -85,6 +86,11 @@ struct ProfileView: View {
                     Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
                     Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold).disabled(tournamentMode)
                     Toggle("Tournament mode", isOn: $tournamentMode).tint(MG.gold)
+                    NavigationLink {
+                        VoicePickerView()
+                    } label: {
+                        LabeledContent("Voice", value: UserDefaults.standard.string(forKey: VoiceChoice.key).flatMap { AVSpeechSynthesisVoice(identifier: $0)?.name } ?? "Automatic")
+                    }
                     if model.user != nil {
                         Toggle("Weather alerts", isOn: setting(\.notify_weather)).tint(MG.gold)
                         Toggle("Handicap and stats updates", isOn: setting(\.notify_stats)).tint(MG.gold)
