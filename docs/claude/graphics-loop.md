@@ -43,7 +43,7 @@ Coding docs/claude/change-list-3.md first (radar + P1-P9), then back to this loo
 - [~] 3. (Already the 1 m LiDAR grid at 1-1.3 m mesh near the hole; 0.76 m would barely show.) Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
 - [~] 4. (Rake lines and a shaded lip in the ground picture.) Bunkers: proper lips, sand texture, rake lines.
 - [~] 5. (Rounder 80-face leaf masses, lighter, about 40% more leaf cards on near trees.) Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
-- [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Still to do: ambient occlusion.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
+- [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Ambient occlusion tried 2026-12-13 and dropped: strong settings speckle the house roofs at this scene depth, clean settings show no visible change.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
 - [ ] 8. (Being redone by change list 3, P4.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
@@ -57,3 +57,4 @@ Coding docs/claude/change-list-3.md first (radar + P1-P9), then back to this loo
 - 2026-12-13: fuller leaf cover (PR 36); fly-through keeps 1.5 m more room from bare trunks (a palm trunk filled the screen on 18).
 - 2026-12-13: TestFlight 202612131604 VALID, in testing (PRs 34-38).
 - 2026-12-13: hole load overlaps the flight plan with the photo download (hole 1, debug simulator: 9.9 s to 6.3 s).
+- 2026-12-13: change list 3 finished, TestFlight 202612131846 VALID, in testing. Ambient occlusion tried and dropped (speckles or no visible change).
