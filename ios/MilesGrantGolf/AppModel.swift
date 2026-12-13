@@ -70,6 +70,8 @@ final class AppModel {
     }
     /// Set at launch when a paused round was found, to ask what to do with it.
     var askPausedRound = false
+    /// Everyone's scores when friends play this round together (AppModel+Friends.swift).
+    var sharedCard: RoundCard?
 
     // MARK: Play screen state (matches the website; logic in AppModel+Play.swift)
 
@@ -178,8 +180,9 @@ final class AppModel {
         async let gpsTask: Void = gpsLoop()
         async let live: Void = liveActivityLoop()
         async let usageTask: Void = usageLoop()
+        async let shared: Void = sharedCardLoop()
         await lightningLoop()
-        _ = await (wind, live, weatherTask, gpsTask, usageTask)
+        _ = await (wind, live, weatherTask, gpsTask, usageTask, shared)
     }
 
     /// Wind every 10 minutes (Open-Meteo updates about every 15).

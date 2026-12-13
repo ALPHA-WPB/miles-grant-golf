@@ -104,36 +104,52 @@ struct MoreScreen: View {
     var onShowLastRound: () -> Void
 
     var body: some View {
-        let current = section ?? (model.onHoleScreen ? "round" : "history")
+        // Big picture tiles instead of the old segmented bar (owner, list 4 item 10).
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                if model.onHoleScreen { seg("This round", "round", current) }
-                seg("History", "history", current)
-                seg("Leaders", "leaders", current)
-                seg("Learn", "learn", current)
-                seg("About", "about", current)
-            }
-            .padding(10)
-            switch current {
-            case "round": thisRound
-            case "history": NavigationStack { HistoryList(onShowLastRound: onShowLastRound).toolbar(.hidden, for: .navigationBar)
-                .onAppear { AppModel.shared.usageEvent("history") } }
-            case "leaders": LeaderboardView()
-            case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
-            default: AboutView()
+            if let current = section {
+                TileBackBar(title: Self.titles[current] ?? "", back: "More") { section = nil }
+                Group {
+                    switch current {
+                    case "round": thisRound
+                    case "history": NavigationStack { HistoryList(onShowLastRound: onShowLastRound).toolbar(.hidden, for: .navigationBar)
+                        .onAppear { AppModel.shared.usageEvent("history") } }
+                    case "leaders": LeaderboardView()
+                    case "friends": NavigationStack { FriendsHome().toolbar(.hidden, for: .navigationBar)
+                        .onAppear { AppModel.shared.usageEvent("friends") } }
+                    case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
+                    default: AboutView()
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("More").font(.system(size: 34, weight: .black, design: .serif)).foregroundStyle(MG.gold)
+                            .padding(.top, 8)
+                        TileGrid {
+                            if model.onHoleScreen {
+                                tile("round", "This round", "Shots and finish", "flag.checkered", .green, .top)
+                            }
+                            tile("history", "Round history", "Every round", "clock.arrow.circlepath", MG.gold, .bottomLeading)
+                            tile("leaders", "Leaderboard", "Best rounds", "trophy.fill", .yellow, .topTrailing)
+                            tile("friends", "Friends", "Add and play together", "person.2.fill", .cyan, .bottom)
+                            tile("learn", "Learn", "Tips for each hole", "book.fill", .orange, .leading)
+                            tile("about", "About", "The app and the course", "info.circle.fill", .mint, .trailing)
+                        }
+                    }
+                    .padding(14)
+                }
             }
         }
         .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
     }
 
-    private func seg(_ title: String, _ key: String, _ current: String) -> some View {
-        Button { section = key } label: {
-            Text(title).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                .foregroundStyle(current == key ? .black : MG.mist)
-                .frame(maxWidth: .infinity).padding(.vertical, 9)
-                .background(current == key ? MG.gold : MG.panel, in: RoundedRectangle(cornerRadius: 10))
-        }
-        .tapSound(.click)
+    static let titles = ["round": "This round", "history": "Round history", "leaders": "Leaderboard", "friends": "Friends",
+                         "learn": "Learn", "about": "About"]
+
+    private func tile(_ key: String, _ title: String, _ sub: String, _ icon: String, _ tint: Color, _ photo: UnitPoint) -> some View {
+        Button { section = key } label: { MGTile(title: title, subtitle: sub, icon: icon, tint: tint, photo: photo) }
+            .tapSound(.click)
     }
 
     private var thisRound: some View {
