@@ -28,8 +28,9 @@ struct SlopeMap: Sendable {
             let r = green.radiusYards * 0.9144
             ring = (0..<36).map { CGPoint(x: r * cos(Double($0) * .pi / 18), y: r * sin(Double($0) * .pi / 18)) }
         }
-        let minX = ring.map(\.x).min()! - 3, maxX = ring.map(\.x).max()! + 3
-        let minY = ring.map(\.y).min()! - 3, maxY = ring.map(\.y).max()! + 3
+        // Out past the traced edge, so the fringe and collar get their colours too (owner, list 4).
+        let minX = ring.map(\.x).min()! - 6, maxX = ring.map(\.x).max()! + 6
+        let minY = ring.map(\.y).min()! - 6, maxY = ring.map(\.y).max()! + 6
         let nx = Int(maxX - minX) + 1, ny = Int(maxY - minY) + 1
         guard nx > 3, ny > 3, nx * ny < 40_000 else { return nil }
         // Heights on a 1 m grid.
@@ -61,7 +62,7 @@ struct SlopeMap: Sendable {
         var cells: [Cell] = [], arrows: [Cell] = []
         for j in 2..<(ny - 2) { for i in 2..<(nx - 2) {
             let x = minX + Double(i), y = minY + Double(j)
-            guard path.contains(CGPoint(x: x, y: y)) else { continue }
+            guard path.contains(CGPoint(x: x, y: y)) || Self.distance(CGPoint(x: x, y: y), to: ring) <= 3 else { continue }
             // Slope over 4 m (2 m each side).
             let gx = (h[j * nx + i + 2] - h[j * nx + i - 2]) / 4, gy = (h[(j + 2) * nx + i] - h[(j - 2) * nx + i]) / 4
             guard !gx.isNaN, !gy.isNaN else { continue }
@@ -72,6 +73,18 @@ struct SlopeMap: Sendable {
         guard !cells.isEmpty else { return nil }
         let radius = ring.map { hypot($0.x, $0.y) }.max() ?? 15
         return SlopeMap(cells: cells, arrows: arrows, outline: ring, radius: radius, maxPercent: cells.map(\.percent).max() ?? 0, center: c)
+    }
+
+    /// Metres from `p` to the nearest edge of the closed outline.
+    static func distance(_ p: CGPoint, to ring: [CGPoint]) -> Double {
+        var best = Double.infinity
+        for i in ring.indices {
+            let a = ring[i], b = ring[(i + 1) % ring.count]
+            let abx = b.x - a.x, aby = b.y - a.y, len2 = max(1e-9, abx * abx + aby * aby)
+            let t = min(1, max(0, ((p.x - a.x) * abx + (p.y - a.y) * aby) / len2))
+            best = min(best, hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t)))
+        }
+        return best
     }
 
     static func color(_ pct: Double) -> Color {

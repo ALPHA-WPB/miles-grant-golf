@@ -66,16 +66,15 @@ public struct FlightPath: Sendable {
     public var orbitXY: [SIMD2<Double>]
     public var orbitZ: [Double]
     public var pin: SIMD2<Double>
-    /// False when no gap was found and the line had to rise over a tree.
+    /// Always true now (the line no longer searches for gaps; kept for older callers).
     public var threaded: Bool
     /// Extra height at the start to see past trees behind the tee (0 = none), eased away over the first third.
     public var startLift: Double = 0
 }
 
-/// Plans the whole flight ahead of time (owner, 2026-12-13): no flying over the treetops and no swerving round a tree
-/// at the last moment. A grid search finds the cheapest route that stays close to the hole's centre line ("spine")
-/// while keeping `clearance` meters from every trunk, and from every crown the camera's height passes through; the
-/// route is then smoothed and checked again.
+/// Plans the whole flight ahead of time (owner, change list 4): straight lines from behind the farthest tee to the
+/// dogleg's corner and on to the pin, with almost no turning; the height changes instead, climbing over any tree near
+/// the line and easing back down. Then a full circle round the green from far enough back to keep all of it in view.
 public enum FlightPlan {
     /// Meters kept from every trunk and crown at camera height.
     public static let clearance = 3.0
@@ -84,15 +83,17 @@ public enum FlightPlan {
     /// How far round the pin the orbit goes: one full circle.
     public static let orbitSweep = 2 * Double.pi
     /// Seconds for the circle round the pin.
-    public static let orbitSeconds = 10.0
+    public static let orbitSeconds = 16.0
     /// Hover distance from the pin while circling (100 ft).
     public static let orbitRadius = 30.0
+    /// Room kept over a treetop when the flight climbs over it.
+    public static let overTrees = 4.0
     /// Height over the grass down the hole (30 ft).
     public static let cruise = 9.0
     /// Highest the start may rise to see past trees behind the tee.
     public static let maxStartLift = 26.0
     /// How far behind the farthest tee the flight starts.
-    public static let startBack = 30.0
+    public static let startBack = 45.0
     /// The search keeps within this distance of the centre line.
     public static let corridor = 48.0
     static let cell = 1.5
@@ -111,172 +112,79 @@ public enum FlightPlan {
     public static func plan(tee B: V, green G: V, spine: [V], greenRadius: Double, trees allTrees: [FlightTree],
                             ground: (V) -> Double) -> FlightPath {
         let teeDist = max(1, simd_distance(B, G))
-        // 1. The reference line: behind the tees, along the spine, to the pin (Catmull-Rom through the control points).
-        let mids = spine.filter { simd_distance($0, G) < teeDist - 14 && simd_distance($0, G) > 18 }
-            .sorted { simd_distance($0, G) > simd_distance($1, G) }
-        var ctrl = [B] + mids + [G]
-        let first = simd_normalize(ctrl[1] - ctrl[0])
-        ctrl.insert(B - first * startBack, at: 0)
-        var refRaw: [V] = []
-        for i in 0..<(ctrl.count - 1) {
-            let p0 = ctrl[max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[min(ctrl.count - 1, i + 2)]
-            for j in 0..<16 {
-                let t = Double(j) / 16, t2 = t * t, t3 = t2 * t
-                refRaw.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3))
-            }
+        // 1. Straight lines (owner, list 4): from behind the farthest tee to the dogleg's corner (the spine point
+        //    farthest off the straight tee-to-pin line, if it is more than 12 m off), then straight at the pin.
+        //    Only the corner itself is rounded, so the view pans gently there and nowhere else.
+        let d0 = simd_normalize(G - B)
+        var corner: V?
+        var bestOff = 12.0
+        for p in spine where teeDist > 200 {   // a par 3 is one straight line
+            let t = simd_dot(p - B, d0) / teeDist
+            guard t > 0.2, t < 0.85 else { continue }
+            let q = p - B, off = abs(q.x * d0.y - q.y * d0.x)
+            if off > bestOff { bestOff = off; corner = p }
         }
-        refRaw.append(G)
-        let ref = resample(refRaw, step: 2)
-        // Hover about 100 ft from the pin; a huge green pushes it out so the whole green still shows.
+        let firstDir = simd_normalize((corner ?? G) - B)
+        let ctrl = [B - firstDir * startBack, B] + (corner.map { [$0] } ?? []) + [G]
+        var line = resample(ctrl, step: 1)
+        if corner != nil { line = resample(smooth(line, sigma: 14), step: 1) }
+        // Ends about 100 ft (30 m) short of the pin, flying straight at it.
         let R = max(orbitRadius, greenRadius + 8)
-        // The flight ends on the orbit circle, coming in along the line.
-        let refLen = length(ref)
-        let goalPoint = point(ref, at: max(0, refLen - R))
-
-        // Trees that matter: near the corridor, tall enough to reach the camera.
-        let lo = V(ref.map(\.x).min()! - corridor - 10, ref.map(\.y).min()! - corridor - 10)
-        let hi = V(ref.map(\.x).max()! + corridor + 10, ref.map(\.y).max()! + corridor + 10)
-        let trees = allTrees.filter { $0.p.x > lo.x - 20 && $0.p.x < hi.x + 20 && $0.p.y > lo.y - 20 && $0.p.y < hi.y + 20 }
-        // Trees blocking the view down the hole from the start: start higher, just over them, and come down.
-        let startLift = startLift(from: ref, trees: trees, ground: ground)
-        func camZ(_ p: V, _ f: Double) -> Double { ground(p) + eye(progress: f, startLift: startLift) }
-
-        // 2. Grid search.
-        let nx = Int(((hi.x - lo.x) / cell).rounded(.up)) + 1, ny = Int(((hi.y - lo.y) / cell).rounded(.up)) + 1
-        let N = nx * ny
-        func center(_ i: Int) -> V { V(lo.x + Double(i % nx) * cell, lo.y + Double(i / nx) * cell) }
-        func index(_ p: V) -> Int {
-            let ix = min(nx - 1, max(0, Int(((p.x - lo.x) / cell).rounded()))), iy = min(ny - 1, max(0, Int(((p.y - lo.y) / cell).rounded())))
-            return iy * nx + ix
-        }
-        var dref = [Double](repeating: .infinity, count: N)
-        let span = Int((corridor / cell).rounded(.up))
-        for q in ref {
-            let c = index(q), cx = c % nx, cy = c / nx
-            for yy in max(0, cy - span)...min(ny - 1, cy + span) {
-                for xx in max(0, cx - span)...min(nx - 1, cx + span) {
-                    let k = yy * nx + xx
-                    let d = simd_distance(center(k), q)
-                    if d < dref[k] { dref[k] = d }
-                }
-            }
-        }
-        var blocked = dref.map { $0 > corridor }
-        for t in trees {
-            let gz = ground(t.p)
-            // Camera heights over this spot range over the eye heights; a crown counts if any of them meets it.
-            let crownActive = t.inCrownBand(gz + cruise, pad: 1.0)
-            let rr = (crownActive ? t.crown : t.trunk) + clearance + 0.8
-            let c = index(t.p), cx = c % nx, cy = c / nx, sp = Int((rr / cell).rounded(.up))
-            for yy in max(0, cy - sp)...min(ny - 1, cy + sp) {
-                for xx in max(0, cx - sp)...min(nx - 1, cx + sp) {
-                    let k = yy * nx + xx
-                    if simd_distance(center(k), t.p) < rr { blocked[k] = true }
-                }
-            }
-        }
-        func nearestFree(_ p: V) -> Int? {
-            let c = index(p)
-            if !blocked[c] { return c }
-            let cx = c % nx, cy = c / nx
-            for r in 1...40 {
-                var best: (Int, Double)?
-                for yy in max(0, cy - r)...min(ny - 1, cy + r) {
-                    for xx in max(0, cx - r)...min(nx - 1, cx + r) where abs(xx - cx) == r || abs(yy - cy) == r {
-                        let k = yy * nx + xx
-                        guard !blocked[k] else { continue }
-                        let d = simd_distance(center(k), p)
-                        if best == nil || d < best!.1 { best = (k, d) }
-                    }
-                }
-                if let best { return best.0 }
-            }
-            return nil
-        }
-        var route: [V]?
-        if let start = nearestFree(ref[0]), let goal = nearestFree(goalPoint) {
-            route = astar(start: start, goal: goal, nx: nx, ny: ny, blocked: blocked, center: center) { k in
-                let d = dref[k]; return 1 + 0.03 * d + (d / 18) * (d / 18)
-            }
-        }
-        let threaded = route != nil
-        var line = route.map { [ref[0]] + $0 + [goalPoint] } ?? Array(ref.prefix { simd_distance($0, G) > R - 1 } + [goalPoint])
-
-        // 3. Smooth, then keep clear: push any point that crept toward a tree back out and smooth lightly again.
-        line = resample(line, step: 1)
-        line = smooth(line, sigma: 7)
-        func progress(_ i: Int, _ count: Int) -> Double { Double(i) / Double(max(1, count - 1)) }
-        // Every push is followed by a smoothing pass, so a nudge round one tree never leaves a kink in the line.
-        for _ in 0..<40 {
-            var moved = false
-            for i in line.indices {
-                let z = camZ(line[i], progress(i, line.count))
-                for t in trees {
-                    // Below the crown, 1.5 m more room from a bare trunk, so a passing trunk never fills the screen.
-                    let base = t.keepOut(at: z, extra: clearance + 0.3)
-                    let need = base > 0 && !t.inCrownBand(z) ? base + 1.5 : base
-                    let d = line[i] - t.p, len = simd_length(d)
-                    if len < need { line[i] = t.p + (len > 0.01 ? d / len : V(1, 0)) * (need + 0.4); moved = true }
-                }
-            }
-            if !moved { break }
-            line = smooth(line, sigma: 3)
-        }
+        let total = length(line)
+        let endPoint = point(line, at: max(10, total - R))
+        line = Array(line.prefix { simd_distance($0, G) > R }) + [endPoint]
         line = resample(line, count: sampleCount)
+
+        let lo = V(line.map(\.x).min()! - 40, line.map(\.y).min()! - 40)
+        let hi = V(line.map(\.x).max()! + 40, line.map(\.y).max()! + 40)
+        let trees = allTrees.filter { $0.p.x > lo.x && $0.p.x < hi.x && $0.p.y > lo.y && $0.p.y < hi.y }
+        let startLift = startLift(from: line, trees: trees, ground: ground)
+        func progress(_ i: Int) -> Double { Double(i) / Double(max(1, line.count - 1)) }
+
         var cum = [0.0]
         for i in 1..<line.count { cum.append(cum[i - 1] + simd_distance(line[i], line[i - 1])) }
+        // 2. Height: 30 ft over the grass, climbing over any tree near the line (never round it) and easing back
+        //    down after it. The climb starts well before the tree, so it is a smooth rise, not a hop.
         let gz = smooth(line.map(ground), sigma: 12)
-        var z = line.indices.map { i in max(gz[i] + eye(progress: progress(i, line.count), startLift: startLift), ground(line[i]) + 2.5) }
-        // Where no gap could be found (rare), rise just over the tree, smoothly.
-        do {
-            var lift = [Double](repeating: 0, count: line.count)
-            for i in line.indices {
-                for t in trees where simd_distance(line[i], t.p) < t.keepOut(at: z[i], extra: 1.0) {
-                    lift[i] = max(lift[i], t.top + 2 - z[i])
-                }
-            }
-            if lift.contains(where: { $0 > 0 }) {
-                let r = 20
-                let spread = lift.indices.map { i in (max(0, i - r)...min(lift.count - 1, i + r)).map { lift[$0] }.max() ?? 0 }
-                let sm = smooth(spread, sigma: 8)
-                for i in z.indices { z[i] += max(sm[i], lift[i]) }
+        var z = line.indices.map { i in max(gz[i] + eye(progress: progress(i), startLift: startLift), ground(line[i]) + 2.5) }
+        var lift = [Double](repeating: 0, count: line.count)
+        for i in line.indices {
+            for t in trees where simd_distance(line[i], t.p) < t.crown + clearance {
+                lift[i] = max(lift[i], t.top + overTrees - z[i])
             }
         }
+        if lift.contains(where: { $0 > 0 }) {
+            let step = max(0.5, (cum.last ?? 1) / Double(line.count - 1))
+            let r = Int((28 / step).rounded())
+            let spread = lift.indices.map { i in (max(0, i - r)...min(lift.count - 1, i + r)).map { lift[$0] }.max() ?? 0 }
+            let sm = smooth(spread, sigma: 12 / step)
+            for i in z.indices { z[i] += max(sm[i], lift[i]) }
+        }
 
-        // 4. The orbit round the pin: from where the flight ends, round the green at a radius that takes it all in.
+        // 3. Round the green (owner, list 4): back out and up so the WHOLE green stays in view all the way round,
+        //    one full circle, then back in to where the flight ended (the flight then plays in reverse to the tee).
+        //    A portrait phone sees about 27 degrees across, less the side panels, so the green (radius + 3 m)
+        //    needs a view distance of about 5 times that; looked at from 45 degrees up.
         let E = line.last!, zE = z.last!
         let a0 = atan2(E.y - G.y, E.x - G.x), r0 = simd_distance(E, G)
         let gG = ground(G)
-        let orbitHeight = gG + cruise
-        var radius = [Double](), oz = [Double](), angles = [Double]()
+        let view = max(42.0, (greenRadius + 3) * 4.6)
+        let Ro = view * cos(.pi / 4), Ho = view * sin(.pi / 4)
+        var oz = [Double](), angles = [Double](), radius = [Double]()
         for k in 0..<orbitCount {
             let u = Double(k) / Double(orbitCount - 1)
-            let a = a0 + orbitSweep * (0.5 - 0.5 * cos(.pi * u))
-            angles.append(a)
-            radius.append(r0 + (R - r0) * smoothstep(0, 0.15, u))
-            oz.append(zE + (orbitHeight - zE) * smoothstep(0, 0.2, u))
+            let out = smoothstep(0, 0.16, u) * (1 - smoothstep(0.84, 1, u))
+            let turn = smoothstep(0.08, 0.92, u)
+            angles.append(a0 + orbitSweep * turn)
+            radius.append(r0 + (Ro - r0) * out)
+            oz.append(zE + (gG + Ho - zE) * out)
         }
-        func orbitPoint(_ k: Int) -> V { G + V(cos(angles[k]), sin(angles[k])) * radius[k] }
-        // Pull in where a tree stands on the circle (the green itself is open); rise over it only as a last resort.
-        for k in 0..<orbitCount {
-            var r = radius[k]
-            func conflict(_ rr: Double) -> Bool {
-                let p = G + V(cos(angles[k]), sin(angles[k])) * rr
-                return trees.contains { simd_distance(p, $0.p) < $0.keepOut(at: oz[k], extra: clearance + 0.3) }
-            }
-            while conflict(r) && r > max(6, greenRadius * 0.5) { r -= 0.5 }
-            radius[k] = r
-        }
-        // Smooth, never letting the smoothing push the circle back out into a tree.
-        for _ in 0..<3 {
-            let raw = radius
-            radius = zip(smooth(raw, sigma: 6), raw).map { min($0, $1) }
-        }
-        var orbitXY = (0..<orbitCount).map(orbitPoint)
+        var orbitXY = (0..<orbitCount).map { k in G + V(cos(angles[k]), sin(angles[k])) * radius[k] }
+        // A tall tree on the circle: rise over it (pulling in would cut the green off).
         var orbitLift = [Double](repeating: 0, count: orbitCount)
         for k in 0..<orbitCount {
-            for t in trees where simd_distance(orbitXY[k], t.p) < t.keepOut(at: oz[k], extra: 1.0) {
-                orbitLift[k] = max(orbitLift[k], t.top + 2 - oz[k])
+            for t in trees where simd_distance(orbitXY[k], t.p) < t.keepOut(at: oz[k], extra: clearance) {
+                orbitLift[k] = max(orbitLift[k], t.top + overTrees - oz[k])
             }
         }
         if orbitLift.contains(where: { $0 > 0 }) {
@@ -285,7 +193,42 @@ public enum FlightPlan {
             for k in oz.indices { oz[k] += max(sm[k], orbitLift[k]) }
         }
         orbitXY[0] = E
-        return FlightPath(xy: line, z: z, s: cum, orbitXY: orbitXY, orbitZ: oz, pin: G, threaded: threaded, startLift: startLift)
+        orbitXY[orbitCount - 1] = E
+        oz[0] = zE
+        oz[orbitCount - 1] = zE
+        return FlightPath(xy: line, z: z, s: cum, orbitXY: orbitXY, orbitZ: oz, pin: G, threaded: true, startLift: startLift)
+    }
+
+    /// How much the direction of travel turns (radians): in total, and the most within any 20 m.
+    public static func turning(_ path: FlightPath) -> (total: Double, maxIn20m: Double) {
+        var turns = [Double](repeating: 0, count: path.xy.count)
+        for i in 2..<path.xy.count {
+            let a = path.xy[i - 1] - path.xy[i - 2], b = path.xy[i] - path.xy[i - 1]
+            guard simd_length(a) > 0.01, simd_length(b) > 0.01 else { continue }
+            turns[i] = atan2(a.x * b.y - a.y * b.x, simd_dot(a, b))
+        }
+        let total = turns.reduce(0) { $0 + abs($1) }
+        var worst = 0.0
+        for i in path.xy.indices {
+            var acc = 0.0, j = i
+            while j < path.xy.count && path.s[j] - path.s[i] <= 20 { acc += turns[j]; j += 1 }
+            worst = max(worst, abs(acc))
+        }
+        return (total, worst)
+    }
+
+    /// The least room (meters) between the camera and any trunk or crown it passes, over the flight and the orbit.
+    public static func leastClearance(_ path: FlightPath, trees: [FlightTree]) -> Double {
+        var least = Double.infinity
+        for (p, z) in zip(path.xy + path.orbitXY, path.z + path.orbitZ) {
+            for t in trees {
+                let d = simd_distance(p, t.p)
+                guard d < 60 else { continue }
+                if z > t.top { least = min(least, max(z - t.top, d - t.crown)) }
+                else { least = min(least, d - (t.inCrownBand(z) ? t.crown : t.trunk)) }
+            }
+        }
+        return least
     }
 
     /// Meters to add to the start height so the view from behind the tee down the hole clears every crown: the sight
