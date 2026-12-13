@@ -1,24 +1,22 @@
 import SwiftUI
 import MGGKit
 
-/// The smart main page: changes by itself as the golfer plays (MGGKit's PlayStateMachine decides).
-/// At most about three lines of text, a giant yardage readable at arm's length, and the bottom-most thing is
-/// either a full-width button or nothing (no text in the curved corners).
+/// The main page (A7), top to bottom:
+/// 1. the distance to today's pin on the left, the Ball here button on the right (A1-A3)
+/// 2. the ticker: hole, shot, wind, front/back and the rest, scrolling right to left (A6)
+/// 3. two big buttons, Scorecard and Map (picture + word), inside the safe area on every watch.
+/// On the green it becomes the green view; just after Ball here it shows the shot's result where the ticker was.
 struct MainPage: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         Group {
-            switch model.screen {
-            case .tee: TeeScreen()
-            case .moving: MovingScreen()
-            case .stopped: StoppedScreen()
-            case .atBall(let c): AtBallScreen(callout: c)
-            case .green: GreenScreen()
-            case .holeDone: StoppedScreen()
+            if model.screen == .green {
+                GreenScreen()
+            } else {
+                PlayScreen()
             }
         }
-        .containerBackground(WatchTheme.background.gradient, for: .tabView)
     }
 }
 
@@ -27,201 +25,269 @@ extension WatchModel {
     var holeTitle: String { "H\(hole.number) · Par \(hole.par)" }
 }
 
-/// Giant number sized from the space it has, shrinking (never wrapping) when it must.
-struct GiantNumber: View {
-    let value: Int?
-    var color: Color = .white
-    var fraction: CGFloat = 0.46
-
-    var body: some View {
-        GeometryReader { geo in
-            FitText(value.map(String.init) ?? "–", size: min(geo.size.width * fraction, geo.size.height * 0.95),
-                    weight: .bold, color: color, minScale: 0.5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .accessibilityLabel(value.map { "\($0) yards" } ?? "No distance")
-    }
-}
-
-// MARK: On the tee
-
-struct TeeScreen: View {
+struct PlayScreen: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        let y = model.yardages
-        VStack(spacing: 2) {
-            GiantNumber(value: y.middle)
-                .frame(minHeight: 40)
-                .layoutPriority(1)
-            FrontBackRow(front: y.front, middle: nil, back: y.back)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { playsLike; wind }
-                playsLike
+        VStack(spacing: 5) {
+            HStack(alignment: .center, spacing: 5) {
+                PinDistance()
+                    .frame(maxWidth: .infinity)
+                BallHereButton()
+                    .frame(maxWidth: .infinity)
             }
-            Spacer(minLength: 2)
-            BottomButton(title: "Tap at ball", systemImage: "figure.golf") {
-                Task { await model.atBallTapped() }
-            }
-        }
-        .scenePadding(.horizontal)
-        .pageToolbar(model.holeTitle)
-    }
-
-    @ViewBuilder private var playsLike: some View {
-        if let pl = model.playsLike, pl.adjustment != 0 {
-            FitText("Plays \(pl.yards)", size: 16, weight: .medium, color: WatchTheme.gold)
-        }
-    }
-
-    @ViewBuilder private var wind: some View {
-        if let w = model.wind { WindBadge(wind: w, holeBearing: model.bearingToGreen) }
-    }
-}
-
-// MARK: Moving
-
-/// Walking or riding after a shot: live distance from the last shot on top, a strip below that turns over every
-/// 1.75 s (iPhone setting) and can be swiped left/right (a swipe pauses it for 10 s).
-struct MovingScreen: View {
-    @Environment(WatchModel.self) private var model
-    @State private var rotator = StripRotator(count: 3, interval: 1.75, start: .now)
-
-    var body: some View {
-        VStack(spacing: 2) {
-            if let d = model.fromLastShot {
-                Text("FROM SHOT").font(.system(.caption2, design: .rounded).weight(.semibold))
-                    .foregroundStyle(WatchTheme.dim).lineLimit(1).minimumScaleFactor(0.6)
-                GiantNumber(value: d, color: WatchTheme.gold, fraction: 0.4)
-                    .frame(minHeight: 36)
-                    .layoutPriority(1)
+            .frame(maxHeight: .infinity)
+            .layoutPriority(1)
+            if case .atBall(let c) = model.screen {
+                ShotResult(callout: c)
             } else {
-                GiantNumber(value: model.yardages.middle, fraction: 0.4)
-                    .frame(minHeight: 36)
-                    .layoutPriority(1)
+                Ticker().fixedSize(horizontal: false, vertical: true)
             }
-            strip
-            if model.settings.alwaysShowAtBall {
-                Spacer(minLength: 2)
-                BottomButton(title: "At ball", systemImage: "scope") { Task { await model.atBallTapped() } }
+            HStack(spacing: 5) {
+                NavButton(title: "Scorecard", systemImage: "list.bullet.rectangle.portrait") { model.page = .scorecard }
+                NavButton(title: "Map", systemImage: "map.fill") { model.page = .map }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            // Past this size the two buttons and the distance can't share the screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .scenePadding(.horizontal)
+        .padding(.bottom, 2)
         .pageToolbar(model.holeTitle)
-        .onAppear { rotator.setInterval(model.settings.stripSpeed.seconds, at: .now) }
-        .onChange(of: model.settings.stripSpeed) { _, s in rotator.setInterval(s.seconds, at: .now) }
-    }
-
-    private var strip: some View {
-        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-            let i = rotator.index(at: ctx.date)
-            stripItem(i)
-                .frame(maxWidth: .infinity, minHeight: 30)
-                .id(i)
-                .transition(.push(from: .trailing))
-                .animation(.easeInOut(duration: 0.25), value: i)
-        }
-        .contentShape(Rectangle())
-        // Horizontal swipes only: the Crown and vertical swipes belong to the pages.
-        .gesture(DragGesture(minimumDistance: 15).onEnded { v in
-            guard abs(v.translation.width) > abs(v.translation.height) else { return }
-            let now = Date.now
-            let i = rotator.index(at: now)
-            rotator.swipe(to: v.translation.width < 0 ? i + 1 : i - 1, at: now)
-            model.voice.noteInteraction()
-        })
-        .accessibilityElement(children: .combine)
-        .accessibilityAdjustableAction { dir in
-            let i = rotator.index(at: .now)
-            rotator.swipe(to: dir == .increment ? i + 1 : i - 1, at: .now)
-        }
-    }
-
-    @ViewBuilder private func stripItem(_ i: Int) -> some View {
-        switch i {
-        case 0:
-            let y = model.yardages
-            FrontBackRow(front: y.front, middle: y.middle, back: y.back)
-        case 1:
-            let par = model.toPar.map { RoundSummary.toParText($0) + " today" }
-            FitText(["Hole \(model.hole.number)", "Shot \(model.shotNumber)", par].compactMap { $0 }.joined(separator: " · "),
-                    size: 17, weight: .medium)
-        default:
-            if let w = model.wind {
-                HStack(spacing: 8) {
-                    WindBadge(wind: w, holeBearing: model.bearingToGreen)
-                    if let t = w.temperatureF { FitText("\(Int(t.rounded()))°", size: 17, weight: .medium) }
-                }
-            } else {
-                FitText("Wind –", size: 17, weight: .medium, color: WatchTheme.dim)
-            }
-        }
     }
 }
 
-// MARK: Stopped (probably at the ball)
-
-struct StoppedScreen: View {
+/// Distance to today's pin: whole yards under 1,000, else miles (A1, A2). Smaller than the old giant number so the
+/// Ball here button fits beside it.
+struct PinDistance: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 2) {
-            GiantNumber(value: model.yardages.middle)
-                .frame(minHeight: 40)
-                .layoutPriority(1)
-            if let d = model.fromLastShot {
-                FitText("From shot \(d)", size: 17, weight: .medium, color: WatchTheme.gold)
-            }
-            Spacer(minLength: 2)
-            BottomButton(title: "At ball", systemImage: "scope", pulsing: model.atBallFlashing) {
-                Task { await model.atBallTapped() }
-            }
+        let d = model.screen.atBallCallout.map { WatchDistance(yards: Double($0.toPin)) } ?? model.pinDistance
+        VStack(spacing: 0) {
+            FitText(d?.value ?? "–", size: 44, weight: .bold, minScale: 0.35)
+            Text(d?.isMiles == true ? "MILES TO PIN" : d == nil ? "NO GPS" : "TO PIN")
+                .font(.system(size: 11, weight: .heavy, design: .rounded))
+                .foregroundStyle(WatchTheme.gold)
+                .lineLimit(1).minimumScaleFactor(0.6)
         }
-        .scenePadding(.horizontal)
-        .pageToolbar(model.holeTitle)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(radius: 16, padding: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(d.map { "\($0.spoken) to the pin" } ?? "No location yet")
     }
 }
 
-// MARK: At ball result
+extension MainScreen {
+    var atBallCallout: ShotCallout? { if case .atBall(let c) = self { c } else { nil } }
+}
 
-struct AtBallScreen: View {
+/// One shot button for every shot (A3): tap it at your ball, before or after you swing. Pulses gold when the golfer
+/// stops near their ball (the at-ball reminder settings).
+struct BallHereButton: View {
+    @Environment(WatchModel.self) private var model
+    @State private var glow = false
+
+    var body: some View {
+        let pulsing = model.atBallFlashing
+        Button { Task { await model.ballHereTapped() } } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "figure.golf").font(.system(size: 20, weight: .bold))
+                Text("Ball here").font(.system(.footnote, design: .rounded).weight(.heavy))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(.black)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minHeight: WatchTheme.minTap)
+            .background(WatchTheme.gold, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(pulsing && glow ? 0.95 : WatchPalette.bubbleEdge), lineWidth: pulsing && glow ? 3 : 1))
+        }
+        .buttonStyle(.plain)
+        .shadow(color: WatchTheme.gold.opacity(pulsing && glow ? 0.95 : 0), radius: pulsing && glow ? 10 : 0)
+        .scaleEffect(pulsing && glow ? 1.05 : 1)
+        .onAppear { if pulsing { start() } }
+        .onChange(of: pulsing) { _, on in if on { start() } else { glow = false } }
+        .accessibilityLabel("Ball here")
+        .accessibilityHint("Marks where your ball is. Tap before or after you swing.")
+    }
+
+    private func start() { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { glow = true } }
+}
+
+/// What Ball here found: "Drive 247", the club to hit next, plays-like and the sound check (beta).
+struct ShotResult: View {
     @Environment(WatchModel.self) private var model
     let callout: ShotCallout
 
     var body: some View {
-        VStack(spacing: 2) {
-            FitText(callout.shortTitle, size: 19, weight: .semibold, color: WatchTheme.gold)
-            GiantNumber(value: callout.toPin, fraction: 0.4)
-                .frame(minHeight: 34)
-                .layoutPriority(1)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { frontBack; club }
-                VStack(spacing: 0) { frontBack; club }
+        HStack(spacing: 6) {
+            FitText(callout.shortTitle, size: 18, weight: .bold, color: WatchTheme.gold)
+            if let c = callout.club {
+                Text(c.label)
+                    .font(.system(.body, design: .rounded).weight(.heavy))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 7).padding(.vertical, 1)
+                    .background(WatchTheme.gold, in: Capsule())
+                    .foregroundStyle(.black)
             }
-            if callout.playsLike != callout.toPin || model.lastStrike != nil {
-                FitText([callout.playsLike != callout.toPin ? "Plays \(callout.playsLike)" : nil,
-                         model.lastStrike.map { "Sound: \($0.label) (beta)" }].compactMap { $0 }.joined(separator: " · "),
-                        size: 14, weight: .medium, color: WatchTheme.dim)
+            if callout.playsLike != callout.toPin {
+                FitText("Plays \(WatchDistance(yards: Double(callout.playsLike)).short)", size: 15, weight: .bold, color: .white)
             }
         }
-        .scenePadding(.horizontal)
-        .pageToolbar(model.holeTitle)
+        .frame(maxWidth: .infinity, minHeight: 30)
+        .glassCapsule(h: 8, v: 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(callout.spoken)
     }
+}
 
-    private var frontBack: some View {
-        FrontBackRow(front: callout.front, middle: nil, back: callout.back)
+// MARK: Ticker (A6)
+
+/// One item of the ticker: a few coloured pieces of text.
+struct TickerItem: Identifiable, Equatable {
+    struct Piece: Equatable { var text: String; var color: Color = .white; var icon: String? = nil; var rotation: Double = 0 }
+    var id: String
+    var pieces: [Piece]
+    var spoken: String
+}
+
+extension WatchModel {
+    /// The ticker's items, in order: hole, shot and score, wind, front/back, plays-like, from the last shot.
+    var tickerItems: [TickerItem] {
+        var items: [TickerItem] = []
+        let par = toPar.map { " · " + RoundSummary.toParText($0) + " today" } ?? ""
+        items.append(TickerItem(id: "hole", pieces: [.init(text: "Hole \(hole.number) · Par \(hole.par)", color: WatchTheme.gold)],
+                                spoken: "Hole \(hole.number), par \(hole.par)"))
+        items.append(TickerItem(id: "shot", pieces: [.init(text: "Shot \(shotNumber)\(par)")],
+                                spoken: "Shot \(shotNumber)\(par.isEmpty ? "" : ", " + par.dropFirst(3))"))
+        if let w = wind {
+            var p: [TickerItem.Piece] = [.init(text: "", color: WatchTheme.gold, icon: "location.north.fill",
+                                               rotation: w.towardDegrees - bearingToGreen),
+                                         .init(text: "Wind \(Int(w.mph.rounded())) mph")]
+            if let t = w.temperatureF { p.append(.init(text: "· \(Int(t.rounded()))°", color: WatchTheme.dim)) }
+            items.append(TickerItem(id: "wind", pieces: p,
+                                    spoken: "Wind \(Int(w.mph.rounded())) miles per hour, \(w.relativeDescription(holeBearing: bearingToGreen))"))
+        }
+        if let y = frontBack {
+            items.append(TickerItem(id: "fb", pieces: [
+                .init(text: "Front \(WatchDistance(yards: Double(y.front)).short)", color: WatchTheme.front),
+                .init(text: "Back \(WatchDistance(yards: Double(y.back)).short)", color: WatchTheme.back),
+            ], spoken: "Front \(y.front), back \(y.back)"))
+        }
+        if isOnCourse, let pl = playsLike, pl.adjustment != 0 {
+            items.append(TickerItem(id: "plays", pieces: [.init(text: "Plays \(WatchDistance(yards: Double(pl.yards)).short)", color: WatchTheme.gold)],
+                                    spoken: "Plays \(pl.yards)"))
+        }
+        if let d = fromLastShot, isOnCourse {
+            items.append(TickerItem(id: "from", pieces: [.init(text: "From shot \(WatchDistance(yards: Double(d)).short)")],
+                                    spoken: "\(d) yards from your last shot"))
+        }
+        return items
+    }
+}
+
+/// Scrolls continuously right to left like a stock ticker; touch and hold pauses it, letting go resumes. Slow by
+/// default (each item fully readable for about 3 s). Off (iPhone setting): the items stand still in a row you can
+/// swipe through. Everything sits on the dark glass.
+struct Ticker: View {
+    @Environment(WatchModel.self) private var model
+    @State private var motion = TickerMotion(speed: 0, start: .now)
+    @State private var itemWidths: [String: CGFloat] = [:]
+    @State private var viewport: CGFloat = 0
+    @State private var held = false
+    private let gap: CGFloat = 18
+
+    var body: some View {
+        let items = model.tickerItems
+        let speed = model.settings.tickerSpeed
+        Group {
+            if let perItem = speed.secondsPerItem {
+                running(items, perItem: perItem)
+            } else {
+                still(items)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 28)
+        .glassCapsule(h: 6, v: 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(items.map(\.spoken).joined(separator: ". "))
     }
 
-    @ViewBuilder private var club: some View {
-        if let c = callout.club {
-            Text(c.label)
-                .font(.system(.body, design: .rounded).weight(.bold))
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 8).padding(.vertical, 1)
-                .background(WatchTheme.gold, in: Capsule())
-                .foregroundStyle(.black)
+    private func running(_ items: [TickerItem], perItem: Double) -> some View {
+        GeometryReader { geo in
+            let cycle = items.reduce(CGFloat(0)) { $0 + (itemWidths[$1.id] ?? 80) + gap }
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: held)) { ctx in
+                let x = cycle > 0 ? CGFloat(motion.offset(at: ctx.date)).truncatingRemainder(dividingBy: cycle) : 0
+                HStack(spacing: gap) {
+                    ForEach(0..<2, id: \.self) { copy in
+                        ForEach(items) { item in
+                            TickerItemView(item: item)
+                                .background(GeometryReader { g in
+                                    Color.clear.preference(key: ItemWidths.self, value: copy == 0 ? [item.id: g.size.width] : [:])
+                                })
+                        }
+                    }
+                }
+                .fixedSize()
+                .offset(x: 6 - x)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
+                .clipped()
+            }
+            .onAppear { viewport = geo.size.width; retune(items, perItem: perItem) }
+            .onChange(of: geo.size.width) { _, w in viewport = w; retune(items, perItem: perItem) }
         }
+        .onPreferenceChange(ItemWidths.self) { w in
+            itemWidths.merge(w) { _, new in new }
+            retune(items, perItem: perItem)
+        }
+        .onChange(of: perItem) { _, p in retune(items, perItem: p) }
+        .contentShape(Rectangle())
+        // Touch and hold pauses; letting go resumes.
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                if !held { held = true; motion.pause(at: .now); model.touch(); model.voice.noteInteraction() }
+            }
+            .onEnded { _ in held = false; motion.resume(at: .now) })
+    }
+
+    private func retune(_ items: [TickerItem], perItem: Double) {
+        let widest = items.compactMap { itemWidths[$0.id] }.max() ?? 90
+        let v = TickerMotion.speed(viewport: Double(viewport), widestItem: Double(widest), secondsPerItem: perItem)
+        if abs(v - motion.speed) > 0.5 { motion.setSpeed(v, at: .now) }
+    }
+
+    private func still(_ items: [TickerItem]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: gap) { ForEach(items) { TickerItemView(item: $0) } }
+                .padding(.horizontal, 2)
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 2).onChanged { _ in model.touch() })
+    }
+}
+
+private struct ItemWidths: PreferenceKey {
+    static let defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+struct TickerItemView: View {
+    let item: TickerItem
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(item.pieces.enumerated()), id: \.offset) { _, p in
+                if let icon = p.icon {
+                    Image(systemName: icon).rotationEffect(.degrees(p.rotation)).foregroundStyle(p.color)
+                }
+                if !p.text.isEmpty { Text(p.text).foregroundStyle(p.color) }
+            }
+        }
+        .font(.system(size: min(size, 24), weight: .bold, design: .rounded).monospacedDigit())
+        .lineLimit(1)
+        .fixedSize()
     }
 }

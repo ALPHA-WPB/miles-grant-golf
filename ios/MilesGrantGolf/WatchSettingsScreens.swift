@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MGGKit
 
 /// Settings > Apple Watch: everything the Watch does, set here and synced to it (the Watch itself only has the voice
@@ -9,25 +10,24 @@ struct WatchSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Strip speed", selection: binding(\.stripSpeed)) {
-                    ForEach(WatchSettings.StripSpeed.allCases) { Text($0.label).tag($0) }
+                Picker("Ticker speed", selection: binding(\.tickerSpeed)) {
+                    ForEach(TickerSpeed.allCases) { Text($0.label).tag($0) }
                 }
                 Toggle("Green view on the green", isOn: binding(\.autoGreenView))
             } header: {
                 Text("Main screen")
             } footer: {
-                Text("While you walk, the strip under your distance turns over by itself: yardages, your shot and score, wind. Swipe it left or right to look; it pauses for 10 seconds.")
+                Text("The ticker under your distance scrolls right to left: hole, shot and score, wind, front and back. Touch and hold it to pause. Slow keeps each item readable for about 3 seconds; Off shows them standing still.")
             }
 
             Section {
                 Toggle("Flash when you stop", isOn: binding(\.flashWhenStopped))
-                Toggle("Always show At ball", isOn: binding(\.alwaysShowAtBall))
                 Toggle("Auto-mark on next swing", isOn: binding(\.autoMarkOnNextSwing))
                 Toggle("Flash only once per shot", isOn: binding(\.flashOncePerShot))
             } header: {
-                Text("At ball reminders")
+                Text("Ball here reminders")
             } footer: {
-                Text("Flash: At ball pulses gold with one tap on your wrist when you stop near your ball. Auto-mark: if you never tap At ball, your next swing's spot ends the last shot.")
+                Text("Flash: the Ball here button pulses gold with one tap on your wrist when you stop near your ball. Auto-mark: if you never tap Ball here, your next swing's spot ends the last shot.")
             }
 
             Section {
@@ -36,8 +36,10 @@ struct WatchSettingsView: View {
             } header: {
                 Text("Shots")
             } footer: {
-                Text("Sound check listens on the Watch for the club striking the ball on full swings, to tell real shots from practice swings and grade the strike. Audio stays on the Watch for about a second and is never recorded, saved or sent.")
+                Text("Sound check listens for the club striking the ball on full swings, to tell real shots from practice swings and grade the strike. \(WatchPermission.microphone.promise ?? "")")
             }
+
+            WatchPrivacySection(states: bridge.state.permissions)
 
             Section {
                 Toggle("Voice", isOn: binding(\.voiceOn))
@@ -68,6 +70,46 @@ struct WatchSettingsView: View {
 
     private func binding<T>(_ key: WritableKeyPath<WatchSettings, T>) -> Binding<T> {
         Binding(get: { bridge.settings[keyPath: key] }, set: { v in bridge.updateSettings { $0[keyPath: key] = v } })
+    }
+}
+
+/// Privacy: the same plain words as the Watch's explainer screens, and what the golfer answered in each of Apple's
+/// prompts on the Watch. A no shows as "Declined", with a button to the Settings app (the Watch's own settings for
+/// these live in the Watch app on the iPhone and in Settings on the Watch).
+struct WatchPrivacySection: View {
+    let states: [String: PermissionState]
+
+    var body: some View {
+        Section {
+            ForEach(WatchPermission.order) { p in
+                let state = states[p.rawValue] ?? .notAsked
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Label(p.title, systemImage: p.systemImage).font(.body.weight(.semibold))
+                        Spacer(minLength: 6)
+                        Text(state.label)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(state == .declined ? .red : .secondary)
+                    }
+                    Text(p.what).font(.footnote).foregroundStyle(.secondary)
+                    if let promise = p.promise { Text(promise).font(.footnote).foregroundStyle(.secondary) }
+                    Text(p.ifNo).font(.footnote).foregroundStyle(.secondary)
+                    if state == .declined {
+                        Text("You said no on your watch. To turn it on, open Settings on your watch, then Privacy & Security.")
+                            .font(.footnote.weight(.semibold))
+                        Button("Open Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            Text("Privacy")
+        } footer: {
+            Text("Sound is checked on the watch and erased at once; it is never recorded, saved or sent, so it is not \"collected\" data. See the privacy policy on milesgrant.golf.")
+        }
     }
 }
 

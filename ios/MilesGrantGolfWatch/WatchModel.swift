@@ -19,7 +19,7 @@ final class WatchModel {
     var course: Course
     let geometry: [Int: HoleGeometry]
     let terrain: [Int: HoleTerrain.Pair]
-    private(set) var sync: SyncedState
+    var sync: SyncedState
     private(set) var play: PlayStateMachine
     private(set) var tracker: ShotTracker
     /// Penalties entered for holes not yet saved ("+1 penalty").
@@ -48,17 +48,37 @@ final class WatchModel {
     var toast: Toast?
     /// The scoring card for this hole is up.
     var cardHole: Int?
-    /// At ball is pulsing gold (the golfer stopped away from the last shot).
+    /// Ball here is pulsing gold (the golfer stopped away from the last shot).
     var atBallFlashing = false
     /// The last At ball callout's sound check grade, shown under the result (beta).
     var lastStrike: StrikeGrade?
     var mapStyle: WatchMapStyle = .drawing
-    /// The vertical page on screen.
-    var page: WatchPage = .main
+    /// The vertical page on screen. Any page but the main one goes back to it after 8 s with no touch (A9).
+    var page: WatchPage = .main { didSet { if page != oldValue { touch() } } }
+    /// Last tap, swipe or Crown turn anywhere (for the 8-second return to the main screen).
+    var autoReturn = AutoReturn(now: .now)
+    /// The end-of-hole card's numbers as shown (saved as they are if the card times out).
+    var cardDraft: CardDraft?
+    /// The plain-words screen before one of Apple's permission prompts (A12). Exempt from the 8-second return.
+    var permissionScreen: WatchPermission?
+    var permissionPlan: PermissionPlan?
+    var permissionDone: CheckedContinuation<Void, Never>?
+    /// Swing-triggered microphone: open from the backswing until the swing is checked.
+    var micWindow = MicWindow()
+    var micGeneration = 0
     /// Demo-only overrides (set by the DEBUG screenshot launch arguments; always nil in release builds).
     /// Kept outside `#if` because the @Observable macro does not handle conditional stored properties.
     var forcedScreen: MainScreen?
     var demoHere: Coordinate?
+
+    struct CardDraft: Equatable {
+        var hole: Int
+        var strokes: Int
+        var putts: Int
+        var penalties: Int
+        var fairway: Bool?
+        var gir: Bool?
+    }
 
     struct Toast: Equatable, Identifiable {
         enum Kind: Equatable { case shot(String), pending(String), roundStarted, info }
@@ -134,6 +154,14 @@ final class WatchModel {
 
     var bearingToGreen: Double { Geo.bearing(spot, hole.green) }
 
+    /// Yards from the golfer to today's pin (the website's pin, else the middle of the green), wherever the golfer is
+    /// (A1). Nil without a location.
+    var pinYards: Double? { here.map { Geo.yards($0, hole.green) } }
+    /// The same, as shown: whole yards under 1,000, else miles (A2).
+    var pinDistance: WatchDistance? { pinYards.map { WatchDistance(yards: $0) } }
+    /// Front and back of the green from the golfer, when on the course.
+    var frontBack: GreenYardages? { isOnCourse ? course.yardages(from: spot, to: hole) : nil }
+
     /// Shots on the current hole.
     var shots: [TrackedShot] { tracker.shots }
     /// The shot the golfer is about to hit (1 = tee shot).
@@ -162,6 +190,9 @@ final class WatchModel {
         if applyDemoIfAsked() { return }
         #endif
         location.onFix = { [weak self] fix in self?.handle(fix) }
+        // Yardages need the location from the start (and the round starts by itself on the 1st or 10th tee), so its
+        // explainer comes the first time the app opens; the others wait for the first round start.
+        if PermissionStatus.isUndetermined(.location) { await explain([.location]) }
         location.start()
         activity.start()
         link.onSync = { [weak self] m in self?.merge(m) }
@@ -169,6 +200,7 @@ final class WatchModel {
         link.onReachable = { [weak self] r in self?.phoneReachable = r }
         link.activate()
         sensors.onSwing = { [weak self] d, when in self?.swingDetected(d, at: when) }
+        sensors.onBackswing = { [weak self] uptime in self?.backswingStarted(at: uptime) }
         workout.onActiveChange = { [weak self] active in self?.workoutChanged(active) }
         if roundActive, !workout.isActive { await workout.recover() }
         async let pins: Void = pinsLoop()
@@ -176,7 +208,9 @@ final class WatchModel {
         async let wind: Void = windLoop()
         async let complication: Void = complicationLoop()
         async let uploads: Void = uploadLoop()
-        _ = await (pins, lightning, wind, complication, uploads)
+        async let autoReturn: Void = autoReturnLoop()
+        refreshPermissionStates()
+        _ = await (pins, lightning, wind, complication, uploads, autoReturn)
     }
 
     // MARK: GPS -> main screen
@@ -240,6 +274,8 @@ final class WatchModel {
         if settings.microphone, d.swingClass == .full {
             heard = strike.check(impactUptime: d.time, fullSwing: true)
         }
+        // Checked: the microphone closes and the sound is erased at once.
+        closeMicrophone()
         let impact = d.impact || heard?.hit == true
         let kind: TrackedShot.Kind = switch d.swingClass {
         case .full: .full
@@ -304,7 +340,7 @@ final class WatchModel {
         sensors.setThresholds(swingLog.tuned())
     }
 
-    private func show(_ t: Toast) {
+    func show(_ t: Toast) {
         toast = t
         let id = t.id
         Task {
@@ -316,32 +352,37 @@ final class WatchModel {
         }
     }
 
-    // MARK: At ball, tee mark, Action button
+    // MARK: Ball here, Action button
 
-    /// The main button: "Tap at ball" on the tee (marks the tee shot), "At ball" elsewhere (measures the last shot,
-    /// shows and says the result, and starts the next shot here).
-    func atBallTapped() async {
+    /// Ball here (A3): one button for every shot, tapped at the ball before or after the swing (both mark the same
+    /// spot). A tap at the next ball ends the last shot: shows and says its distance, the pin, front/back and a club.
+    func ballHereTapped() async {
         voice.noteInteraction()
+        touch()
         guard let spot = await bestSpot() else {
             WKInterfaceDevice.current().play(.failure)
             show(Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
             return
         }
         if !roundActive { await startRound(hole: play.hole, auto: false) }
-        let previous = shots.last
-        let number = shots.count
-        tracker.feed(mark: .now, location: spot)
+        let outcome = tracker.feed(mark: .now, location: spot)
         atBallFlashing = false
-        guard let previous else {
-            // Tee shot marked by hand.
+        let n: Int = switch outcome {
+        case .added(let k), .replaced(let k), .swungMarked(let k): k
+        case .ignored: shots.count
+        }
+        // The shot that ended at this ball is the one before the shot marked here.
+        guard n >= 2, shots.count >= n else {
             play.shotStarted(at: spot)
             WKInterfaceDevice.current().play(.click)
-            show(Toast(text: "Shot 1 marked", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
+            show(Toast(text: "Shot \(max(1, n)) marked", detail: "Tap Ball here again at your next ball", kind: .info,
+                       until: .now.addingTimeInterval(4)))
             shotsChanged()
             return
         }
+        let previous = shots[n - 2]
         let pl = PlaysLike.compute(from: spot, to: hole.green, terrain: terrain[play.hole]?.hole, wind: wind)
-        let callout = ShotCallout.make(shotNumber: number, from: previous.location, ball: spot, hole: hole,
+        let callout = ShotCallout.make(shotNumber: n - 1, from: previous.location, ball: spot, hole: hole,
                                        playsLike: pl?.yards, clubs: clubs, strike: previous.strike)
         lastStrike = previous.strike
         play.atBall(callout, at: spot, now: .now)
@@ -350,9 +391,15 @@ final class WatchModel {
         shotsChanged()
     }
 
-    /// Ultra Action button during a round (MarkShotIntent).
+    /// Ultra Action button during a round (MarkShotIntent): the same as Ball here.
     func markShotFromButton() {
-        Task { await atBallTapped() }
+        Task { await ballHereTapped() }
+    }
+
+    /// The green view's Back: show the main screen until the golfer steps off the green and on again.
+    func closeGreen() {
+        play.showGreen(false)
+        touch()
     }
 
     // MARK: Holes
@@ -378,7 +425,9 @@ final class WatchModel {
 
     func openCard(_ n: Int) {
         cardHole = n
+        cardDraft = nil
         page = .main
+        touch()
         WKInterfaceDevice.current().play(.notification)
     }
 
@@ -409,6 +458,7 @@ final class WatchModel {
         Task { await postScores() }
         if cardHole == n {
             cardHole = nil
+            cardDraft = nil
             play.cardClosed()
             if n == play.hole { setHole(n % 18 + 1, by: .auto) }
         }
@@ -428,6 +478,7 @@ final class WatchModel {
 
     func dismissCard() {
         cardHole = nil
+        cardDraft = nil
         play.cardClosed()
     }
 
@@ -481,15 +532,17 @@ final class WatchModel {
     }
 
     private func roundSideEffectsOn() async {
+        // First round start: a plain-words screen before each of Apple's prompts still to come (A12).
+        await explain(WatchPermission.order.filter { $0 != .location })
         if !workout.isActive { await workout.start() }
-        // Microphone: asked at the first round start; denied means motion only.
-        if settings.microphone, await StrikeListener.requestPermission() { strike.start() }
-        await LightningNotifier().requestPermission()
+        // The microphone is never on for the round: it opens for a moment at each full backswing (A12).
+        if settings.microphone, StrikeListener.isAllowed { strike.prepare() }
     }
 
     private func roundSideEffectsOff() {
         sensors.stop()
-        strike.stop()
+        closeMicrophone()
+        strike.release()
     }
 
     private func workoutChanged(_ active: Bool) {
@@ -524,11 +577,11 @@ final class WatchModel {
         send(queued: true)
     }
 
-    private func send(queued: Bool) {
+    func send(queued: Bool) {
         link.send(sync.message(from: .watch), queued: queued)
     }
 
-    private func save() { sync.save() }
+    func save() { sync.save() }
 
     private func merge(_ m: WatchSync) {
         let ch = sync.merge(m)
@@ -539,7 +592,7 @@ final class WatchModel {
         if ch.contains(.settings) {
             play.settings = settings
             tracker.rules.measureToNextSwing = settings.autoMarkOnNextSwing
-            if !settings.microphone { strike.stop() } else if roundActive { strike.start() }
+            if !settings.microphone { closeMicrophone(); strike.release() } else if roundActive, StrikeListener.isAllowed { strike.prepare() }
             if !settings.autoSwingDetection { sensors.stop() } else if workout.isActive { sensors.start() }
         }
         if ch.contains(.shots) || ch.contains(.roundStarted) {

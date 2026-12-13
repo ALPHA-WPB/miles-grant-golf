@@ -231,6 +231,10 @@ public struct ShotTracker: Sendable {
         public var markedSpotYards: Double = 15
         /// ...if it comes within this long of the mark.
         public var markedSpotWindow: TimeInterval = 5 * 60
+        /// Ball here tapped after the swing, at the same spot (within `markedSpotYards`) and this soon: the same shot.
+        public var tapAfterSwingWindow: TimeInterval = 120
+        /// Ball here tapped twice at the same spot this soon (before swinging): still one shot.
+        public var repeatTapWindow: TimeInterval = 45
         /// A shot is measured to the next swing's spot even if At ball wasn't tapped (Watch setting "Auto-mark on next
         /// swing"). Off: only a spot marked by hand ends a shot; otherwise its distance stays unknown.
         public var measureToNextSwing = true
@@ -342,12 +346,33 @@ public struct ShotTracker: Sendable {
     /// The last shot on the current hole that is still waiting for a confirm/undo.
     public var pendingShot: TrackedShot? { shots.last { $0.isPending } }
 
-    /// A shot marked by hand (Mark shot button or the Action button). Replaces an auto shot within the merge window.
+    /// Ball here (or the Action button): the golfer is at their ball. Tapped before or after the swing, it marks the
+    /// same shot; a tap at the next ball starts a new shot, which ends (measures) the one before it.
+    /// - Before the swing: a new shot here; the swing that follows is absorbed (`feed(swing:)`, `.swungMarked`).
+    /// - After the swing, at the same spot: the swing's shot, now confirmed by hand (`.replaced`).
+    /// - Twice before swinging: still one shot (`.replaced`).
+    /// On the green every tap is a new putt (the balls are too close together to tell apart).
     @discardableResult
     public mutating func feed(mark time: Date, location: Coordinate) -> Outcome {
         let h = log.currentHole
         var list = log.shots(hole: h)
-        let kind: TrackedShot.Kind = isOnGreen(location, hole: h) ? .putt : .full
+        let onGreen = isOnGreen(location, hole: h)
+        let kind: TrackedShot.Kind = onGreen ? .putt : .full
+        if !onGreen, let last = list.last, last.kind != .putt,
+           Geo.yards(last.location, location) <= rules.markedSpotYards {
+            let dt = time.timeIntervalSince(last.time)
+            let afterSwing = last.source == .auto && dt >= 0 && dt <= rules.tapAfterSwingWindow
+            let repeatTap = last.source == .manual && last.swungAt == nil && dt >= 0 && dt <= rules.repeatTapWindow
+            if afterSwing || repeatTap {
+                let i = list.count - 1
+                if afterSwing { list[i].swungAt = list[i].swungAt ?? list[i].time }
+                list[i].location = location
+                list[i].source = .manual
+                list[i].pending = nil
+                store(list, hole: h)
+                return .replaced(i + 1)
+            }
+        }
         if let i = list.lastIndex(where: { $0.source == .auto && abs(time.timeIntervalSince($0.time)) <= rules.mergeWindow }) {
             // The auto shot was a real swing: the mark only moves it, so a later swing here is a new shot.
             list[i].swungAt = list[i].swungAt ?? list[i].time

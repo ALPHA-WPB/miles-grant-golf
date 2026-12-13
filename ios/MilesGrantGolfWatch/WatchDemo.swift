@@ -3,8 +3,9 @@ import Foundation
 import MGGKit
 
 /// Screenshot mode (DEBUG builds only), no GPS or phone needed:
-/// `-watchDemo YES -watchScreen <tee|moving|stopped|atball|green|card|scorecard|map|map-sat|map-3d|round|round-idle>`
-/// plus optional `-watchLightning <miles>` (e.g. 15 or 8) and `-watchToast <shot|pending|round>`.
+/// `-watchDemo YES -watchScreen <tee|moving|stopped|atball|green|card|scorecard|map|map-sat|map-3d|round|round-idle|
+/// offcourse|permission-<location|health|motion|microphone|notifications>>`
+/// plus optional `-watchLightning <miles>` (e.g. 15 or 8) and `-watchToast <shot|pending|round|saved>`.
 /// Used by ios/tools/watch_matrix.sh for the screenshot matrix on every watch size and text size.
 extension WatchModel {
     func applyDemoIfAsked() -> Bool {
@@ -28,7 +29,7 @@ extension WatchModel {
             tr.feed(swing: .now.addingTimeInterval(-240), location: tee,
                     info: .init(kind: .full, impact: true, confidence: 0.94, strike: .pure))
         }
-        if ["green", "card", "scorecard"].contains(screen) {
+        if ["green", "card", "scorecard", "map", "map-sat", "map-3d"].contains(screen) {
             tr.feed(mark: .now.addingTimeInterval(-120), location: drive)
             tr.feed(swing: .now.addingTimeInterval(-60), location: toward(g.green.centroid, drive, 4),
                     info: .init(kind: .putt, impact: true, confidence: 0.8))
@@ -75,6 +76,14 @@ extension WatchModel {
             forcedScreen = .moving
             workout.applyDemo()
             page = .round
+        case "offcourse":
+            // About 2 miles from the course: the pin distance shows in miles.
+            demoHere = Coordinate(lat: h.green.lat + 0.029, lng: h.green.lng)
+            forcedScreen = .moving
+        case let p where p.hasPrefix("permission-"):
+            demoHere = tee
+            forcedScreen = .tee
+            permissionScreen = WatchPermission(rawValue: String(p.dropFirst("permission-".count)))
         case "round-idle":
             demoSet(sync: SyncedState(), tracker: ShotTracker(course: course, log: ShotLog(currentHole: 1)))
             page = .round
@@ -110,6 +119,8 @@ extension WatchModel {
             toast = Toast(text: "Chip?", detail: "Shot 3", kind: .pending(tr.shots.last?.id ?? ""), until: .now.addingTimeInterval(3600))
         case "round"?:
             toast = Toast(text: "Round started", detail: "Hole 1", kind: .roundStarted, until: .now.addingTimeInterval(3600))
+        case "saved"?:
+            toast = Toast(text: "Hole 3: 4 saved", detail: "Change it on your iPhone", kind: .info, until: .now.addingTimeInterval(3600))
         default:
             break
         }

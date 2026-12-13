@@ -112,6 +112,8 @@ public struct PlayStateMachine: Sendable {
     public var atBallTapped = false
     private var flashedForShot = false
     private var visitedGreen = false
+    /// The golfer closed the green view by hand: it stays closed until they step off the green and on again.
+    private var greenDismissed = false
     private var greenSince: Date?
     private var offGreenSince: Date?
     private var nextTeeSince: Date?
@@ -166,14 +168,15 @@ public struct PlayStateMachine: Sendable {
         if geo.isOnGreen(c, bufferYards: tuning.greenBufferYards) {
             offGreenSince = nil
             greenSince = greenSince ?? now
-            if screen != .green, let g = greenSince, now.timeIntervalSince(g) >= tuning.greenDwell {
+            if screen != .green, !greenDismissed, let g = greenSince, now.timeIntervalSince(g) >= tuning.greenDwell {
                 visitedGreen = true
                 if settings.autoGreenView { screen = .green }
                 events.append(.enteredGreen)
             }
-            if screen == .green || visitedGreen { return events }
+            if screen == .green || (visitedGreen && !greenDismissed) { return events }
         } else {
             greenSince = nil
+            if geo.green.yardsOutside(c) >= tuning.leaveGreenYards { greenDismissed = false }
             if visitedGreen {
                 let off = geo.green.yardsOutside(c)
                 if off >= tuning.leaveGreenYards { offGreenSince = offGreenSince ?? now }
@@ -241,6 +244,7 @@ public struct PlayStateMachine: Sendable {
     /// steps off and on again). Tapping the green on the map opens it.
     public mutating func showGreen(_ on: Bool) {
         screen = on ? .green : .moving
+        greenDismissed = !on
     }
 
     /// The scoring card was saved or dismissed.
@@ -256,6 +260,7 @@ public struct PlayStateMachine: Sendable {
         atBallTapped = false
         flashedForShot = false
         visitedGreen = false
+        greenDismissed = false
         greenSince = nil; offGreenSince = nil; nextTeeSince = nil; atBallUntil = nil
         doneShown.remove(n)
         screen = .moving
@@ -268,12 +273,11 @@ public struct PlayStateMachine: Sendable {
         screen = .moving
     }
 
-    /// Whether to show the At ball button now.
-    public var showsAtBall: Bool {
+    /// Whether the main page shows the Ball here button: always, except on the green view and the scoring card.
+    public var showsBallHere: Bool {
         switch screen {
-        case .stopped, .tee: true
-        case .moving: settings.alwaysShowAtBall
-        default: false
+        case .green, .holeDone: false
+        default: true
         }
     }
 }
@@ -330,36 +334,5 @@ public struct ShotCallout: Equatable, Sendable {
         s += ". Front \(front), back \(back)."
         if let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
         return s
-    }
-}
-
-/// The moving screen's strip: advances every `interval` seconds; a swipe shows the swiped item and pauses for 10 s.
-public struct StripRotator: Sendable, Equatable {
-    public var count: Int
-    public var interval: Double?
-    public static let swipePause = 10.0
-    private var anchor: Date
-    private var anchorIndex = 0
-    private var pausedUntil: Date?
-
-    public init(count: Int, interval: Double?, start: Date) { self.count = max(1, count); self.interval = interval; anchor = start }
-
-    public func index(at now: Date) -> Int {
-        if let p = pausedUntil, now < p { return anchorIndex }
-        guard let interval, interval > 0 else { return anchorIndex }
-        let from = pausedUntil.map { max($0, anchor) } ?? anchor
-        let steps = Int(max(0, now.timeIntervalSince(from)) / interval)
-        return (anchorIndex + steps) % count
-    }
-
-    /// The golfer swiped to `index`.
-    public mutating func swipe(to index: Int, at now: Date) {
-        anchorIndex = ((index % count) + count) % count
-        pausedUntil = now.addingTimeInterval(Self.swipePause)
-        anchor = now
-    }
-
-    public mutating func setInterval(_ i: Double?, at now: Date) {
-        anchorIndex = index(at: now); anchor = now; pausedUntil = nil; interval = i
     }
 }

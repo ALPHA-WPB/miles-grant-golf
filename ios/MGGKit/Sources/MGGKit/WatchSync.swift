@@ -42,6 +42,8 @@ public struct WatchSync: Codable, Equatable, Sendable {
     public var shots: ShotLog?
     /// When `shots` last changed on the sending side.
     public var shotsEditedAt: Date?
+    /// The Watch's permission answers (Watch -> phone only), for the iPhone's Watch settings (Privacy).
+    public var permissions: [String: PermissionState]?
 
     public init(from: Side, sentAt: Date = .now) { self.from = from; self.sentAt = sentAt }
 
@@ -72,12 +74,28 @@ public struct SyncedState: Codable, Equatable, Sendable {
     public var cards = RoundCards()
     public var shots = ShotLog()
     public var shotsEditedAt: Date = .distantPast
+    /// The Watch's permission answers, keyed by `WatchPermission.rawValue` (set on the Watch, shown on the phone).
+    public var permissions: [String: PermissionState] = [:]
 
     public init() {}
 
     // The token is never written to UserDefaults: the Watch keeps it in its Keychain (TokenStore).
     enum CodingKeys: String, CodingKey {
-        case tee, settings, clubs, round, currentHole, holeSetAt, cards, shots, shotsEditedAt
+        case tee, settings, clubs, round, currentHole, holeSetAt, cards, shots, shotsEditedAt, permissions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tee = (try? c.decode(TeeKind.self, forKey: .tee)) ?? .mens
+        settings = (try? c.decode(WatchSettings.self, forKey: .settings)) ?? WatchSettings()
+        clubs = (try? c.decode(ClubDistances.self, forKey: .clubs)) ?? ClubDistances()
+        round = try? c.decode(RoundStatus.self, forKey: .round)
+        currentHole = (try? c.decode(Int.self, forKey: .currentHole)) ?? 1
+        holeSetAt = (try? c.decode(Date.self, forKey: .holeSetAt)) ?? .distantPast
+        cards = (try? c.decode(RoundCards.self, forKey: .cards)) ?? RoundCards()
+        shots = (try? c.decode(ShotLog.self, forKey: .shots)) ?? ShotLog()
+        shotsEditedAt = (try? c.decode(Date.self, forKey: .shotsEditedAt)) ?? .distantPast
+        permissions = (try? c.decode([String: PermissionState].self, forKey: .permissions)) ?? [:]
     }
 
     /// What changed when merging the other device's state.
@@ -94,6 +112,7 @@ public struct SyncedState: Codable, Equatable, Sendable {
         public static let shots = Changes(rawValue: 128)
         public static let tee = Changes(rawValue: 256)
         public static let roundId = Changes(rawValue: 512)
+        public static let permissions = Changes(rawValue: 1024)
     }
 
     public func message(from side: WatchSync.Side, now: Date = .now) -> WatchSync {
@@ -103,6 +122,7 @@ public struct SyncedState: Codable, Equatable, Sendable {
         m.settings = settings; m.clubs = clubs; m.round = round
         m.currentHole = currentHole; m.holeSetAt = holeSetAt
         m.cards = cards; m.shots = shots; m.shotsEditedAt = shotsEditedAt
+        if side == .watch { m.permissions = permissions }
         return m
     }
 
@@ -115,6 +135,7 @@ public struct SyncedState: Codable, Equatable, Sendable {
             if m.token != token { token = m.token; ch.insert(.token) }
             if let t = m.tee, t != tee { tee = t; ch.insert(.tee) }
         }
+        if m.from == .watch, let p = m.permissions, p != permissions { permissions = p; ch.insert(.permissions) }
         if let s = m.settings {
             let merged = settings.merged(with: s)
             if merged != settings { settings = merged; ch.insert(.settings) }

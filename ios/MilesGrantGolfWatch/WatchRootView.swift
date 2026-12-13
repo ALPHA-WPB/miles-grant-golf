@@ -1,8 +1,10 @@
 import SwiftUI
 import MGGKit
 
-/// Four vertical pages (Digital Crown or a vertical swipe moves between them): Main, Scorecard, Map, Round.
-/// Lightning shows over every page; the scoring card comes up over everything when a hole is finished.
+/// Four pages: Main, Scorecard, Map, Round. Every page is reached by tapping a labeled button (the Digital Crown and
+/// vertical swipes still work, as shortcuts only), and every page opened from a button has a big Back button. Any page
+/// but the main one returns to it after 8 seconds with no touch. Lightning shows over every page; the scoring card comes
+/// up over everything when a hole is finished; the permission explainers come up before Apple's prompts.
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
 
@@ -10,24 +12,38 @@ struct WatchRootView: View {
         @Bindable var model = model
         NavigationStack {
             TabView(selection: $model.page) {
-                MainPage().tag(WatchPage.main)
-                ScorecardPage().tag(WatchPage.scorecard)
-                MapPage().tag(WatchPage.map)
-                RoundPage().tag(WatchPage.round)
+                MainPage().grassPage().tag(WatchPage.main)
+                ScorecardPage().grassPage().tag(WatchPage.scorecard)
+                MapPage().grassPage().tag(WatchPage.map)
+                RoundPage().grassPage().tag(WatchPage.round)
             }
             .tabViewStyle(.verticalPage)
         }
         .overlay { LightningGlow(on: model.lightning.glowing).allowsHitTesting(false) }
         .overlay(alignment: .top) { ToastBanner() }
         .sheet(isPresented: Binding(get: { model.cardHole != nil }, set: { if !$0 { model.dismissCard() } })) {
-            if let n = model.cardHole { HoleCardView(hole: n) }
+            if let n = model.cardHole {
+                HoleCardView(hole: n).grassPage()
+                    .simultaneousGesture(TapGesture().onEnded { model.touch() })
+                    .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.touch() })
+            }
         }
-        .background(WatchTheme.background)
-        .simultaneousGesture(TapGesture().onEnded { model.voice.noteInteraction() })
+        .fullScreenCover(item: $model.permissionScreen) { p in
+            PermissionExplainer(permission: p).grassPage().interactiveDismissDisabled()
+        }
+        .background { GrassBackground() }
+        // Any tap or swipe restarts the 8-second return (the Crown is counted where it's used).
+        .simultaneousGesture(TapGesture().onEnded { model.touch(); model.voice.noteInteraction() })
+        .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.touch() })
     }
 }
 
-/// Top corners on every page: the hole on the left (or a page title), lightning (or wind) on the right.
+extension View {
+    /// Grass behind the page, edge to edge.
+    func grassPage() -> some View { containerBackground(for: .tabView) { GrassBackground() }.background { GrassBackground() } }
+}
+
+/// Top corners on every page: the hole on the left (or a page title), lightning on the right. On glass.
 struct PageToolbar: ViewModifier {
     @Environment(WatchModel.self) private var model
     var leading: String?
@@ -37,10 +53,11 @@ struct PageToolbar: ViewModifier {
             if let leading {
                 ToolbarItem(placement: .topBarLeading) {
                     Text(leading)
-                        .font(.system(.footnote, design: .rounded).weight(.semibold))
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
                         .foregroundStyle(WatchTheme.gold)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .glassCapsule(h: 7, v: 2)
                 }
             }
             if model.lightning.tier != .none {
@@ -68,18 +85,21 @@ struct LightningButton: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
-            .font(.system(.caption2, design: .rounded).weight(.bold))
+            .font(.system(.caption2, design: .rounded).weight(.heavy))
             .foregroundStyle(model.lightning.tier == .within10 ? Color.black : WatchTheme.gold)
-            .padding(.horizontal, 4)
-            .background(model.lightning.tier == .within10 ? WatchTheme.warn : Color.clear, in: Capsule())
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(model.lightning.tier == .within10 ? AnyShapeStyle(WatchTheme.warn) : AnyShapeStyle(Color.black.opacity(WatchPalette.bubbleTint)),
+                        in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(WatchPalette.bubbleEdge)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Lightning \(model.lightning.label ?? ""). \(model.lightning.glowing ? "Tap to dismiss the glow." : "")")
     }
 }
 
-/// Lightning within 10 mi: a soft red glow pulsing slowly (about 2 s) round the screen edge, at low opacity.
-/// Never takes touches and never covers the yardages (it only lives at the very edge).
+/// Lightning within 10 mi: a red glow pulsing slowly (about 2 s) round the screen edge. Stronger than over a dark
+/// background so it stands out over the green grass. Never takes touches and never covers the yardages (it only lives
+/// at the very edge).
 struct LightningGlow: View {
     let on: Bool
     @State private var phase = false
@@ -87,14 +107,19 @@ struct LightningGlow: View {
     var body: some View {
         GeometryReader { geo in
             let r = min(geo.size.width, geo.size.height) * 0.24
-            RoundedRectangle(cornerRadius: r, style: .continuous)
-                .strokeBorder(
-                    RadialGradient(colors: [Color.clear, WatchTheme.warn.opacity(0.85)],
-                                   center: .center, startRadius: min(geo.size.width, geo.size.height) * 0.42,
-                                   endRadius: max(geo.size.width, geo.size.height) * 0.62),
-                    lineWidth: 14)
-                .blur(radius: 6)
-                .opacity(on ? (phase ? 0.55 : 0.18) : 0)
+            ZStack {
+                RoundedRectangle(cornerRadius: r, style: .continuous)
+                    .strokeBorder(
+                        RadialGradient(colors: [Color.clear, WatchTheme.warn],
+                                       center: .center, startRadius: min(geo.size.width, geo.size.height) * 0.40,
+                                       endRadius: max(geo.size.width, geo.size.height) * 0.60),
+                        lineWidth: 20)
+                    .blur(radius: 7)
+                RoundedRectangle(cornerRadius: r, style: .continuous)
+                    .strokeBorder(WatchTheme.warn, lineWidth: 5)
+                    .blur(radius: 2)
+            }
+            .opacity(on ? (phase ? 1.0 : 0.45) : 0)
         }
         .ignoresSafeArea()
         .onAppear { animate() }
@@ -109,58 +134,104 @@ struct LightningGlow: View {
     }
 }
 
-/// The toast's compact Undo (an arrow, so the message keeps the room on small watches).
+/// The toast's Undo (an arrow and the word).
 private struct UndoButton: View {
     let action: () -> Void
     var body: some View {
-        Button(action: action) { Image(systemName: "arrow.uturn.backward") }
-            .buttonStyle(.bordered).controlSize(.mini).fixedSize()
-            .accessibilityLabel("Undo")
+        Button(action: action) {
+            Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly)
+                .font(.system(size: 16, weight: .bold))
+                .frame(minWidth: WatchTheme.minTap, minHeight: 36)
+                .background(Color.white.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Undo")
     }
 }
 
-/// "Shot 2 marked · Undo", "Chip? ✓ / Undo", "Round started · Hole 1 · Undo".
+/// "Shot 2 marked · Undo", "Chip? ✓ / Undo", "Round started · Hole 1 · Undo", "Hole 7: 5 saved".
 struct ToastBanner: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         if let t = model.toast {
-            VStack(spacing: 4) {
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(t.text).font(.system(.footnote, design: .rounded).weight(.semibold))
-                            .lineLimit(2).minimumScaleFactor(0.7)
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(t.text).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let d = t.detail {
+                        Text(d).font(.caption2.weight(.semibold)).foregroundStyle(WatchTheme.dim).lineLimit(2).minimumScaleFactor(0.7)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let d = t.detail {
-                            Text(d).font(.caption2).foregroundStyle(WatchTheme.dim).lineLimit(2).minimumScaleFactor(0.7)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    switch t.kind {
-                    case .shot(let id):
-                        UndoButton { model.undoShot(id) }
-                    case .pending(let id):
-                        Button { model.confirmShot(id) } label: { Image(systemName: "checkmark") }
-                            .buttonStyle(.bordered).controlSize(.mini).tint(WatchTheme.gold).fixedSize()
-                            .accessibilityLabel("Confirm")
-                        UndoButton { model.undoShot(id) }
-                    case .roundStarted:
-                        UndoButton { model.undoRoundStart() }
-                    case .info:
-                        EmptyView()
                     }
                 }
+                Spacer(minLength: 0)
+                switch t.kind {
+                case .shot(let id):
+                    UndoButton { model.undoShot(id) }
+                case .pending(let id):
+                    Button { model.confirmShot(id) } label: {
+                        Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.black)
+                            .frame(minWidth: WatchTheme.minTap, minHeight: 36)
+                            .background(WatchTheme.gold, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Confirm")
+                    UndoButton { model.undoShot(id) }
+                case .roundStarted:
+                    UndoButton { model.undoRoundStart() }
+                case .info:
+                    EmptyView()
+                }
             }
-            .padding(.horizontal, 8).padding(.vertical, 6)
             // A banner over the main page: past this size it would cover the yardage (it still grows to 2 lines).
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(WatchTheme.gold.opacity(0.5), lineWidth: 1))
+            .glassPanel(radius: 14, padding: 7)
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(WatchTheme.gold.opacity(0.6), lineWidth: 1))
             .padding(.horizontal, 6)
             .padding(.top, 26)
             .transition(.move(edge: .top).combined(with: .opacity))
             .animation(.snappy, value: t.id)
         }
+    }
+}
+
+/// Before each of Apple's permission prompts, the first time a round starts (A12): large plain words and one button,
+/// "Continue", that always goes straight on to Apple's prompt. No way to skip it; the golfer answers in Apple's
+/// prompt. Exempt from the 8-second return.
+struct PermissionExplainer: View {
+    @Environment(WatchModel.self) private var model
+    let permission: WatchPermission
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: permission.systemImage).foregroundStyle(WatchTheme.gold)
+                    Text(permission.title).foregroundStyle(WatchTheme.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.system(.headline, design: .rounded).weight(.heavy))
+                Text(permission.what)
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let promise = permission.promise {
+                    Text(promise)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(permission.ifNo)
+                    .font(.system(.footnote, design: .rounded).weight(.semibold))
+                    .foregroundStyle(WatchTheme.dim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .glassPanel(radius: 16, padding: 9)
+            BottomButton(title: WatchPermission.buttonTitle) { model.permissionContinue() }
+                .padding(.top, 4)
+        }
+        .scenePadding(.horizontal)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }

@@ -12,9 +12,11 @@ cd "$(dirname "$0")/.."
 
 DERIVED="${MGG_DERIVED_DATA:-/Volumes/MGGDev/DerivedData}"
 OUT="AppStore/watch-matrix"
-SCREENS=(tee moving stopped atball green card scorecard map map-sat map-3d round round-idle)
+SCREENS=(tee moving stopped atball green card scorecard map map-sat map-3d round round-idle offcourse
+         permission-location permission-health permission-motion permission-microphone permission-notifications)
 EXTRA=("stopped:lightning8:-watchLightning 8" "tee:lightning15:-watchLightning 15" "moving:toast-shot:-watchToast shot"
-       "moving:toast-pending:-watchToast pending" "tee:toast-round:-watchToast round")
+       "moving:toast-pending:-watchToast pending" "tee:toast-round:-watchToast round" "moving:toast-saved:-watchToast saved"
+       "map:map-far:-watchMapCrown 0.6" "map-sat:map-sat-far:-watchMapCrown 0.6" "map-3d:map-3d-far:-watchMapCrown 0.6")
 SIZES=(${=MGG_SIZES:-40 41 42 44 45 46 49})  # MGG_SIZES="40 49" for a quick pass
 TEXTS=("default:large:UICTContentSizeCategoryL" "ax5:accessibility-extra-extra-extra-large:UICTContentSizeCategoryAccessibilityXXXL")
 
