@@ -401,6 +401,11 @@ struct HoleSceneBuilder {
             scene.rootNode.addChildNode(tile.node)
         }
         let farGround = terrainNode(far, step: Self.farStep, image: farImage, cutout: near, drop: 0.04)
+        // Same detail and water sheen as the hole (the river is mostly out here).
+        if let m = farGround.node.geometry?.firstMaterial {
+            GroundDetail.apply(to: m, width: far.width, height: far.height,
+                               originX: far.minX - near.minX, originY: near.maxY - far.maxY)
+        }
         tris += farGround.tris
         scene.rootNode.addChildNode(farGround.node)
         scene.rootNode.addChildNode(horizonNode(below: far))
