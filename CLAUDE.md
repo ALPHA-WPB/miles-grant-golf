@@ -14,6 +14,9 @@ Read this first in any session, on any computer. The owner's standing rules are 
 ## Owner's standing rules
 - **Never stop and wait (owner, 2026-12-13):** keep working nonstop. When a task list is finished, go straight on to the
   next improvement (the iPhone 3D graphics loop in `docs/claude/graphics-loop.md`) instead of waiting for new instructions.
+- **"Recode" batches (owner, 2026-12-13):** app changes are collected into a list and coded only after the owner says
+  "recode". Anything he sends AFTER a "recode" goes on the NEXT list and waits until he says "recode" again (unless he
+  says to add it to the current one). The graphics loop (`docs/claude/graphics-loop.md`) is separate and keeps running.
 - **Put it live without asking:** merge finished work to `main` yourself (owner, 2026-12-12).
 - **TestFlight:** upload every new iPhone build automatically; no typed "upload" needed (owner, 2026-12-13).
 - **Mac mini:** builds may run at any hour (the old no-builds-before-8:30-AM rule is lifted, 2026-12-12).
