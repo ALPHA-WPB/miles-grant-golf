@@ -29,6 +29,16 @@ public struct FlightTree: Sendable, Equatable {
         }
     }
 
+    /// As the phone draws it (TreeForms): kind, height and crown from the tree's position and data.
+    public init(at p: SIMD2<Double>, ground base: Double, drawn d: TreeForms.Drawn) {
+        self.p = p
+        palm = d.palm != nil
+        trunk = d.trunkRadius
+        crown = d.crownRadius
+        crownBottom = base + d.crownBottom
+        top = base + d.height + (d.palm != nil ? 1.5 * d.size : 0.5)   // palm fronds rise above the trunk top
+    }
+
     public init(p: SIMD2<Double>, trunk: Double, crown: Double, crownBottom: Double, top: Double, palm: Bool) {
         self.p = p; self.trunk = trunk; self.crown = crown; self.crownBottom = crownBottom; self.top = top; self.palm = palm
     }
@@ -388,7 +398,8 @@ extension FlightPlan {
         course.features.compactMap { f in
             guard f.kind == "tree", let c = f.point else { return nil }
             let m = frame.meters(c)
-            return FlightTree(at: V(m.x, m.y), ground: ground(c), height: f.height, radius: f.radius, palm: f.treeType == "palm")
+            let d = TreeForms.drawn(lng: c.lng, lat: c.lat, height: f.height, radius: f.radius, palm: f.treeType == "palm")
+            return FlightTree(at: V(m.x, m.y), ground: ground(c), drawn: d)
         }
     }
 

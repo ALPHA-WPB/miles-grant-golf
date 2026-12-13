@@ -124,6 +124,7 @@ final class Hole3DController {
     func setWind(_ wind: Wind?) {
         guard let scene, let builder else { return }
         scene.rootNode.childNode(withName: "wind", recursively: false)?.removeFromParentNode()
+        TreeKit.setWind(scene, mph: wind?.mph ?? 0)   // the leaves sway with the live wind
         guard let wind, wind.mph >= 1 else { return }
         scene.rootNode.addChildNode(builder.windNode(wind))
     }

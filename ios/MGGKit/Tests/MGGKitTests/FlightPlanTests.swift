@@ -57,3 +57,14 @@ private let terrain: TerrainGrid? = (try? Data(contentsOf: appFolder.appending(p
     #expect(palm.keepOut(at: 4, extra: 0) < 0.5)
     #expect(palm.inCrownBand(10))
 }
+
+@Test func treePicksMatchTheWebsite() {
+    // treeRand is a pure 32-bit hash: same answer for the same spot every time, spread over 0..1.
+    let a = TreeForms.rand(-80.2511, 27.1503, 31), b = TreeForms.rand(-80.2511, 27.1503, 31)
+    #expect(a == b && a >= 0 && a < 1)
+    var kinds = Set<String>()
+    for i in 0..<400 { kinds.insert(TreeForms.palmKind(lng: -80.25 + Double(i) * 0.00037, lat: 27.15 + Double(i % 17) * 0.0004, height: 7.8).rawValue) }
+    #expect(kinds.count >= 7)
+    let big = TreeForms.broadleafForm(lng: -80.25, lat: 27.15, radius: 8, height: 12)
+    #expect(big == .banyan || big == .oak_spread)
+}
