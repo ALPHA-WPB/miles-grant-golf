@@ -59,7 +59,7 @@ struct MapPage: View {
                     model.mapStyle = all[(all.firstIndex(of: model.mapStyle)! + 1) % all.count]
                 } label: {
                     Text(model.mapStyle.label).font(.system(.footnote, design: .rounded).weight(.bold))
-                        .foregroundStyle(WatchTheme.gold).lineLimit(1)
+                        .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .accessibilityLabel("Map style \(model.mapStyle.label). Tap to change.")
             }

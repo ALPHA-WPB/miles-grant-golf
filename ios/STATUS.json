@@ -61,8 +61,8 @@
     },
     {
       "title": "Watch redo: build, tests and screenshots on the Mac",
-      "state": "doing",
-      "note": "162/162 MGGKit tests pass; Watch + iPhone build with 0 warnings; screenshot matrix and 3D memory check wait on a Simulator restart"
+      "state": "done",
+      "note": "162/162 tests; Watch + iPhone 0 warnings; screenshot matrix checked on 40/41/42/44/45/46/49 mm at default and largest text (ios/AppStore/watch-matrix); 3D map 24.3-25.0 MB on 40 mm across all 18 holes"
     },
     {
       "title": "Watch redo TestFlight build uploaded",
@@ -131,6 +131,10 @@
     "App Store listing and privacy page"
   ],
   "log": [
+    {
+      "at": "2026-12-13T03:15:00Z",
+      "text": "Watch screenshot matrix done on all 7 sizes at default and largest text: fixed the invisible map style button and toasts cut off at large text. 3D map uses about 25 MB on every hole (40 mm). Tests 162/162, Watch and iPhone build with 0 warnings. Build 202612130301 (iPhone recode 2 + Watch fixes) exported, not uploaded."
+    },
     {
       "at": "2026-12-12T22:30:00Z",
       "text": "TestFlight build 202612122206 uploaded (iPhone app with the redone Watch app). Watch screenshots and 3D memory check still wait on a Mac restart."
@@ -303,5 +307,30 @@
     "Lightning: with a storm within 10 miles the screen edge glows red for 2 seconds; the bolt button shows distance and direction.",
     "Scoring card: walk off the green; the Watch asks '5 on Hole 7?' with the shots and putts it counted. Adjust with + and -, then Save.",
     "Sound check (beta): after a full swing the result shows Pure, Good, Thin or Fat. Tell Claude if it is wrong a lot."
-  ]
+  ],
+  "watch3DMemory": {
+    "device": "Apple Watch SE 3 (40mm) simulator, watchOS 27.2",
+    "at": "2026-12-13T03:05:00Z",
+    "footprintMB": {
+      "1": 24.7,
+      "2": 24.6,
+      "3": 24.5,
+      "4": 25.0,
+      "5": 24.5,
+      "6": 25.0,
+      "7": 24.6,
+      "8": 24.7,
+      "9": 24.8,
+      "10": 24.9,
+      "11": 24.6,
+      "12": 24.3,
+      "13": 24.3,
+      "14": 24.5,
+      "15": 24.3,
+      "16": 24.3,
+      "17": 24.3,
+      "18": 25.0
+    },
+    "note": "App footprint with the 3D map open on each hole, 6 s after switching. The simulator reports no memory limit (available 0), so MemoryProbe.reserveMB = 45 is checked against os_proc_available_memory only on a real Watch; at about 25 MB the app is far below any watchOS limit."
+  }
 }

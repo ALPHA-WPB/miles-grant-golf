@@ -15,8 +15,8 @@ OUT="AppStore/watch-matrix"
 SCREENS=(tee moving stopped atball green card scorecard map map-sat map-3d round round-idle)
 EXTRA=("stopped:lightning8:-watchLightning 8" "tee:lightning15:-watchLightning 15" "moving:toast-shot:-watchToast shot"
        "moving:toast-pending:-watchToast pending" "tee:toast-round:-watchToast round")
-SIZES=(40 41 42 44 45 46 49)
-TEXTS=("default:large" "ax5:accessibility-extra-extra-extra-large")
+SIZES=(${=MGG_SIZES:-40 41 42 44 45 46 49})  # MGG_SIZES="40 49" for a quick pass
+TEXTS=("default:large:UICTContentSizeCategoryL" "ax5:accessibility-extra-extra-extra-large:UICTContentSizeCategoryAccessibilityXXXL")
 
 runtime=$(xcrun simctl list runtimes -j | python3 -c '
 import json,sys
@@ -27,7 +27,7 @@ devtype() {  # newest device type with this case size
   xcrun simctl list devicetypes -j | python3 -c "
 import json,sys
 t=[d for d in json.load(sys.stdin)['devicetypes'] if d.get('productFamily')=='Apple Watch' and '($1mm)' in d['name']]
-print(t[-1]['identifier'] if t else '')"
+print(t[0]['identifier'] if t else '')  # simctl lists newest first"
 }
 
 if [[ "${MGG_SKIP_BUILD:-0}" != 1 ]]; then
@@ -53,12 +53,13 @@ for r,ds in json.load(sys.stdin)['devices'].items():
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl install "$udid" "$APP"
   for text in $TEXTS; do
-    tname=${text%%:*}; tval=${text#*:}
+    tname=${text%%:*}; rest=${text#*:}; tval=${rest%%:*}; tcat=${rest#*:}
     xcrun simctl ui "$udid" content_size "$tval" 2>/dev/null || true
     dir="$OUT/${size}mm-$tname"; mkdir -p "$dir"
     shoot() {  # screen, file name, extra args
       xcrun simctl terminate "$udid" $BUNDLE 2>/dev/null || true
-      xcrun simctl launch "$udid" $BUNDLE -watchDemo YES -watchScreen "$1" ${=3} >/dev/null
+      # simctl's content_size doesn't reach watchOS apps; the launch argument does.
+      xcrun simctl launch "$udid" $BUNDLE -watchDemo YES -watchScreen "$1" -UIPreferredContentSizeCategoryName "$tcat" ${=3} >/dev/null
       sleep 3
       xcrun simctl io "$udid" screenshot "$dir/$2.png" >/dev/null 2>&1
     }
