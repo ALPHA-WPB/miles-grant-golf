@@ -50,3 +50,4 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
 - 2026-12-13: sky dome with clouds (cube map, 1.5 MB) and the real sun position (MGGKit SunPosition, tested). Hole 18 in 3D: 276 MB footprint, 316 MB peak.
 - 2026-12-13: TestFlight 202612131508 (sharper ground, sky, sun). Then: Apple satellite photo as the ground's base layer outside the course (the Indian River, streets and yards were plain grass), bunker rake lines, unlit far plane. 273 MB in 3D.
 - 2026-12-13: water sheen on photo water (PR 34). TestFlight 202612131519 VALID, in testing (PRs 31-33).
+- 2026-12-13: fuller leaf cover (PR 36); fly-through keeps 1.5 m more room from bare trunks (a palm trunk filled the screen on 18).
