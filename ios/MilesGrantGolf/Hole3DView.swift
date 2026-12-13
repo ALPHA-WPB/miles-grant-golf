@@ -821,6 +821,8 @@ struct Hole3DSceneView: UIViewRepresentable {
 /// `accessory` (the swing button) sits alone at the bottom right.
 struct Hole3DControls<Accessory: View>: View {
     let controller: Hole3DController
+    /// While the hole loads: shown dimmed and not tappable.
+    var dimmed = false
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
@@ -838,6 +840,8 @@ struct Hole3DControls<Accessory: View>: View {
                 }
                 .accessibilityLabel("Replay the fly-over")
             }
+            .opacity(dimmed ? 0.35 : 1)
+            .allowsHitTesting(!dimmed)
             Spacer(minLength: 0)
             accessory()
         }
