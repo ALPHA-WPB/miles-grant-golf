@@ -582,13 +582,7 @@ struct PlayScreen: View {
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
             .tourTarget("sound")
-            stripButton(label: "Simple", value: nil, icon: AnyView(Image(systemName: "textformat.size.larger")
-                .font(.system(size: 14)).foregroundStyle(MG.cream))) {
-                UserDefaults.standard.set("simple", forKey: AppMode.key)
-                UserDefaults.standard.set(true, forKey: "soundOn")
-                model.usageEvent("simple_mode")
-            }
-            .accessibilityLabel("Switch to Simple mode: big numbers and one big tap button")
+            // Simple mode is switched in Me. A Simple button here pushed Slope off the bottom of the strip (2026-12-13).
             if !tournamentMode {
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
