@@ -679,7 +679,16 @@ final class Hole3DController {
         guard let view, let b = builder else { return false }
         let hits = view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue, .ignoreHiddenNodes: true])
         guard let hit = hits.first(where: { $0.node.name?.hasPrefix("ground") == true }) else { return false }
-        let c = b.coordinate(scene: hit.worldCoordinates)
+        measure(spot: b.coordinate(scene: hit.worldCoordinates), me: me, hole: hole, tee: tee, playsLike: playsLike)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        return true
+    }
+
+    /// Measures to a spot on the ground (a tap, or the tour's demo). Returns where the spot is on screen.
+    @discardableResult
+    func measure(spot c: Coordinate, me: Coordinate?, hole: Hole, tee: TeeKind,
+                 playsLike: (Coordinate, Coordinate) -> Int?) -> CGPoint? {
+        guard let b = builder else { return nil }
         let onHole = me.map { Course.isOnCourse($0) && Geo.yards($0, hole.green) < 700 } ?? false
         let from = onHole ? me! : hole.tee(tee).coordinate
         let toPin = Int(Geo.yards(c, hole.green).rounded())
@@ -687,8 +696,9 @@ final class Hole3DController {
         rangefinder = Rangefinder(spot: c, fromYou: Int(Geo.yards(from, c).rounded()), toPin: toPin,
                                   fromTee: !onHole, playsLike: plays)
         drawMeasure(from: from, spot: c, green: hole.green, builder: b)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        return true
+        guard let view else { return nil }
+        let p = view.projectPoint(b.point(c, lift: 1))
+        return p.z > 0 && p.z < 1 ? CGPoint(x: CGFloat(p.x), y: CGFloat(p.y)) : nil
     }
 
     /// Gold dot on the spot, a solid line from you (or the tee) and a thinner one on to the pin.
@@ -961,11 +971,13 @@ struct Hole3DControls<Accessory: View>: View {
                         .foregroundStyle(MG.goldSoft)
                 }
                 .accessibilityLabel("Camera angle \(controller.angle.label). Tap to change")
+                .tourTarget("angle")
                 square { AppModel.shared.usageEvent("fly_replay", hole: AppModel.shared.currentHole); controller.fly() } content: {
                     Image(systemName: "play.fill").font(.system(size: 14, weight: .bold))
                     MGLabel(text: "Fly", color: MG.cream, size: 8)
                 }
                 .accessibilityLabel("Replay the fly-over")
+                .tourTarget("fly")
             }
             .opacity(dimmed ? 0.35 : 1)
             .allowsHitTesting(!dimmed)

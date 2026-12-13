@@ -11,7 +11,10 @@ struct RootView: View {
     @State private var playPage: PlayPage = .hole
     @State private var showHelp = false
     @State private var tourAsk = false
-    @State private var touring = false
+    /// The menu was opened from Help (no "Don't ask again").
+    @State private var tourFromHelp = false
+    /// The steps being shown (nil: no tour running).
+    @State private var tourSteps: [TourStep]?
 
     enum Tab { case play, weather, more, me }
     enum PlayPage { case hole, complete, grid, scorecard }
@@ -33,25 +36,36 @@ struct RootView: View {
                 }
                 .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
                 .overlayPreferenceValue(TourTargetKey.self) { anchors in
-                    if touring {
-                        TourOverlay(anchors: anchors) { touring = false; model.usageEvent("tour_done") }.transition(.opacity)
+                    if let steps = tourSteps {
+                        TourOverlay(steps: steps, anchors: anchors,
+                                    onTopics: { tourSteps = nil; tourFromHelp = true; tourAsk = true },
+                                    onDone: { tourSteps = nil; model.usageEvent("tour_done") })
+                            .id(steps.map(\.id).joined())
+                            .transition(.opacity)
                     } else if tourAsk {
-                        TourAsk(onYes: { Tour.markAsked(never: false); tourAsk = false; touring = true },
-                                onNo: { never in Tour.markAsked(never: never); tourAsk = false })
+                        TourMenu(onPick: { steps in
+                                     Tour.markAsked(never: false); tourAsk = false
+                                     tab = .play; playPage = .hole
+                                     model.usageEvent("tour_start")
+                                     tourSteps = steps
+                                 },
+                                 onNo: { never in Tour.markAsked(never: never); tourAsk = false },
+                                 asked: !tourFromHelp)
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeInOut(duration: 0.25), value: touring)
+                .animation(.easeInOut(duration: 0.25), value: tourSteps?.first?.id)
                 .animation(.easeInOut(duration: 0.25), value: tourAsk)
                 // Offer the tour once a day, a moment after the Play screen opens.
                 .task(id: model.onHoleScreen && tab == .play) {
                     guard model.onHoleScreen, tab == .play, Tour.shouldAsk else { return }
                     try? await Task.sleep(for: .seconds(2.5))
-                    if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil { tourAsk = true }
+                    if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil { tourFromHelp = false; tourAsk = true }
                 }
+                // Help > Take the tour: the topic menu first.
                 .onReceive(NotificationCenter.default.publisher(for: .mggStartTour)) { _ in
                     tab = .play; playPage = .hole
-                    Task { try? await Task.sleep(for: .seconds(0.6)); touring = true }
+                    Task { try? await Task.sleep(for: .seconds(0.6)); tourFromHelp = true; tourAsk = true }
                 }
             }
         }
@@ -126,7 +140,7 @@ struct RootView: View {
             }
             tabButton("cloud.sun.fill", "Weather", active: tab == .weather) { tab = .weather }.tourTarget("weather")
             tabButton("line.3.horizontal", "More", active: tab == .more) { tab = .more }
-            tabButton("person.fill", "Me", active: tab == .me) { tab = .me }
+            tabButton("person.fill", "Me", active: tab == .me) { tab = .me }.tourTarget("me")
         }
         .padding(.top, 8)
         .background(Color(red: 0.035, green: 0.082, blue: 0.055).ignoresSafeArea(edges: .bottom))
