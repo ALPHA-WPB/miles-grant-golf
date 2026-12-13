@@ -81,6 +81,7 @@ struct PinSetterView: View {
             do {
                 let pins = try await model.api.setPin(hole: model.currentHole, at: c, accuracyMeters: model.location.accuracyMeters)
                 model.course.apply(pins: pins)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
                 model.message = "Hole \(model.currentHole) pin saved for everyone"
                 dismiss()
             } catch {

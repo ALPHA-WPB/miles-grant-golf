@@ -3,7 +3,8 @@ import AuthenticationServices
 import MGGKit
 
 /// The opening screen (owner's design, 2026-12-12): the living course scene behind a stacked "MG / GOLF" logo,
-/// Continue with Google / Apple / as a guest, a Sound pill, the cup sound on open and a driver strike on a sign-in tap.
+/// Continue with Google / Apple / as a guest, a Sound pill, a driver "ping" on open, the fountain and birds, and a ball
+/// rattling into the cup on a sign-in tap (owner, list 4 item 2).
 struct AuthScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuth
@@ -26,7 +27,7 @@ struct AuthScreen: View {
                 HStack {
                     pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
                         soundOn.toggle()
-                        if soundOn { OpeningSound.play("cup") }
+                        if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
                     }
                     .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
                     Spacer()
@@ -49,9 +50,9 @@ struct AuthScreen: View {
                     Button { signIn("apple") } label: { Label("Continue with Apple", systemImage: "apple.logo") }
                         .buttonStyle(OpeningButtonStyle(gold: true))
                     HStack(spacing: 9) {
-                        Button { showEmail = true } label: { Label("Email", systemImage: "envelope.fill") }
+                        Button { OpeningSound.play("cup_rattle"); showEmail = true } label: { Label("Email", systemImage: "envelope.fill") }
                             .buttonStyle(OpeningButtonStyle(gold: false))
-                        Button { OpeningSound.play("driver"); onGuest() } label: { Text("Guest") }
+                        Button { OpeningSound.play("cup_rattle"); onGuest() } label: { Text("Guest") }
                             .buttonStyle(OpeningButtonStyle(gold: false))
                             .accessibilityLabel("Continue as guest")
                     }
@@ -81,8 +82,11 @@ struct AuthScreen: View {
         .sheet(isPresented: $showEmail) { EmailSignInView { showEmail = false } }
         .onAppear {
             withAnimation(.easeOut(duration: 0.9)) { appeared = true }
-            OpeningSound.play("cup")
+            OpeningSound.play("ping")
+            OpeningSound.ambience(true)
         }
+        .onDisappear { OpeningSound.ambience(false) }
+        .task { await OpeningSound.birds() }
     }
 
     private func pill(_ text: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -97,7 +101,7 @@ struct AuthScreen: View {
 
     private func faceID() async {
         guard let c = await PasswordVault.read() else { return }
-        OpeningSound.play("driver")
+        OpeningSound.play("cup_rattle")
         do {
             _ = try await model.api.passwordLogin(email: c.email, password: c.password)
             await model.passwordSignedIn(email: c.email, password: c.password)
@@ -107,7 +111,7 @@ struct AuthScreen: View {
     }
 
     private func signIn(_ provider: String) {
-        OpeningSound.play("driver")
+        OpeningSound.play("cup_rattle")
         Task {
             do {
                 let url = try await webAuth.authenticate(using: model.api.signInURL(provider: provider),
@@ -201,7 +205,7 @@ struct DailyOpeningScreen: View {
                 HStack {
                     Button {
                         soundOn.toggle()
-                        if soundOn { OpeningSound.play("cup") }
+                        if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
                     } label: {
                         Label(soundOn ? "Sound on" : "Sound off", systemImage: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
                             .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
@@ -231,6 +235,7 @@ struct DailyOpeningScreen: View {
                     .multilineTextAlignment(.center)
                     if let r = model.resumableRound {
                         Button {
+                            OpeningSound.play("cup_rattle")
                             model.continueLastRound()
                             onContinue()
                         } label: {
@@ -242,7 +247,7 @@ struct DailyOpeningScreen: View {
                         }
                         .buttonStyle(OpeningButtonStyle(gold: true))
                     }
-                    Button { onContinue() } label: { Label(model.resumableRound == nil ? "Continue" : "Continue to the app", systemImage: "arrow.right.circle.fill") }
+                    Button { OpeningSound.play("cup_rattle"); onContinue() } label: { Label(model.resumableRound == nil ? "Continue" : "Continue to the app", systemImage: "arrow.right.circle.fill") }
                         .buttonStyle(OpeningButtonStyle(gold: model.resumableRound == nil))
                     Button {
                         if model.user != nil { Task { await model.signOut() } } else { guest = false }
@@ -258,7 +263,11 @@ struct DailyOpeningScreen: View {
         }
         .onAppear {
             withAnimation(.easeOut(duration: 0.9)) { appeared = true }
+            OpeningSound.play("ping")
+            OpeningSound.ambience(true)
         }
+        .onDisappear { OpeningSound.ambience(false) }
+        .task { await OpeningSound.birds() }
     }
 
     private var signedInLine: String {

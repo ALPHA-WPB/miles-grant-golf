@@ -128,7 +128,7 @@ struct SatelliteHoleMap: UIViewRepresentable {
             guard let map = g.view as? MKMapView else { return }
             if rangefinder != nil { rangefinder = nil; drawnKey = nil; redraw(map); return }
             rangefinder = map.convert(g.location(in: map), toCoordinateFrom: map)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            OpeningSound.play("shot", volume: 0.55)
             drawnKey = nil
             redraw(map)
         }

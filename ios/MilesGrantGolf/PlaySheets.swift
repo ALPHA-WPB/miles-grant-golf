@@ -72,7 +72,7 @@ struct HolePickerSheet: View {
                             .overlay(RoundedRectangle(cornerRadius: 12)
                                 .stroke(n == model.holePrompt ? MG.gold : MG.line, lineWidth: n == model.holePrompt ? 3 : 1))
                     }
-                    .buttonStyle(.plain)
+                    .tapSound(.click)
                     .accessibilityLabel("Hole \(n)")
                 }
             }

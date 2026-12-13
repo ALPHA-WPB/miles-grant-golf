@@ -102,7 +102,7 @@ struct VoicePickerView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .tapSound(.click)
             Button { play(id) } label: { Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(MG.gold) }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Play a sample of \(title)")

@@ -155,6 +155,9 @@ extension AppModel {
 
     /// "In the cup": records the score from the shot count and offers the next hole.
     func cupIn() {
+        // One of the three haptics the owner wants (swing tap, In the hole, set pin), plus the ball in the cup.
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        OpeningSound.play("cup_rattle", volume: 0.8)
         let final = scores[currentHole] ?? shotBasedScore
         usageEvent("in_the_hole", hole: currentHole)
         skipped.remove(currentHole)

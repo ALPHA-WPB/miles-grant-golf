@@ -92,7 +92,7 @@ struct HoleGridScreen: View {
             .frame(maxWidth: .infinity).padding(.vertical, 10)
             .mgPanel(radius: 14, border: current ? MG.gold : MG.line, fill: MG.panel.opacity(0.9))
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
     }
 }
 
@@ -133,7 +133,7 @@ struct MoreScreen: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 9)
                 .background(current == key ? MG.gold : MG.panel, in: RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
     }
 
     private var thisRound: some View {

@@ -370,7 +370,7 @@ struct PlayScreen: View {
                                 .font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
                                 .padding(.horizontal, 10).padding(.vertical, 6).mgPanel(radius: 12)
                         }
-                        .buttonStyle(.plain)
+                        .tapSound(.click)
                         .tourTarget("pinrequest")
                     }
                     if !tournamentMode, let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
@@ -419,7 +419,7 @@ struct PlayScreen: View {
                             Image(systemName: "scope").font(.system(size: 20, weight: .bold)).foregroundStyle(MG.gold)
                                 .frame(width: 52, height: 52).mgPanel(radius: 26, border: MG.gold)
                         }
-                        .buttonStyle(.plain)
+                        .tapSound(.mapbutton)
                         .accessibilityLabel("Recenter the hole")
     }
 
@@ -462,7 +462,7 @@ struct PlayScreen: View {
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(MG.amber.opacity(0.14), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .tapSound(.click)
                     .popover(isPresented: $showPlaysLike) { PlaysLikeDetail(p: p).presentationCompactAdaptation(.popover) }
                     .accessibilityLabel("Plays like \(p.yards) yards. Tap for the breakdown")
                     .tourTarget("playslike")
@@ -509,7 +509,7 @@ struct PlayScreen: View {
                         .font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
                         .frame(width: 118, height: 34).mgPanel(radius: 12)
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .accessibilityLabel(model.paused ? "Round paused. Tap to continue or end it" : "Pause or end this round")
                 .confirmationDialog(model.paused ? "This round is paused" : "Pause or end this round?", isPresented: $askPause, titleVisibility: .visible) {
                     if model.paused {
@@ -529,7 +529,7 @@ struct PlayScreen: View {
                     Text("📍 Set pin").font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.gold)
                         .frame(width: 118, height: 40).mgPanel(radius: 14)
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .accessibilityLabel("Set today's pin on hole \(hole.number)")
                 .tourTarget("setpin")
             }
@@ -621,7 +621,7 @@ struct PlayScreen: View {
             .frame(width: 54, height: 44)
             .mgPanel(radius: 13, border: on ? MG.gold : MG.gold.opacity(0.55), fill: on ? MG.gold : MG.deep.opacity(0.86))
         }
-        .buttonStyle(.plain)
+        .tapSound(.mapbutton)
     }
 
     // MARK: Score dock (while keeping score)
@@ -689,7 +689,7 @@ struct PlayScreen: View {
                     .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 48)
                     .background(MG.gold, in: RoundedRectangle(cornerRadius: 12))
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .tourTarget("inhole")
                 .accessibilityLabel("In the hole, score \(model.scores[hole.number] ?? model.shotBasedScore)")
             }
@@ -713,7 +713,7 @@ struct PlayScreen: View {
             Image(systemName: icon).font(.system(size: 16, weight: .bold)).foregroundStyle(MG.gold)
                 .frame(width: 38, height: 38)
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
     }
 }
 
@@ -771,7 +771,7 @@ struct HoleBar: View {
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .accessibilityLabel("Hole \(hole.number), par \(hole.par), \(hole.tee(model.tee).yards) yards. Change hole")
                 .tourTarget("holechange")
                 arrow("chevron.right", enabled: model.currentHole < model.roundHoles.upperBound, lit: !reduceMotion && tick == 1) { model.nextHole() }
@@ -794,7 +794,7 @@ struct HoleBar: View {
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(MG.gold.opacity(enabled ? 0.5 : 0.15), lineWidth: 1))
                 .animation(.easeInOut(duration: 0.5), value: on)
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
         .disabled(!enabled)
     }
 }
@@ -823,7 +823,7 @@ struct TempButton: View {
                 .mgPanel(radius: 13, border: temp >= 90 ? Self.color(temp) : MG.gold.opacity(0.55))
             }
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
         .accessibilityLabel("Feels like \(temp) degrees" + (temp >= 90 ? ". Very hot, stay hydrated" : ""))
     }
 }
@@ -918,7 +918,7 @@ struct SwingButton: View {
             .overlay(Circle().stroke(active ? .white : MG.gold, lineWidth: 4))
             .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
         }
-        .buttonStyle(.plain)
+        .tapSound(.click)
         .disabled(!hasGPS)
         .accessibilityLabel(active ? "Tap at your ball" : "Tap before swing")
     }
@@ -1097,7 +1097,7 @@ struct RangefinderBadge: View {
                     Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(MG.mist)
                         .frame(width: 26, height: 26)
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .accessibilityLabel("Clear the measurement")
             }
             if viewing {
@@ -1107,7 +1107,7 @@ struct RangefinderBadge: View {
                         .background(MG.deep, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(MG.gold, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .tapSound(.click)
                 .accessibilityLabel("Close the view and go back above the hole")
                 .tourTarget("viewfrom")
             } else {
@@ -1122,7 +1122,7 @@ struct RangefinderBadge: View {
                             .animation(.easeInOut(duration: 0.3), value: off)
                     }
                 }
-                .buttonStyle(.plain)
+                .tapSound(.whoosh)
                 .accessibilityLabel("View from this spot toward the flag")
                 .tourTarget("viewfrom")
             }
@@ -1151,7 +1151,7 @@ struct ClubPicker: View {
                                 .frame(maxWidth: .infinity).frame(height: 46)
                                 .background(MG.gold, in: RoundedRectangle(cornerRadius: 10))
                         }
-                        .buttonStyle(.plain)
+                        .tapSound(.click)
                         .accessibilityLabel(c.label)
                     }
                 }

@@ -185,19 +185,84 @@ enum OpeningScene {
     }
 }
 
-/// The opening sounds: a ball dropping in the cup when the screen opens, a driver strike on a sign-in tap.
-/// Uses the ambient audio session, so the phone's silent switch mutes them and music keeps playing.
+/// The app's sounds (owner, list 4 items 2 and 3; made by ios/tools/make_sounds.py). All follow the Sound on/off pill.
+/// They play with the playback session mixed with other audio, so "Sound on" is heard even with the ring switch on
+/// silent (the owner's bug: turning Sound on played nothing) and music keeps playing.
 @MainActor
 enum OpeningSound {
     private static var players: [String: AVAudioPlayer] = [:]
+    private static var loop: AVAudioPlayer?
     static var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
 
-    static func play(_ name: String) {
-        guard enabled, let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        let p = players[name] ?? (try? AVAudioPlayer(contentsOf: url))
+    private static func player(_ name: String) -> AVAudioPlayer? {
+        if let p = players[name] { return p }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "wav"), let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        p.prepareToPlay()
         players[name] = p
-        p?.currentTime = 0
-        p?.play()
+        return p
     }
+
+    private static func session() {
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .playback { try? s.setCategory(.playback, options: [.mixWithOthers]) }
+        try? s.setActive(true)
+    }
+
+    static func play(_ name: String, volume: Float = 1) {
+        guard enabled, let p = player(name) else { return }
+        session()
+        p.volume = volume
+        p.currentTime = 0
+        p.play()
+    }
+
+    /// The fountain under the opening picture, looping quietly until stopLoop().
+    static func startLoop(_ name: String, volume: Float) {
+        guard enabled, let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return }
+        session()
+        if loop == nil { loop = try? AVAudioPlayer(contentsOf: url) }
+        loop?.numberOfLoops = -1
+        loop?.volume = volume
+        loop?.play()
+    }
+
+    static func stopLoop() { loop?.stop() }
+
+    /// Opening-screen birds: a short chirp after 12 s, then 15 s, 12 s… cycling birds A, B, C. Cancel the task to stop.
+    static func birds() async {
+        var i = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(i % 2 == 0 ? 12 : 15))
+            if Task.isCancelled { return }
+            play(["bird_a", "bird_b", "bird_c"][i % 3], volume: 0.7)
+            i += 1
+        }
+    }
+
+    /// The opening picture's ambience: fountain plus birds, while `active`.
+    static func ambience(_ on: Bool) {
+        if on { startLoop("fountain", volume: 0.45) } else { stopLoop() }
+    }
+}
+
+/// Tap sounds for buttons (owner, list 4 item 3).
+enum TapSound: String {
+    case click, tab, mapbutton, shot, whoosh
+}
+
+/// Looks like a plain button and plays its sound when it fires.
+struct TapSoundStyle: PrimitiveButtonStyle {
+    var sound: TapSound = .click
+    init(_ sound: TapSound = .click) { self.sound = sound }
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role) {
+            OpeningSound.play(sound.rawValue, volume: sound == .whoosh ? 0.8 : 0.55)
+            configuration.trigger()
+        } label: { configuration.label }
+        .buttonStyle(.plain)
+    }
+}
+
+extension View {
+    func tapSound(_ s: TapSound = .click) -> some View { buttonStyle(TapSoundStyle(s)) }
 }
