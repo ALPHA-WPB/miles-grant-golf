@@ -244,7 +244,7 @@ struct AboutView: View {
                 Text("Build \(b)").foregroundStyle(MG.muted)
                 Text("MG GOLF: same course, same accounts and same leaderboard as www.milesgrant.golf, built natively for iPhone.")
                     .font(.system(size: 17)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
-                Text("Free for Miles Grant golfers. Independent app. No affiliation with Miles Grant Country Club.")
+                Text("Created by a member's son. Free for all members and guests. Independent app. No affiliation with Miles Grant Country Club.")
                     .font(.system(size: 14)).foregroundStyle(MG.muted).multilineTextAlignment(.center).padding(.top, 8)
                 // Data credits (owner's P7: kept here, not on the slope display).
                 Text("Ground heights and green slopes: LiDAR from the USGS 3D Elevation Program and the Florida Division of Emergency Management (Martin County, 2018-19), public domain. Greens change over time, so read the putt too. Weather: Open-Meteo. Radar: RainViewer. Lightning: Blitzortung community network.")

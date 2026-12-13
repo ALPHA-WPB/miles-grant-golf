@@ -170,7 +170,7 @@ struct HelpScreen: View {
                     .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(MG.gold.opacity(0.3)))
                 }
-                Text("Tap ? Help at the top right to see this again. Unofficial app, not affiliated with Miles Grant Country Club. Made free by a member, for members.")
+                Text("Tap ? Help at the top right to see this again. Unofficial app, not affiliated with Miles Grant Country Club. Created by a member's son. Free for all members and guests.")
                     .font(.system(size: 13)).foregroundStyle(MG.mist).multilineTextAlignment(.center).padding(.top, 8)
                 Button("Got it", action: onClose).buttonStyle(MGGoldButtonStyle(size: 24)).padding(.top, 8)
             }
