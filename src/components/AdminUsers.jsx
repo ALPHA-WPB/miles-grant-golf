@@ -2,9 +2,16 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { pinAge, resetPin } from "../lib/pins";
 
-// Only these sign-ins can open the admin page.
+// Only these sign-ins can open the admin page (the server checks again; /api/me also says is_admin).
 export const ADMIN_EMAILS = ["rpdwpb@gmail.com", "richard@wpbit.com"];
-export const isAdmin = (user) => !!user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase());
+export const isAdmin = (user) => !!user?.is_admin || (!!user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
+
+const TYPE_LABEL = { member: "Member", guest: "Guest" };
+const typeBadge = (t) => ({
+  fontSize: 12, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", padding: "2px 8px", borderRadius: 999, marginLeft: 8, verticalAlign: "middle",
+  background: t === "member" ? "rgba(212,175,55,0.2)" : t === "guest" ? "rgba(96,165,250,0.18)" : "rgba(255,255,255,0.08)",
+  color: t === "member" ? "#d4af37" : t === "guest" ? "#93c5fd" : "#7a9e84",
+});
 
 function fmtDate(d) {
   if (!d) return "—";
@@ -15,6 +22,7 @@ export default function AdminUsers({ onClose }) {
   const [users, setUsers] = useState(null);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
+  const [type, setType] = useState("all"); // all | member | guest | unknown
   const [pins, setPins] = useState(null);
 
   useEffect(() => {
@@ -26,8 +34,10 @@ export default function AdminUsers({ onClose }) {
     try { await resetPin(hole); setPins(p => p.filter(x => x.hole !== hole)); } catch (e) { window.alert(`Couldn't reset: ${e.message}`); }
   };
 
+  const count = (t) => (users || []).filter(u => (u.player_type || "unknown") === t).length;
   const shown = (users || []).filter(u =>
-    !q || `${u.full_name || ""} ${u.email || ""}`.toLowerCase().includes(q.toLowerCase()));
+    (type === "all" || (u.player_type || "unknown") === type) &&
+    (!q || `${u.full_name || ""} ${u.email || ""}`.toLowerCase().includes(q.toLowerCase())));
 
   return (
     <div style={{flex:1, overflowY:"auto", padding:"1rem 1rem 2rem", background:"#0a1c12", fontFamily:"'Inter',sans-serif", color:"#f0ead6"}}>
@@ -42,6 +52,7 @@ export default function AdminUsers({ onClose }) {
       <div style={{background:"#06140c", border:"2px solid rgba(212,175,55,0.55)", borderRadius:16, padding:"14px", textAlign:"center", marginBottom:14}}>
         <p style={{fontSize:15, fontWeight:800, textTransform:"uppercase", letterSpacing:"0.06em"}}>Total users</p>
         <p style={{fontSize:64, fontWeight:900, color:"#d4af37", lineHeight:1.05}}>{users ? users.length : "…"}</p>
+        {users && <p style={{fontSize:15, color:"#c8d8cc"}}>{count("member")} members · {count("guest")} guests{count("unknown") ? ` · ${count("unknown")} not answered yet` : ""}</p>}
       </div>
 
       <div style={{background:"rgba(255,255,255,0.05)", border:"0.5px solid rgba(212,175,55,0.45)", borderRadius:14, padding:"12px 14px", marginBottom:14}}>
@@ -62,6 +73,16 @@ export default function AdminUsers({ onClose }) {
       <input type="text" placeholder="Search name or email" value={q} onChange={e => setQ(e.target.value)}
         style={{width:"100%", fontSize:17, padding:"12px 14px", borderRadius:12, marginBottom:12}} />
 
+      <div style={{display:"flex", gap:6, marginBottom:12, flexWrap:"wrap"}}>
+        {[["all", "All"], ["member", "Members"], ["guest", "Guests"], ["unknown", "Not answered"]].map(([k, label]) => (
+          <button key={k} onClick={() => setType(k)}
+            style={{fontSize:14, padding:"7px 12px", borderRadius:999, cursor:"pointer", border:"1px solid #2d5a3d",
+              background: type === k ? "#d4af37" : "transparent", color: type === k ? "#0a1c12" : "#c8d8cc", fontWeight:700}}>
+            {label}
+          </button>
+        ))}
+      </div>
+
       {error && <p style={{color:"#f87171", fontSize:16, marginBottom:12}}>Couldn't load users: {error}</p>}
       {users && users.length > 0 && shown.length === 0 && <p style={{color:"#c8d8cc", fontSize:16}}>No matches.</p>}
 
@@ -70,6 +91,8 @@ export default function AdminUsers({ onClose }) {
           <div key={u.id} style={{background:"rgba(255,255,255,0.05)", border:"0.5px solid rgba(255,255,255,0.1)", borderRadius:12, padding:"12px 14px"}}>
             <p style={{fontSize:18, fontWeight:700}}>
               <span style={{color:"#7a9e84", marginRight:8}}>{shown.length - i}.</span>{u.full_name || "—"}
+              <span style={typeBadge(u.player_type)}>{TYPE_LABEL[u.player_type] || "Not answered"}</span>
+              {u.is_admin && <span style={typeBadge("admin")}>Admin</span>}
             </p>
             <p style={{fontSize:15, color:"#c8d8cc", wordBreak:"break-all"}}>{u.email}</p>
             <p style={{fontSize:13, color:"#7a9e84", marginTop:4}}>

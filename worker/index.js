@@ -1,13 +1,13 @@
-import { CANONICAL_HOST, json, error, escapeHtml } from './util.js';
+import { CANONICAL_HOST, json, error, escapeHtml, isAdmin } from './util.js';
 import { getSessionUser, signOut, googleStart, googleCallback, appleStart, appleCallback, unauthorized, deleteAccount } from './auth.js';
-import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers } from './api.js';
+import { createRound, upsertScore, finalizeRound, roundHistory, leaderboard, adminUsers, autoCloseRounds } from './api.js';
 import { lightning } from './lightning.js';
 import { getPins, setPin, resetPin, requestPin, reviewPinRequest } from './pins.js';
 import { registerDevice, unregisterDevice, scheduledPush } from './push.js';
 import { iosProgress } from './iosProgress.js';
 import {
   passwordRegister, passwordLogin, passwordResetRequest, passwordReset, getSettings, putSettings,
-  listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing,
+  listFriends, addFriend, acceptFriend, removeFriend, friendScores, contact, guestPing, putPlayerType,
 } from './account.js';
 import { postUsage, adminHeatmap, adminMembers } from './usage.js';
 import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
@@ -31,6 +31,15 @@ function signupAlert(env) {
 </table>`,
     });
   };
+}
+
+/** The signed-in account as the apps see it: no password hash; is_admin comes from the server. */
+function meJson(user) {
+  if (!user) return null;
+  const rest = { ...user };
+  delete rest.password_hash;
+  delete rest.settings;
+  return { ...rest, player_type: user.player_type || null, has_password: !!user.password_hash, is_admin: isAdmin(user) };
 }
 
 async function handleApi(request, env, ctx, url) {
@@ -62,13 +71,14 @@ async function handleApi(request, env, ctx, url) {
   const pinReq = p.match(/^\/api\/pins\/(\d{1,2})\/request$/);
   if (pinReq && m === 'POST') return requestPin(request, env, ctx, user, Number(pinReq[1]), notifyAdmins);
   if (p === '/api/usage' && m === 'POST') return postUsage(request, env, user);
-  if (p === '/api/me' && m === 'GET') return json({ user });
+  if (p === '/api/me' && m === 'GET') return json({ user: meJson(user) });
   if (!user) return unauthorized();
 
   if (p === '/api/me' && m === 'DELETE') return deleteAccount(request, env, user);
 
   if (p === '/api/rounds' && m === 'POST') return createRound(request, env, user);
   if (p === '/api/rounds/history' && m === 'GET') return roundHistory(env, user, url);
+  if (p === '/api/me/player-type' && m === 'PUT') return putPlayerType(request, env, user);
   if (p === '/api/me/settings' && m === 'GET') return getSettings(user);
   if (p === '/api/me/settings' && m === 'PUT') return putSettings(request, env, user);
   if (p === '/api/friends' && m === 'GET') return listFriends(env, user);
@@ -122,6 +132,14 @@ export default {
       await scheduledPush(env, ctx);
     } catch (e) {
       console.error('scheduled push', e);
+    }
+    // Every 10 minutes: close rounds nobody has touched for 2 hours (worker/api.js autoCloseRounds).
+    if (new Date(controller.scheduledTime).getUTCMinutes() % 10 === 0) {
+      try {
+        await autoCloseRounds(env, controller.scheduledTime);
+      } catch (e) {
+        console.error('auto-close rounds', e);
+      }
     }
     try {
       await maybeSendDigest(env);
