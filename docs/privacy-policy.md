@@ -26,6 +26,7 @@ your information.
 - **Your name and email address**, shared with us by Apple or Google when you sign in. If you use Apple's
   "Hide My Email", we get Apple's private relay address instead of your real one.
 - **Your profile picture link**, if Google shares one. We store the link only; it is not shown in the apps.
+- **Whether you are a Miles Grant member or a guest**, which you choose when you sign up (you can change it).
 - **Your rounds and scores**: the date, the tees you played, and your strokes on each hole.
 - **A sign-in session**, so you stay signed in. On iPhone and Apple Watch it is kept in the device's secure
   Keychain.
@@ -88,6 +89,9 @@ Security). The iPhone app's Apple Watch settings show what you answered.
   golfers.
 - The app's creator can see the list of account holders, to run the service.
 - We do not share your information with anyone else, unless the law requires it.
+- If ownership of the app is ever passed on to Miles Grant Country Club, whether as a gift or otherwise, your
+  account information, including whether you are a member or a guest, may go with it so the club can keep running
+  the app. This policy would continue to apply, and we would tell you before it happened.
 
 ## Services that help run the app
 These services handle data only to provide their part of the app:
