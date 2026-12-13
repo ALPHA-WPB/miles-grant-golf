@@ -83,8 +83,9 @@ struct RootView: View {
         .sheet(isPresented: $model.askPlayerType) { PlayerTypeSheet() }
         // Taps on the Home / Lock Screen widgets (milesgrant://play, scorecard, leaders, me, round/last).
         .onOpenURL { url in
-            // A friend's code or a round's code (mggolf://friend/…, mggolf://join/…), from a QR or the invite page.
-            if url.scheme?.lowercased() == "mggolf", let target = FriendLinkTarget.parse(url.absoluteString) {
+            // A friend's code or a round's code (mggolf://friend/…, mggolf://join/…, or the https invite link), from a QR or the invite page.
+            let invite = url.host?.lowercased().hasSuffix("milesgrant.golf") == true && url.path.hasPrefix("/api/invite/")
+            if url.scheme?.lowercased() == "mggolf" || invite, let target = FriendLinkTarget.parse(url.absoluteString) {
                 Task { model.message = await FriendActions.handle(target, model: model) }
                 return
             }
