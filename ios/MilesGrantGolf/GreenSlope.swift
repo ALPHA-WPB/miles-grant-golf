@@ -134,7 +134,7 @@ struct GreenSlopeCard: View {
                         Text(t).font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist) }
                 }
             }
-            Text("Arrows point downhill. From 2018-19 LiDAR; greens change, so read the putt too.")
+            Text("Arrows pointing downhill are approximate.")
                 .font(.system(size: 9)).foregroundStyle(MG.muted).multilineTextAlignment(.center)
         }
         .padding(10)

@@ -918,7 +918,7 @@ struct PlaysLikeDetail: View {
             Text("Plays like \(p.yards)").font(.headline).foregroundStyle(MG.gold)
             Text("\(p.actualYards) yds actual").font(.subheadline).foregroundStyle(.secondary)
             ForEach(p.breakdown + (p.aimHint.map { [$0] } ?? []), id: \.self) { Text($0).font(.body) }
-            Text("Counts slope (LiDAR), wind and temperature.").font(.caption).foregroundStyle(.secondary)
+            Text("Counts slope, wind and temperature.").font(.caption).foregroundStyle(.secondary)
         }
         .padding()
         .frame(minWidth: 220)
