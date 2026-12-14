@@ -31,6 +31,12 @@ water hides. Build a real 3D bridge: deck at the LiDAR height over the water, ma
 direction and colour, with railings and supports, joined to the path at both ends, visible in the fly-through and
 from the tee. Check every other bridge/dock on holes 1 and 18 (and the course) the same way.
 
+Then (owner, 2026-12-14: "check all of the other holes ... to make sure everything is good"): FULL AUDIT of all 18
+holes, 18 and 1 first, iPhone 3D vs the satellite photo: bridges/docks, cart paths, water/lake edges, bunkers,
+buildings, tees, greens, fairways, trees, roads. Fix everything missing or wrong. Write a hole-by-hole table in
+`docs/claude/course-audit-2026-12-14.md` (found / fixed / left as is and why), with top-down 3D vs satellite
+pictures for any hole that changed.
+
 ## Rules
 
 - 60 fps on an iPhone 13 Pro Max-class phone; step quality down with heat (thermal state).
