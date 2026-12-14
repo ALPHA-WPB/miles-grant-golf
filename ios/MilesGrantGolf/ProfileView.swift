@@ -11,6 +11,8 @@ struct MeSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var account = AccountSettings()
     @State private var handicapText = ""
+    /// Change list 9: the automatic fly-through when a hole opens (per user; "Don't show again" turns it off).
+    @State private var autoFly = true
     @FocusState private var handicapFocused: Bool
 
     var body: some View {
@@ -66,6 +68,12 @@ struct MeSettingsView: View {
                 Section {
                     Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
                     Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Play fly-through when a hole opens", isOn: $autoFly).tint(MG.gold)
+                            .onAppear { autoFly = FlyPolicy.isOn(user: FlyPolicy.user(model.user)) }
+                            .onChange(of: autoFly) { _, on in FlyPolicy.setOn(on, user: FlyPolicy.user(model.user)) }
+                        Text("At most once a week on each hole. The FLY button plays it any time.").font(.footnote).foregroundStyle(.secondary)
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle("Tournament mode", isOn: $tournamentMode).tint(MG.gold)
                         Text(TournamentInfo.text).font(.footnote).foregroundStyle(.secondary)
