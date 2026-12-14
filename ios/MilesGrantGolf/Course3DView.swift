@@ -670,11 +670,15 @@ struct HoleSceneBuilder {
         let g = wind.groundVector
         let dir = SIMD3<Float>(Float(g.east), 0, Float(-g.north))   // scene z is south
         let length = CGFloat(5 + min(wind.mph, 30) * 0.5)
-        let streak = SCNBox(width: 0.1, height: 0.1, length: length, chamferRadius: 0.05)
+        // Each streak is a soft wisp, not a solid bar: two thin crossed strips (one flat, one upright, so it shows
+        // from above and from the side) whose white fades out toward both ends. As 10 cm boxes they read as hard
+        // white lines ruled across the tee boxes and greens in the top view.
         let m = SCNMaterial()
         m.lightingModel = .constant
-        m.diffuse.contents = UIColor.white
-        m.transparency = 0.6
+        m.diffuse.contents = Self.windWisp
+        m.isDoubleSided = true
+        m.blendMode = .alpha
+        m.transparency = 0.45
         m.writesToDepthBuffer = false
         // Streaks close to the camera (tee view, fly-through at eye height) showed as thick white bars across the
         // picture. They fade out within 25 m of the camera and are faint up to 40 m, so they read as wind in the
@@ -684,7 +688,15 @@ struct HoleSceneBuilder {
         float f = clamp((d - 25.0) / 15.0, 0.0, 1.0);
         _output.color *= f;
         """]
-        streak.firstMaterial = m
+        let flat = SCNPlane(width: 0.14, height: length)
+        flat.firstMaterial = m
+        let streak = SCNNode()
+        let lying = SCNNode(geometry: flat)
+        lying.eulerAngles.x = -.pi / 2                   // the strip's length along z, lying flat
+        let standing = SCNNode(geometry: flat)
+        standing.simdOrientation = simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1)) * simd_quatf(angle: -.pi / 2, axis: SIMD3(1, 0, 0))
+        streak.addChildNode(lying)
+        streak.addChildNode(standing)
         let travelTime = 4.0
         let distance = Float(wind.streakSpeed * travelTime)
         let move = SCNVector3(dir.x * distance, 0, dir.z * distance)
@@ -696,8 +708,8 @@ struct HoleSceneBuilder {
             let x = Double.random(in: sw.x...ne.x, using: &rng) - Double(move.x) / 2
             let y = Double.random(in: sw.y...ne.y, using: &rng) + Double(move.z) / 2
             let c = frame.coordinate(x: x, y: y)
-            let node = SCNNode(geometry: streak)
-            node.castsShadow = false
+            let node = streak.clone()
+            node.enumerateHierarchy { n, _ in n.castsShadow = false }
             node.position = SCNVector3(Float(x), Float(ground(c) + Double.random(in: 3...10, using: &rng)), Float(-y))
             node.eulerAngles.y = yaw
             node.opacity = 0
@@ -709,6 +721,20 @@ struct HoleSceneBuilder {
         }
         return parent
     }
+
+    /// A wind streak's colour along its length: white in the middle, clear at both ends.
+    static let windWisp: UIImage = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: 4, height: 64), format: format).image { r in
+            for j in 0..<64 {
+                let t = (Double(j) + 0.5) / 64
+                UIColor(white: 1, alpha: CGFloat(pow(sin(.pi * t), 1.6))).setFill()
+                r.fill(CGRect(x: 0, y: j, width: 4, height: 1))
+            }
+        }
+    }()
 
     // MARK: Flag, tee, yardages, camera, light
 
