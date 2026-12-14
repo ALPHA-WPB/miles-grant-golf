@@ -20,6 +20,17 @@ picks the loop up again if it stops ("if a loop is already running, do nothing")
    what got better, with the build number.
 7. Next item. When the list is done, start again with whatever looks weakest in the screenshots.
 
+## SIGNATURE HOLES FIRST (owner, 2026-12-14, standing)
+
+Holes 1 and 18 are the course's signature holes. Most 3D work always starts on hole 18 and hole 1, and they get
+checked first and most carefully against the satellite photo; other holes come after.
+
+Open now (owner, 2026-12-14): the cart bridge over the water on hole 18 is missing in the iPhone 3D. course3d.json
+only has it as a flat `bridge` ground polygon (LiDAR deck ~1.77 m, `tools/course3d/lidar/bridges.json`), which the
+water hides. Build a real 3D bridge: deck at the LiDAR height over the water, matching the photo's length, width,
+direction and colour, with railings and supports, joined to the path at both ends, visible in the fly-through and
+from the tee. Check every other bridge/dock on holes 1 and 18 (and the course) the same way.
+
 ## Rules
 
 - 60 fps on an iPhone 13 Pro Max-class phone; step quality down with heat (thermal state).

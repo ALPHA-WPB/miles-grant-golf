@@ -12,6 +12,7 @@ Read this first in any session, on any computer. The owner's standing rules are 
   phone memory rules) before touching the 3D code.
 
 ## Owner's standing rules
+- **Signature holes (owner, 2026-12-14):** holes 1 and 18 are the signature holes; iPhone 3D work starts on them first.
 - **Never stop and wait (owner, 2026-12-13):** keep working nonstop. When a task list is finished, go straight on to the
   next improvement (the iPhone 3D graphics loop in `docs/claude/graphics-loop.md`) instead of waiting for new instructions.
 - **"Recode" batches (owner, 2026-12-13):** app changes are collected into a list and coded only after the owner says
