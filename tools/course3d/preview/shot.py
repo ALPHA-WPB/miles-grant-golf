@@ -50,6 +50,11 @@ with sync_playwright() as p:
     t0 = time.time()
     pg.wait_for_function("() => window.__mggSceneStats && window.__mggMap && window.__mggMap.loaded()", timeout=180000)
     stats = pg.evaluate("() => window.__mggSceneStats")
+    # the "Location needed" screen can come up after the hole has opened: dismiss it, or it is all the screenshots show
+    for _ in range(3):
+        try: pg.get_by_text("Continue without GPS", exact=False).first.click(timeout=1500)
+        except Exception: break
+        time.sleep(0.5)
     print("hole", hole, gfx, "triangles", stats["triangles"], "ready in", round(time.time() - t0, 1), "s")
     # hide the app's controls so the picture is the course
     if not os.environ.get("UI"):

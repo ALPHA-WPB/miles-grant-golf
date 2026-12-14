@@ -29,6 +29,9 @@ with sync_playwright() as p:
         return n
     for i in range(N):
         pg.wait_for_function("() => window.__mggSceneStats && window.__mggMap && window.__mggMap.loaded()", timeout=180000)
+        for _ in range(3):   # the "Location needed" screen can come up after the hole has opened and would block the next-hole button
+            try: pg.get_by_text("Continue without GPS", exact=False).first.click(timeout=1500)
+            except Exception: break
         time.sleep(4)
         cdp.send("HeapProfiler.collectGarbage"); time.sleep(1)
         heap = pg.evaluate("() => Math.round(performance.memory.usedJSHeapSize / 1e6)")

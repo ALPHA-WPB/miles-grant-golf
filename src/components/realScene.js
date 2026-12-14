@@ -246,7 +246,7 @@ export function createRealisticLayer(course, exaggeration = 1, pin = null, onPin
     .scale(new THREE.Vector3(s, -s, s))
     .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
 
-  let renderer, scene, camera, map, flagMesh = null, flagBase = null, onLoaded = null;
+  let renderer, scene, camera, map, flagMesh = null, flagBase = null, onLoaded = null, lipMesh = null;
   return {
     id, type: "custom", renderingMode: "3d",
     onAdd(m, gl) {
@@ -454,6 +454,73 @@ export function createRealisticLayer(course, exaggeration = 1, pin = null, onPin
         }
       }
 
+      // Bunker lips with real height: the turf rolls up to a low crest at the sand's edge and drops into the trap.
+      // The crest's height comes from the measured hollow (deeper trap, taller lip; a flat sand bed gets none), so it
+      // stays true to scale. The outer skirt fades into the map's own turf. Only the bunkers near the hole being
+      // played, and never on GFX LOW (GRAPHICS.md: nothing is added to LOW).
+      if (!low && pin?.ground) {
+        const gAt = (x, z) => pin.ground(lng0 + x / (M * k), lat0 - z / M);
+        const pos = [], col = [], uv = [], idx = [];
+        const PROFILE = [[0.95, 0, 0], [0.58, 0.3, 1], [0.28, 0.8, 1], [0.08, 1, 1], [-0.08, 0.85, 1], [-0.22, 0, 1]], PN = PROFILE.length;   // metres out from the sand's edge, share of the lip's height, opacity
+        course.features.filter(f => f.properties.kind === "bunker" && f.geometry.type === "Polygon").forEach(f => {
+          let ring = f.geometry.coordinates[0].slice(0, -1).map(p => toLocal(...p));
+          if (ring.length < 4 || !ring.some(([x, z]) => nearXZ(x, z))) return;
+          let area = 0;
+          ring.forEach(([x, z], i) => { const [x2, z2] = ring[(i + 1) % ring.length]; area += x * z2 - x2 * z; });
+          if (area < 0) ring = ring.reverse();               // one winding, so "outward" is the same side on every bunker
+          const pts = [];                                    // the traced outline itself, with long edges split (the lip must sit on the drawn edge)
+          ring.forEach(([x, z], i) => {
+            const [x2, z2] = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(x2 - x, z2 - z) / 0.7));
+            for (let q = 0; q < n; q++) pts.push([x + (x2 - x) * q / n, z + (z2 - z) * q / n]);
+          });
+          const N = pts.length;
+          const nrm = pts.map((p, i) => {                    // outward, averaged over a metre or so of outline so corners stay round
+            const a = pts[(i - 2 + N) % N], b = pts[(i + 2) % N], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+            return [dz / L, -dx / L];
+          });
+          const depth = pts.map(([x, z], i) => gAt(x + nrm[i][0] * 1.2, z + nrm[i][1] * 1.2) - gAt(x - nrm[i][0] * 1.6, z - nrm[i][1] * 1.6));
+          const mean = depth.reduce((a2, d) => a2 + d, 0) / N;
+          if (mean < 0.04) return;                           // flat sand bed (terrain as measured): no lip
+          const base = pos.length / 3;
+          pts.forEach(([x, z], i) => {
+            let d = 0; for (let q = -4; q <= 4; q++) d += depth[(i + q + N) % N]; d /= 9;
+            const h = Math.min(0.25, Math.max(0.1, 0.08 + 0.5 * d));
+            const rim = gAt(x + nrm[i][0] * 0.12, z + nrm[i][1] * 0.12);
+            const tone = 0.92 + 0.16 * hash3(Math.round(x * 2), Math.round(z * 2), 7);
+            PROFILE.forEach(([o, hk, al], q) => {
+              const vx = x + nrm[i][0] * o, vz = z + nrm[i][1] * o;
+              const y = q === 0 ? gAt(vx, vz) + 0.012 : q === PN - 1 ? gAt(vx, vz) - 0.06 : (q === PN - 2 ? rim : gAt(vx, vz)) + h * hk;
+              pos.push(vx, y, vz); uv.push(vx / 1.7, vz / 1.7);
+              const c = q >= PN - 2 ? 0.86 : q === PN - 3 ? 0.94 : 1;  // the crest and the rolled-over face are longer, darker grass
+              col.push(0.074 * tone * c, 0.258 * tone * c, 0.048 * tone * c, al);   // linear values: the rough's own green under this scene's light
+            });
+          });
+          for (let i = 0; i < N; i++) {
+            const a = base + i * PN, b = base + ((i + 1) % N) * PN;
+            for (let q = 0; q < PN - 1; q++) idx.push(a + q, a + q + 1, b + q, b + q, a + q + 1, b + q + 1);
+          }
+        });
+        if (idx.length) {
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+          g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+          g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+          g.setIndex(idx); g.computeVertexNormals();
+          // a small grain of grass blades (128 px, drawn here, freed with the scene) so the lip is not smoother than the turf around it
+          const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+          const x2 = cv.getContext("2d"), r = rng(41);
+          x2.fillStyle = "#d2d2d2"; x2.fillRect(0, 0, 128, 128);
+          for (let q = 0; q < 1500; q++) {
+            const bx = r() * 128, by = r() * 128, a = r() * Math.PI, L = 3 + r() * 5, v = r() < 0.5 ? 150 + r() * 50 : 215 + r() * 40;
+            x2.strokeStyle = `rgba(${v},${v},${v * 0.92},0.55)`; x2.lineWidth = 0.7 + r() * 0.6;
+            for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { x2.beginPath(); x2.moveTo(bx + ox, by + oy); x2.lineTo(bx + ox + Math.cos(a) * L, by + oy + Math.sin(a) * L); x2.stroke(); }
+          }
+          const grain = new THREE.CanvasTexture(cv); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.colorSpace = THREE.SRGBColorSpace; grain.anisotropy = 4;
+          const lips = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: grain, transparent: true, side: THREE.DoubleSide }));
+          lips.receiveShadow = true; lips.frustumCulled = false; scene.add(lips); lipMesh = lips;
+        }
+      }
+
       // Houses
       const houses = new THREE.Mesh(buildingsGeometry(buildings, toLocal, exaggeration), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }));
       houses.castShadow = houses.receiveShadow = true;
@@ -508,6 +575,13 @@ export function createRealisticLayer(course, exaggeration = 1, pin = null, onPin
         pa.needsUpdate = true;
         flagMesh.geometry.computeVertexNormals();
       }
+      if (lipMesh) {                                    // the lips are a close-up detail: from high up the map's own lip line is the whole picture
+        // camera height above the point it looks at: distance to that point (1.5 screen heights at the map's field of view) times cos(pitch)
+        const mpp = 40075016.7 * Math.cos(map.getCenter().lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
+        const alt = 1.5 * map.getCanvas().clientHeight * mpp * Math.cos(map.getPitch() * Math.PI / 180);
+        const o = Math.min(1, Math.max(0, (75 - alt) / 45));
+        lipMesh.visible = o > 0.02; lipMesh.material.opacity = o;
+      }
       camera.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix).multiply(model);
       // Where the flagstick lands on screen, so the flag icon can follow it exactly (or hide)
       if (pin && onPin) {
@@ -538,7 +612,7 @@ export function createRealisticLayer(course, exaggeration = 1, pin = null, onPin
       if (THREE.DefaultLoadingManager.onLoad === onLoaded) THREE.DefaultLoadingManager.onLoad = undefined;
       if (window.__mggMap === map) window.__mggMap = null;
       if (window.__mggDbg?.scene === scene) window.__mggDbg = null;
-      renderer = scene = camera = map = flagMesh = flagBase = onLoaded = null;
+      renderer = scene = camera = map = flagMesh = flagBase = onLoaded = lipMesh = null;
     },
   };
 }
@@ -656,7 +730,7 @@ function sand(size, seed, res = 1) {
       const k = (j * n + i) * 4;
       const v = fbm(i, j, n, seed) - 0.5;
       // rake lines: soft parallel ridges with a slight wave
-      const rake = Math.sin((j + 6 * Math.sin(i / n * Math.PI * 4)) / n * Math.PI * 2 * 22) * 5;
+      const rake = Math.sin((j + 6 * Math.sin(i / n * Math.PI * 4)) / n * Math.PI * 2 * 22) * 8;
       const g = (r() - 0.5) * 30;                     // per-grain brightness
       let R = 231 + v * 24 + rake + g, G = 197 + v * 22 + rake + g * 0.95, B = 152 + v * 18 + rake + g * 0.85;   // warm tan, like the real traps
       const q = r();
