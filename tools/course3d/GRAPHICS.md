@@ -247,6 +247,15 @@ rake lines are done (c52eb8a, the "Bunker lips" block of `createRealisticLayer` 
 2,508,541 triangles on HIGH (browser), LOW unchanged (1,561,031). **HOLE 1, STEP 5 (FAIRWAY AND BUNKERS) DONE.** Hole 1 steps: [x] 1 trees
 [x] 2 grass  [x] 3 tees  [x] 4 green  [x] 5 fairway and bunkers  [ ] 6 terrain. NEXT RUN: hole 1, step 6 (finer height mesh under the hole
 being played), then tick hole 1 and start hole 18.
+Step 6 progress 2026-12-14, run 164, HOLE 1 (WITH THE BROWSER-PANE PREVIEW, "miles-grant-golf (preview)" was allowed): fine ground heights
+under the hole's bunkers, tees and green are done (ec26038, `finePatches` in tools/course3d/split.mjs, `dem_png.mjs`, `terrainOf(course, fine)`
+in HoleMap3D.jsx). Measured first: the map's own terrain mesh is NOT the coarse part (MapLibre drapes 128 x 128 vertices per terrain tile,
+under 0.5 m apart at playing zoom, over tiles of 1.06 m a pixel); the coarse part was the app's own 3 m height grid, which the 3D scene
+uses to stand things on the ground. Hole 1: 2,508,541 -> 2,508,541 triangles on HIGH, LOW 1,561,031 unchanged (browser).
+Hole 1 steps: [x] 1 trees  [x] 2 grass  [x] 3 tees  [x] 4 green  [x] 5 fairway and bunkers  [ ] 6 terrain (fine heights ec26038; OPEN: the
+drawn terrain sits half a tile pixel, 0.53 m, west and north of where build.py measured it, see run 164's log line). NEXT RUN: hole 1,
+step 6: fix that shift in build.py's tile writer (needs the Python tools and a full build.py run; check a greenside bunker's hollow against
+its outline before and after), then decide step 6 closed, tick hole 1 and start hole 18.
 **Phone crash, 2026-11-26 (owner's screen recording, iPhone, hole 1, GFX HIGH):** Safari killed the page twice within seconds of
 the hole opening ("A problem repeatedly occurred"), and round-resume reopened the same 3D hole, so the app was stuck. Fix shipped
 the same day: (1) crash guard in App.jsx (`mg_3d_live` mark; a start-up that finds it steps down HIGH -> LOW -> satellite map);
@@ -1683,3 +1692,30 @@ Each run logs triangles before/after and what still looks fake.
   under 1% of the scene. Section list above left unticked (section 7 still has shadow softness open).
   OWNER: please look at a greenside bunker on your phone on GFX HIGH. If the lip looks too tall or too dark, say so and the next run
   lowers it (one number, `h`, in the "Bunker lips" block). LEFT ON HOLE 1: finer terrain mesh (step 6).
+
+- 2026-12-14 (hi-res run 164, HOLE 1, step 6 terrain): DONE IN PART, with the Browser-pane preview ("miles-grant-golf (preview)" started when
+  asked; phone viewport 375x812, GFX HIGH, guest, hole 1). What was wrong: from 1.7 m up beside the bunker right of hole 1's green, the new
+  grass lip (c52eb8a) floated: a strip of sand showed under and outside it. Cause, measured in the page: the 3D scene takes ground heights
+  from the hole's 3 m grid, the map drapes the ground from the 1 m terrain tiles; along hole 1's bunker outlines the two differ by 4.7 cm
+  RMS and up to 27 cm (9% of points over 8 cm), on its tee boxes by 3 cm on average (markers slightly sunk), on the green and fairway by
+  under 1 cm. A lip is only 10-25 cm tall, so it was off by its own height in places. Change (ec26038, version 3.171): `split.mjs` now cuts,
+  for every hole, a 1 m height patch round each bunker within 170 m of the hole's line and round the hole's own tees and green (3.5 m margin),
+  reading the committed terrain tiles (`dem_png.mjs`, a small PNG reader, no image library) exactly the way MapLibre's vertex shader reads
+  them, so the patches agree with the drawn ground whatever the tiles hold. `terrainOf(course, fine)` in HoleMap3D.jsx uses a patch where
+  there is one (blended in over 1.5 m from the patch's edge, so no step) and the 3 m grid elsewhere. GFX LOW passes `fine = false`: it keeps
+  the 3 m grid alone and is unchanged. BEFORE/AFTER from the same camera: the lip now sits on the ground all the way round and the sand strip
+  under it is gone; also looked at the fairway bunker west of the green, the three tee boxes with their markers, and the green from 30 m: all
+  seated, nothing else moved. Cost: triangles unchanged (hole 1 HIGH 2,508,541, LOW 1,561,031 in the browser; counter: all holes 1.27-2.52 M
+  HIGH, 0.80-1.57 M LOW); no texture, no layer, no per-frame work; each hole's file grows by 6-42 KB (hole 1: 34 patches, 39 KB, 18 KB
+  gzipped). JS heap not comparable between reloads in the pane (155-411 MB across reloads of the same build), so not claimed. Console: only
+  the expected 404s. Lint and `vite build` pass. Shared mechanism, so every hole gets it; judged on hole 1 only.
+  FOUND, NOT FIXED (accuracy, needs the Python tools): build.py writes each terrain-tile pixel as the height at the pixel's CENTRE
+  (`np.arange(256) + 0.5`), but MapLibre's shader (`get_elevation` in its prelude) treats texel i as the height AT i/256 of the tile, the
+  pixel's corner. So everything the map drapes sits half a pixel, 0.53 m at zoom 17, west and north of the measurement: each bunker's hollow is
+  about 0.75 m north-west of its drawn outline. Fix: sample the tiles at pixel corners in build.py (drop the `+ 0.5` in the tile loop), run
+  build.py, commit public/course3d/dem; the fine patches follow by themselves at the next build. Not done here: it rewrites all 115 tiles and
+  needs the Python environment and a look at a hollow against its outline before and after. Also still open for step 6: the tiles are made
+  from a 1 m raster (the LiDAR is 0.76 m); a zoom-18 level from a 0.5 m raster would be the only way to show more, costs four times the tile
+  memory near the hole, and on this flat course would barely show, so it is NOT recommended without a phone memory measurement.
+  STILL FAKE near the bunkers: as in run 163 (hard-edged baked shade, no lip shadow on the sand, straight-sided sand edge close up).
+  OWNER: on GFX HIGH, stand the camera beside the bunker right of hole 1's green: the grass edge should now meet the sand with no gap.
