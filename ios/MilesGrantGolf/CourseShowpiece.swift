@@ -54,6 +54,125 @@ extension HoleSceneBuilder {
         return (parent, tris)
     }
 
+    /// The course's bridges and docks as real 3D structures (owner, 2026-12-14: the cart bridge on the 18th was missing;
+    /// the data only had it as a flat shape on the ground, under the lake). Each traced rectangle becomes a plank deck
+    /// at its LiDAR deck height (`z`), with pilings down into the water. Bridges get railings and solid ends against
+    /// the banks; docks are low, with short mooring posts at the corners.
+    func bridgesNode(_ bridges: [Course3D.Feature], rect: Rect) -> (node: SCNNode, tris: Int) {
+        var mesh = ColorMesh()
+        for f in bridges {
+            guard let ring = f.rings.first, ring.count >= 4, let deck = f.ground else { continue }
+            var pts = ring.map { c -> SIMD2<Double> in let m = frame.meters(c); return SIMD2(m.x, m.y) }
+            if simd_distance(pts[0], pts[pts.count - 1]) < 0.01 { pts.removeLast() }
+            guard pts.count >= 4, pts.contains(where: { rect.contains($0.x, $0.y) }) else { continue }
+            let c = pts.reduce(SIMD2<Double>(), +) / Double(pts.count)
+            // Long axis from the longest side; length and width from the corners projected on it.
+            var best = (len: 0.0, dir: SIMD2<Double>(1, 0))
+            for i in pts.indices { let d = pts[(i + 1) % pts.count] - pts[i]; let l = simd_length(d); if l > best.len { best = (l, d / l) } }
+            let ax = best.dir, ac = SIMD2(-ax.y, ax.x)
+            let us = pts.map { simd_dot($0 - c, ax) }, vs = pts.map { simd_dot($0 - c, ac) }
+            let half = (us.max()! - us.min()!) / 2, halfW = (vs.max()! - vs.min()!) / 2
+            let mid = c + ax * (us.max()! + us.min()!) / 2 + ac * (vs.max()! + vs.min()!) / 2
+            let dock = f.style == "dock"
+            Self.bridge(&mesh, center: mid, axis: ax, halfLength: half, halfWidth: halfW, deck: deck, dock: dock) { p in
+                ground(x: p.x, y: p.y)
+            }
+        }
+        let m = SCNMaterial()
+        m.lightingModel = .lambert
+        let node = SCNNode(geometry: mesh.geometry(material: m))
+        node.name = "bridges"
+        return (node, mesh.triangleCount)
+    }
+
+    /// A box with its centre `c`, along/across/up half sizes on the axes `u` (along) and `v` (across), in local
+    /// meters (x east, y north, z up), added to the mesh in scene axes with outward faces.
+    static func box(_ m: inout ColorMesh, _ c: SIMD3<Double>, u: SIMD2<Double>, half h: SIMD3<Double>, _ color: SIMD4<Float>) {
+        let v = SIMD2(-u.y, u.x)
+        func p(_ a: Double, _ b: Double, _ z: Double) -> SIMD3<Float> {
+            let q = SIMD2(c.x, c.y) + u * (a * h.x) + v * (b * h.y)
+            return SIMD3(Float(q.x), Float(c.z + z * h.z), Float(-q.y))
+        }
+        let center = SIMD3(Float(c.x), Float(c.z), Float(-c.y))
+        let faces: [[SIMD3<Float>]] = [
+            [p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)],      // top
+            [p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1), p(1, -1, -1)],  // bottom
+            [p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1)],      // ends and sides
+            [p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1)],
+            [p(-1, 1, -1), p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1)],
+            [p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1)],
+        ]
+        for f in faces {
+            let fc = (f[0] + f[1] + f[2] + f[3]) / 4
+            let n = simd_cross(f[1] - f[0], f[3] - f[0])
+            if simd_dot(n, fc - center) >= 0 { m.quad(f[0], f[1], f[2], f[3], color) } else { m.quad(f[0], f[3], f[2], f[1], color) }
+        }
+    }
+
+    /// One bridge or dock (see `bridgesNode`). `ground` gives the measured ground (or lake bed) in local meters.
+    static func bridge(_ m: inout ColorMesh, center c: SIMD2<Double>, axis u: SIMD2<Double>, halfLength L: Double,
+                       halfWidth W: Double, deck: Double, dock: Bool, ground: (SIMD2<Double>) -> Double) {
+        let v = SIMD2(-u.y, u.x)
+        let plankA = SIMD4<Float>(0.47, 0.41, 0.33, 1), plankB = SIMD4<Float>(0.42, 0.36, 0.29, 1)
+        let rail = SIMD4<Float>(0.29, 0.24, 0.19, 1), pile = SIMD4<Float>(0.24, 0.20, 0.16, 1)
+        let beam = SIMD4<Float>(0.36, 0.31, 0.25, 1)
+        let thick = 0.12
+        // Deck planks across the bridge, 0.3 m wide with a hairline gap, two tones like weathered boards.
+        let n = max(1, Int((2 * L / 0.3).rounded()))
+        let step = 2 * L / Double(n)
+        for k in 0..<n {
+            let a = -L + (Double(k) + 0.5) * step
+            let q = c + u * a
+            box(&m, SIMD3(q.x, q.y, deck - thick / 2), u: u, half: SIMD3(step / 2 - 0.015, W, thick / 2), k % 3 == 1 ? plankB : plankA)
+        }
+        // The lowest ground under the deck: the lake bed or water, for the pilings to stand in.
+        var low = deck
+        for k in 0...20 { let q = c + u * (-L + 2 * L * Double(k) / 20); low = min(low, ground(q)) }
+        // Stringers under the planks along both edges.
+        for s in [-1.0, 1.0] {
+            let q = c + v * (s * (W - 0.1))
+            box(&m, SIMD3(q.x, q.y, deck - thick - 0.15), u: u, half: SIMD3(L, 0.08, 0.15), beam)
+        }
+        // Pilings: a pair every 3.5 m (docks: at the corners and every 3 m), down into the water.
+        let gap = dock ? 3.0 : 3.5
+        let count = max(1, Int((2 * L / gap).rounded()))
+        for k in 0...count {
+            let a = -L + 0.15 + (2 * L - 0.3) * Double(k) / Double(count)
+            for s in [-1.0, 1.0] {
+                let q = c + u * a + v * (s * (W - 0.12))
+                let g = ground(q)
+                let top = dock ? deck + 0.45 : deck - thick
+                let bottom = min(g, low) - 0.3
+                guard top > bottom + 0.05 else { continue }
+                // Bridges: only pilings that stand in water or the dip (not on the bank, where the end block is).
+                if !dock && g > deck - 0.6 { continue }
+                box(&m, SIMD3(q.x, q.y, (top + bottom) / 2), u: u, half: SIMD3(0.11, 0.11, (top - bottom) / 2), pile)
+            }
+        }
+        guard !dock else { return }
+        // Railings: posts every ~1.8 m, a top rail and a middle rail on both sides.
+        let posts = max(1, Int((2 * L / 1.8).rounded()))
+        let railH = 1.05
+        for s in [-1.0, 1.0] {
+            let side = v * (s * (W - 0.06))
+            for k in 0...posts {
+                let q = c + u * (-L + 0.06 + (2 * L - 0.12) * Double(k) / Double(posts)) + side
+                box(&m, SIMD3(q.x, q.y, deck + railH / 2), u: u, half: SIMD3(0.06, 0.06, railH / 2), rail)
+            }
+            let q = c + side
+            box(&m, SIMD3(q.x, q.y, deck + railH - 0.05), u: u, half: SIMD3(L, 0.07, 0.05), rail)
+            box(&m, SIMD3(q.x, q.y, deck + railH * 0.5), u: u, half: SIMD3(L, 0.04, 0.04), rail)
+        }
+        // Solid ends where the deck meets the banks, down to the ground, so it never floats over a gap.
+        for s in [-1.0, 1.0] {
+            let q = c + u * (s * (L - 0.4))
+            let g = min(ground(q), ground(c + u * (s * L)))
+            guard deck - thick > g - 0.3 else { continue }
+            let bottom = g - 0.4, top = deck - thick
+            box(&m, SIMD3(q.x, q.y, (top + bottom) / 2), u: u, half: SIMD3(0.4, W, (top - bottom) / 2), SIMD4(0.55, 0.53, 0.49, 1))
+        }
+    }
+
     /// Measured hedges: rounded green walls along their lines, on the ground the data measured under each point.
     func hedgesNode(_ hedges: [Course3D.Feature], rect: Rect) -> (node: SCNNode, tris: Int) {
         var mesh = ColorMesh()

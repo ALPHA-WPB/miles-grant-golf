@@ -450,6 +450,9 @@ struct HoleSceneBuilder {
         let hedges = hedgesNode(all.filter { $0.kind == "hedge" }, rect: far)
         tris += hedges.tris
         scene.rootNode.addChildNode(hedges.node)
+        let bridges = bridgesNode(all.filter { $0.kind == "bridge" }, rect: far)
+        tris += bridges.tris
+        scene.rootNode.addChildNode(bridges.node)
         let houses = housesNode(all.filter { $0.kind == "building" })
         tris += houses.tris
         scene.rootNode.addChildNode(houses.node)

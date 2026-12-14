@@ -99,7 +99,7 @@ public struct Course3D: Sendable {
             var feature = Feature(kind: kind, hole: (p["hole"] as? NSNumber)?.intValue, rings: [], point: nil,
                                   height: (p["h"] as? NSNumber)?.doubleValue, radius: (p["r"] as? NSNumber)?.doubleValue,
                                   treeType: p["type"] as? String)
-            feature.style = (p["s"] as? String) ?? (p["s"] as? NSNumber)?.stringValue
+            feature.style = (p["s"] as? String) ?? (p["s"] as? NSNumber)?.stringValue ?? (p["dock"] != nil ? "dock" : nil)
             feature.colorIndex = (p["c"] as? NSNumber)?.intValue
             feature.roofColor = p["roof"] as? String
             feature.ground = (p["z"] as? NSNumber)?.doubleValue
