@@ -27,15 +27,25 @@ const BADGE_ZOOM = 17.0;     // hole-number badges never show when zoomed in clo
 const FLAG_ROOM = 56;        // the flag stands above the green, so leave space at the top
 
 // Ground height (meters, already exaggerated like the map's terrain) from the course's
-// compact height grid; 0 where there's no grid
+// compact height grid; 0 where there's no grid.
+// fine: also use the hole's 1 m patches (terrain.fine, cut by tools/course3d/split.mjs from the very terrain tiles the
+// map drapes) round its bunkers, tee boxes and green, so what the 3D scene stands on the ground there (bunker lips,
+// tee markers) meets the drawn ground instead of the 3 m grid's smoothed copy of it. Inside a patch the fine height
+// takes over across a 1.5 m band from the patch's edge, so the ground has no step there. GFX LOW passes false and
+// keeps the 3 m grid alone (nothing is added to LOW).
 const terrainCache = new WeakMap();
-function terrainOf(course) {
-  if (terrainCache.has(course)) return terrainCache.get(course);
+const int16s = b64 => {
+  const bin = atob(b64), cm = new Int16Array(bin.length / 2);
+  for (let i = 0; i < cm.length; i++) cm[i] = ((bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) << 16) >> 16;
+  return cm;
+};
+function terrainOf(course, fine = false) {
+  const key = fine ? "fine" : "grid", hit = terrainCache.get(course);
+  if (hit?.[key]) return hit[key];
   const t = course.terrain, E = t?.exaggeration || 1;
   let height = () => 0;
   if (t?.grid) {
-    const g = t.grid, bin = atob(g.cm), cm = new Int16Array(bin.length / 2);
-    for (let i = 0; i < cm.length; i++) cm[i] = ((bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) << 16) >> 16;
+    const g = t.grid, cm = int16s(g.cm);
     const [w, s, e, n] = g.bounds;
     height = (lng, lat) => {
       const x = (lng - w) / (e - w) * (g.w - 1), y = (n - lat) / (n - s) * (g.h - 1);
@@ -45,8 +55,32 @@ function terrainOf(course) {
       return at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
     };
   }
+  if (fine && t?.fine?.p?.length) {
+    const cm = int16s(t.fine.cm), coarse = height;
+    let o = 0;
+    const patches = t.fine.p.map(([w, s, e, n, W, H]) => {
+      const p = { w, s, e, n, W, H, o, mx: (e - w) * M * Math.cos((s + n) / 2 * Math.PI / 180) / 1.5, my: (n - s) * M / 1.5 };
+      o += W * H;
+      return p;
+    });
+    if (o === cm.length) height = (lng, lat) => {
+      const c = coarse(lng, lat);
+      let best = 0, val = c;
+      for (const p of patches) {
+        if (lng <= p.w || lng >= p.e || lat <= p.s || lat >= p.n) continue;
+        const u = (lng - p.w) / (p.e - p.w), v = (p.n - lat) / (p.n - p.s);
+        const wgt = Math.min(1, Math.min(u, 1 - u) * p.mx, Math.min(v, 1 - v) * p.my);   // 0 at the patch's edge, 1 from 1.5 m inside
+        if (wgt <= best) continue;
+        const x = u * (p.W - 1), y = v * (p.H - 1), x0 = Math.min(p.W - 2, Math.floor(x)), y0 = Math.min(p.H - 2, Math.floor(y));
+        const fx = x - x0, fy = y - y0, at = (i, j) => cm[p.o + j * p.W + i] / 100;
+        const f = at(x0, y0) * (1 - fx) * (1 - fy) + at(x0 + 1, y0) * fx * (1 - fy) + at(x0, y0 + 1) * (1 - fx) * fy + at(x0 + 1, y0 + 1) * fx * fy;
+        best = wgt; val = c + wgt * (f - c);
+      }
+      return val;
+    };
+  }
   const out = { E, ground: (lng, lat) => height(lng, lat) * E };
-  terrainCache.set(course, out);
+  terrainCache.set(course, { ...hit, [key]: out });
   return out;
 }
 const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a || 1))); return t * t * (3 - 2 * t); };
@@ -490,7 +524,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     // smoothly onto the pin, keeps it centered and glides in, dropping to near ground level.
     // u runs 0 (tee) → 1 (at the green).
     const len = haversineYards(t.lat, t.lng, hole.green.lat, hole.green.lng);
-    const { ground } = terrainOf(course);
+    const { ground } = terrainOf(course, !lowGfx);
     const spine = course.features.filter(f => f.properties.kind === "spine" && f.properties.hole === hole.number)
       .flatMap(f => f.geometry.coordinates.map(([lng, lat]) => ({ lng, lat })));
     // start from the farthest-back tee so the flight passes over every tee box
@@ -948,8 +982,8 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
         const flagEl = el(flagHtml(hole.number));
         Object.assign(flagEl.style, { position: "absolute", left: "0", top: "0", pointerEvents: "none", zIndex: 2, display: "none" });
         map.getCanvasContainer().appendChild(flagEl);
-        map.addLayer(createRealisticLayer(course, terrainOf(course).E,
-          { lng: hole.green.lng, lat: hole.green.lat, z: terrainOf(course).ground(hole.green.lng, hole.green.lat), number: hole.number, ground: terrainOf(course).ground },
+        map.addLayer(createRealisticLayer(course, terrainOf(course, !lowGfx).E,
+          { lng: hole.green.lng, lat: hole.green.lat, z: terrainOf(course, !lowGfx).ground(hole.green.lng, hole.green.lat), number: hole.number, ground: terrainOf(course, !lowGfx).ground },
           p => {
             wavePin(p && p.height >= 16);
             const show = p && p.height > 0 && p.height < 16;
@@ -960,7 +994,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
           [["champ", 0x2563eb], ["mens", 0xf4f4f0], ["womens", 0xdc2626]].filter(([k]) => hole.tees[k] && isFinite(hole.tees[k].lat)).map(([k, color]) => {
             const p = hole.tees[k], toGreen = q => haversineYards(q.lat, q.lng, hole.green.lat, hole.green.lng);
             const ahead = spine.find(q => toGreen(q) < toGreen(p) - 60) || hole.green;
-            return { lng: p.lng, lat: p.lat, z: terrainOf(course).ground(p.lng, p.lat), color, aim: [ahead.lng, ahead.lat] };
+            return { lng: p.lng, lat: p.lat, z: terrainOf(course, !lowGfx).ground(p.lng, p.lat), color, aim: [ahead.lng, ahead.lat] };
           })));
         flagMarker?.remove();
         flagMarker = null;

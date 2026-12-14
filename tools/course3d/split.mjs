@@ -65,7 +65,50 @@ function cutGrid(grid, box) {
   return { bounds: [lngAt(x0), latAt(y1), lngAt(x1), latAt(y0)], w: nw, h: nh, cm: out.toString("base64") };
 }
 
-export function splitCourse(course) {
+// Fine ground heights for one hole: a 1 m patch round every bunker near the hole's line and round the hole's own tee
+// boxes and green. The app's own height grid is 3 m, the map's terrain tiles about 1 m, so things the 3D scene stands
+// on the ground at a bunker's edge (the grass lips, tee markers) sat up to 0.25 m above or below the ground the map
+// draws. Each height here is read from the terrain tiles the way MapLibre reads them when it drapes the map (its
+// vertex shader takes texel i of a tile as the height AT i/256 of the tile and blends to the next texel), so the
+// patches agree with the drawn ground whatever the tiles hold. Heights are int16 centimetres, row 0 = north, all
+// patches one after another in `cm`; `p` lists each patch as [west, south, east, north, columns, rows].
+const FINE_REACH = 170;   // metres from the hole's line: the scene builds bunker lips out to 160 m
+const FINE_MARGIN = 3.5;  // metres round each shape: the lips sample 1.6 m either side of the edge, plus a blend band
+function finePatches(terrain, demTile, features, own, line) {
+  const Z = terrain.maxzoom, N = 2 ** Z, D = 256;
+  const texel = (i, j) => { const t = demTile(Z, Math.floor(i / D), Math.floor(j / D)); return t && t.size === D ? t[(j % D) * D + (i % D)] : null; };
+  const at = (lng, lat) => {
+    const r = lat * Math.PI / 180, X = (lng + 180) / 360 * N * D, Y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N * D;
+    const i = Math.floor(X), j = Math.floor(Y), fx = X - i, fy = Y - j;
+    const a = texel(i, j), b = texel(i + 1, j), c = texel(i, j + 1), d = texel(i + 1, j + 1);
+    if (a == null || b == null || c == null || d == null) return null;
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+  };
+  const rings = [];
+  for (const f of features) {
+    const pr = f.properties, g = f.geometry;
+    if (pr.kind !== "bunker" && !((pr.kind === "tee" || pr.kind === "green") && own.includes(f))) continue;
+    const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+    for (const poly of polys) if (pr.kind !== "bunker" || poly[0].some(([x, y]) => lineDist(line, x, y) <= FINE_REACH)) rings.push(poly[0]);
+  }
+  const p = [], parts = [];
+  for (const ring of rings) {
+    const b = bboxOf(ring), k = Math.cos(((b[1] + b[3]) / 2) * Math.PI / 180), r7 = v => Math.round(v * 1e7) / 1e7;
+    const w = r7(b[0] - FINE_MARGIN / (M * k)), e = r7(b[2] + FINE_MARGIN / (M * k)), s = r7(b[1] - FINE_MARGIN / M), n = r7(b[3] + FINE_MARGIN / M);
+    const W = Math.ceil((e - w) * M * k) + 1, H = Math.ceil((n - s) * M) + 1, buf = Buffer.alloc(W * H * 2);
+    let ok = true;
+    for (let j = 0; j < H && ok; j++) for (let i = 0; i < W; i++) {
+      const v = at(w + (e - w) * i / (W - 1), n - (n - s) * j / (H - 1));
+      if (v == null) { ok = false; break; }
+      buf.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 100))), (j * W + i) * 2);
+    }
+    if (ok) { p.push([w, s, e, n, W, H]); parts.push(buf); }
+  }
+  return p.length ? { p, cm: Buffer.concat(parts).toString("base64") } : null;
+}
+
+// demTile (optional): (z, x, y) => that terrain tile's heights (dem_png.mjs); with it every hole also gets `terrain.fine`
+export function splitCourse(course, demTile) {
   const feats = course.features;
   // every green's centre, for the hole-number badges shown when zoomed out over the whole course
   const badges = feats.filter(f => f.properties.kind === "green" && f.properties.hole).map(f => {
@@ -88,6 +131,7 @@ export function splitCourse(course) {
     const features = feats.map(f => (f.properties.kind === "outline" ? f : cut(f, line, box))).filter(Boolean);
     const terrain = course.terrain && { ...course.terrain };
     if (terrain?.grid) { const g = cutGrid(terrain.grid, box); if (g) terrain.grid = g; }
+    if (terrain && demTile) { const fine = finePatches(terrain, demTile, features, own, line); if (fine) terrain.fine = fine; }
     holes[n] = { type: course.type, holes: course.holes, hole: n, area: box, terrain, badges, features };
   }
   return { index: { holes: course.holes.filter(n => holes[n]) }, holes };

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { splitCourse } from './tools/course3d/split.mjs'
+import { demReader } from './tools/course3d/dem_png.mjs'
 import { appVersion } from './tools/version.mjs'
 import { buildSeo } from './tools/seo/pages.mjs'
 
@@ -9,7 +10,7 @@ import { buildSeo } from './tools/seo/pages.mjs'
 // (/course3d/hole/<n>.json) plus /course3d/index.json, so phones load only the hole being played.
 function course3dPerHole() {
   let split = null
-  const get = () => (split ??= splitCourse(JSON.parse(readFileSync('public/course3d/course.json', 'utf8'))))
+  const get = () => (split ??= splitCourse(JSON.parse(readFileSync('public/course3d/course.json', 'utf8')), demReader('public/course3d/dem')))
   return {
     name: 'course3d-per-hole',
     configureServer(server) {
