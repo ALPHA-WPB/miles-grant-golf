@@ -119,7 +119,7 @@ enum Tour {
                  text: "During a round your hole, yardage and wind stay on the Lock Screen. Tap the button there before you swing and again at your ball, without unlocking: it shows and says how far you hit it and what's left.",
                  image: "TourLockScreen"),
         TourStep(id: "me", topic: .account, targets: ["me"], title: "Me: your account",
-                 text: "Everything about you: member or guest, handicap, tees, club tracking, green slope, Tournament mode, voice, alerts, your Apple Watch, round history and friends. Tap any of them to change it. You can sign out or delete your account there too."),
+                 text: "Everything about you: member or guest, handicap, tees, club tracking, green slope, Tournament mode (hides plays-like and club suggestions), voice, alerts, your Apple Watch, round history and friends. Tap any of them to change it. You can sign out or delete your account there too."),
     ]
 
     static func steps(for topic: TourTopic) -> [TourStep] { steps.filter { $0.topic == topic } }

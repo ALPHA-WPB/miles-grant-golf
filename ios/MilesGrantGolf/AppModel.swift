@@ -128,7 +128,7 @@ final class AppModel {
     /// The LiDAR ground, for the plays-like slope (loaded off the main thread at launch).
     var terrain: TerrainGrid?
 
-    /// Tournament mode (owner's P5): no plays-like, slope or club suggestions, as in competition rules.
+    /// Tournament mode (owner's P5): no plays-like or club suggestions, as in competition rules. Slope stays (owner, 2026-12-14).
     static var tournamentMode: Bool { UserDefaults.standard.bool(forKey: "tournamentMode") }
 
     /// "Plays like" to the middle (or today's pin): slope, wind and temperature. Nil within 30 or beyond 250 yds,
