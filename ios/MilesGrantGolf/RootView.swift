@@ -66,7 +66,7 @@ struct RootView: View {
                 .task(id: model.onHoleScreen && tab == .play) {
                     guard model.onHoleScreen, tab == .play, Tour.shouldAsk, appMode != "simple" else { return }
                     try? await Task.sleep(for: .seconds(2.5))
-                    if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil { tourFromHelp = false; tourAsk = true }
+                    if !Task.isCancelled, model.onHoleScreen, model.shotFlash == nil, !model.fullScreenFly { tourFromHelp = false; tourAsk = true }
                 }
                 // Help > Take the tour: the topic menu first.
                 .onReceive(NotificationCenter.default.publisher(for: .mggStartTour)) { _ in
@@ -109,6 +109,10 @@ struct RootView: View {
             }
         }
         .onChange(of: model.user) { _, u in if u != nil { guest = false } }
+        // Signing in (on the opening screen or from Me as a guest) or tapping Guest always lands on Play, never Me
+        // (owner, change list 9).
+        .onChange(of: model.user?.id) { was, now in if was == nil && now != nil { tab = .play; playPage = .hole } }
+        .onChange(of: guest) { was, now in if !was && now { tab = .play; playPage = .hole } }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             let today = Date().formatted(.iso8601.year().month().day())

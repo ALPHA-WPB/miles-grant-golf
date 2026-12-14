@@ -297,6 +297,12 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.8", changes: [
+            "Signing in or tapping Guest opens Play straight away.",
+            "When a hole opens with its fly-through, no buttons show until the flyby ends or you stop it; then they fade in.",
+            "The fly-through plays by itself at most once a week on each hole. The FLY button still plays it any time.",
+            "New \"Don't show again\" box under Tap to stop flyby. Turn it back on in Me > Settings.",
+        ]),
         Note(version: "0.7.4", changes: [
             "Every hole checked against the satellite photo. The concrete cart paths off both ends of the 18th bridge are drawn.",
             "Dark photo patches by the condos on 6, 11, 14 and 15 are now grass.",

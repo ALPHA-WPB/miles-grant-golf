@@ -17,6 +17,8 @@ struct HoleLoadingView: View {
     var openTop: CGFloat = 280
     var openBottom: CGFloat = 580
     var side: CGFloat = 66
+    /// The automatic fly-through will play once it is built (change list 9: not every time any more).
+    var flyNext = true
     @State private var start = Date.now
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -47,7 +49,7 @@ struct HoleLoadingView: View {
                     Text("Hole \(hole.number)").font(MG.title(34)).outlined(fill: MG.deep, stroke: .white, width: 2.5)
                     Text("Par \(hole.par)" + ((hole.tees[tee.rawValue]?.yards).map { " · \($0) yds" } ?? ""))
                         .font(.system(size: 16, weight: .heavy)).outlined(fill: MG.deep, stroke: .white, width: 2)
-                    Text("Loading the fly-through…").font(.system(size: 13, weight: .bold))
+                    Text(flyNext ? "Loading the fly-through…" : "Loading the hole…").font(.system(size: 13, weight: .bold))
                         .outlined(fill: MG.deep, stroke: .white, width: 1.5)
                         .padding(.top, 4)
                 }

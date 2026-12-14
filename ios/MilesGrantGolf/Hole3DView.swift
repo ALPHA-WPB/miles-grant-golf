@@ -2,6 +2,26 @@ import SwiftUI
 import SceneKit
 import MGGKit
 
+/// When a hole's automatic fly-through plays (owner, change list 9): at most once every 7 days for each hole, for each
+/// signed-in user or guest, kept on the phone; and never, once "Don't show again" is ticked (Me > Settings turns it
+/// back on). The FLY button plays it any time.
+enum FlyPolicy {
+    static let week: TimeInterval = 7 * 24 * 3600
+    static func user(_ u: User?) -> String { u?.id ?? "guest" }
+    private static var d: UserDefaults { .standard }
+    static func isOn(user: String) -> Bool { d.object(forKey: "autoFlyOn.\(user)") as? Bool ?? true }
+    static func setOn(_ on: Bool, user: String) { d.set(on, forKey: "autoFlyOn.\(user)") }
+    /// The automatic fly-through is due on this hole.
+    static func due(hole: Int, user: String, now: Date = Date()) -> Bool {
+        guard isOn(user: user) else { return false }
+        let last = d.double(forKey: "autoFlyLast.\(user).\(hole)")
+        return last == 0 || now.timeIntervalSince1970 - last >= week
+    }
+    static func markPlayed(hole: Int, user: String, now: Date = Date()) {
+        d.set(now.timeIntervalSince1970, forKey: "autoFlyLast.\(user).\(hole)")
+    }
+}
+
 /// Full-screen 3D hole, the iPhone version of the website's 3D view: opens with a fly-over down the fairway, then
 /// glides up to the whole hole. Our own touch controls (not SceneKit's): from above, one finger slides the ground,
 /// pinch zooms toward your fingers, two fingers twist to turn and drag up or down to tilt; at ground level one finger
@@ -77,6 +97,18 @@ final class Hole3DController {
 
     // MARK: Loading
 
+    /// The automatic fly-through will play when this hole finishes loading (Play shows no buttons meanwhile).
+    /// "Tap to stop flyby" while it loads clears it, and the hole opens on its whole-hole view.
+    private(set) var autoFlyPending = false
+    private var autoFlyPlannedFor: Int?
+    /// Decides once per hole opened whether its automatic fly-through plays (FlyPolicy), and starts its weekly clock.
+    func planAutoFly(hole: Int, user: String, reduceMotion: Bool) {
+        guard autoFlyPlannedFor != hole else { return }
+        autoFlyPlannedFor = hole
+        autoFlyPending = !reduceMotion && FlyPolicy.due(hole: hole, user: user)
+        if autoFlyPending { FlyPolicy.markPlayed(hole: hole, user: user) }
+    }
+
     func load(hole: Hole, tee: TeeKind, wind: Wind?, reduceMotion: Bool) async {
         flyTask?.cancel()
         endView(goBack: false)
@@ -105,6 +137,9 @@ final class Hole3DController {
         flight = built.flight
         scene = built.scene
         failed = built.scene == nil
+        let doFly = autoFlyPending && !reduceMotion
+        autoFlyPending = false
+        autoFlyPlannedFor = nil
         loadedHole = hole.number
         guard let scene = built.scene else { return }
         let overlays = SCNNode(); overlays.name = "overlays"
@@ -144,7 +179,7 @@ final class Hole3DController {
             }
         }
         #endif
-        if reduceMotion { holeView() } else { autoFlyAt = Date(); fly() }
+        if doFly { autoFlyAt = Date(); fly() } else { holeView() }
     }
 
     private func b0(_ b: HoleSceneBuilder?, _ p: SIMD3<Float>) -> Double {
@@ -241,7 +276,7 @@ final class Hole3DController {
 
     /// A touch during the fly-over skips straight to the whole-hole view (like the website).
     func skipFly() {
-        guard flying else { return }
+        guard flying else { autoFlyPending = false; return }
         showFlightSlope(false)
         holeView(duration: 0.6, overhead: true)
     }

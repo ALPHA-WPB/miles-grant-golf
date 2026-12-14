@@ -57,7 +57,11 @@ struct PlayScreen: View {
     private var slopeFullScreen: Bool { slopeOn3D && slopeShown && slopeReady }
     /// The fly-through plays on a clean screen: every panel and the tab bar go away, with only the stop button
     /// at the top (owner, change list 8).
-    private var flyFullScreen: Bool { is3D && view3D.flying }
+    /// Also while the hole is still loading when its automatic fly-through is about to play (owner, change list 9):
+    /// no buttons may show, not even for a moment, before the flight starts.
+    private var flyFullScreen: Bool { is3D && (view3D.flying || view3D.autoFlyPending) }
+    /// "Don't show again", ticked on the stop-flyby overlay; it takes effect when the flight ends or is stopped.
+    @State private var dontShowFly = false
     /// Either full-screen view: hide every panel and button on Play.
     private var cleanScreen: Bool { slopeFullScreen || flyFullScreen }
     /// The hole is built and the slope colours can go on it (the 10 s clock and the full screen wait for this).
@@ -123,6 +127,8 @@ struct PlayScreen: View {
                 VStack {
                     FlyStopButton { view3D.skipFly() }
                         .padding(.top, 10)
+                    DontShowAgainBox(on: $dontShowFly)
+                        .padding(.top, 6)
                     Spacer()
                 }
                 .transition(.opacity)
@@ -178,8 +184,16 @@ struct PlayScreen: View {
             if model.currentHole == n { view3D.greenSlope = slopeMaps[n] }
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
+        // Decided as soon as the hole changes, before it starts loading, so no button shows even for a moment.
+        .onChange(of: "\(model.currentHole)-\(is3D)", initial: true) { _, _ in
+            if is3D { view3D.planAutoFly(hole: model.currentHole, user: FlyPolicy.user(model.user), reduceMotion: reduceMotion) }
+        }
         .onChange(of: slopeFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenSlope = on } }
-        .onChange(of: flyFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenFly = on } }
+        .onChange(of: flyFullScreen, initial: true) { _, on in
+            withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenFly = on }
+            // Ticked when the flight ends or is stopped: no more automatic fly-throughs for this user.
+            if !on && dontShowFly { FlyPolicy.setOn(false, user: FlyPolicy.user(model.user)); dontShowFly = false }
+        }
         .onDisappear { model.fullScreenSlope = false; model.fullScreenFly = false }
         .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)-\(slopeReady)") {
             // Slope mode turns itself off after 10 s with no touch on the 3D view (owner, list 4), so nobody gets
@@ -222,6 +236,7 @@ struct PlayScreen: View {
         }
         .task(id: "\(hole.number)-\(model.tee.rawValue)-\(hole.green.lat)-\(is3D)") {
             guard is3D else { return }
+            view3D.planAutoFly(hole: hole.number, user: FlyPolicy.user(model.user), reduceMotion: reduceMotion)
             await view3D.load(hole: hole, tee: model.tee, wind: model.wind, reduceMotion: reduceMotion)
             view3D.update(me: model.gps, shots: model.holeShots, shotFrom: model.shotFrom)
         }
@@ -284,7 +299,8 @@ struct PlayScreen: View {
                     }
                     .foregroundStyle(MG.deep)
                 } else {
-                    HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6)
+                    HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6,
+                                    flyNext: view3D.autoFlyPending)
                 }
                 if showPerformance && view3D.scene != nil && !view3D.flying {
                     // Me > Admin > Show performance: just above the bottom bar, between the corner buttons.
@@ -1222,6 +1238,30 @@ struct ClubPicker: View {
             .mgPanel(radius: 20, border: MG.gold, fill: MG.deep.opacity(0.96))
             .padding(.horizontal, 12).padding(.bottom, 90)
         }
+    }
+}
+
+/// "Don't show again" under the stop button (owner, change list 9). Its own big hit area: ticking it never stops
+/// the flight.
+struct DontShowAgainBox: View {
+    @Binding var on: Bool
+    var body: some View {
+        Button { on.toggle() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: on ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundStyle(on ? MG.gold : .white)
+                Text("Don't show again").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+            }
+            .padding(.horizontal, 18).frame(minHeight: 48)
+            .background(.black.opacity(0.55), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .tapSound(.click)
+        .accessibilityLabel("Don't show the fly-through again")
+        .accessibilityValue(on ? "Ticked" : "Not ticked")
+        .accessibilityHint("Turns off the automatic fly-through when a hole opens. Me, Settings turns it back on.")
     }
 }
 
