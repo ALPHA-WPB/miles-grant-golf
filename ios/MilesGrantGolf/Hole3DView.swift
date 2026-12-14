@@ -132,7 +132,10 @@ final class Hole3DController {
         if look > 0, let b = builder, let cam = camera {
             let tees = TeeKind.allCases.filter { b.hole.tees[$0.rawValue] != nil }.map { SIMD3<Float>(b.point(b.hole.tee($0).coordinate)) }
             if !tees.isEmpty {
+                // `-MGGLookDX 12 -MGGLookDY -5` moves the spot looked at that many meters east and north of the tees' middle.
+                let d = UserDefaults.standard
                 let c = tees.reduce(SIMD3<Float>(), +) / Float(tees.count)
+                    + SIMD3(Float(d.double(forKey: "MGGLookDX")), 0, -Float(d.double(forKey: "MGGLookDY")))
                 cam.simdPosition = c + SIMD3(0, Float(look), 0)
                 cam.simdLook(at: c, up: SIMD3(0, 0, -1), localFront: SIMD3(0, 0, -1))
                 stats.pauseGuard(true)

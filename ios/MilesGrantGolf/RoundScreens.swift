@@ -297,6 +297,9 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.7.2", changes: [
+            "Tee boxes redrawn from the satellite photos on all 18 holes: real shapes, with the tee markers inside.",
+        ]),
         Note(version: "0.7.1", changes: [
             "Tee boxes on the 3D map redrawn on all 18 holes: every pair of tee markers sits inside a tee box shaped like the real one.",
         ]),

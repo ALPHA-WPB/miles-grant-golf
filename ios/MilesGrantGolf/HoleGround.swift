@@ -147,6 +147,7 @@ struct GroundPainter {
                 g.fillPath(using: .evenOdd)
                 if kind == "bunker" { drawSand(g, path: path, feature: f) }
                 if kind == "green" { drawGreenStripes(g, path: path) }
+                if kind == "tee" { drawTeeEdge(g, path: path) }
                 if let (c, w, a) = Self.edges[kind] {
                     g.saveGState()
                     g.addPath(path)
@@ -162,6 +163,28 @@ struct GroundPainter {
             }
         }
         drawGrain(g, size: size)
+    }
+
+    /// A tee box reads as a flat, mown pad standing a little proud of the rough: a crisp darker rim just inside its
+    /// edge (the cut face) and a thin soft shadow just outside, so it never looks like a blurred blob.
+    private func drawTeeEdge(_ g: CGContext, path: CGPath) {
+        g.saveGState()
+        g.addRect(path.boundingBoxOfPath.insetBy(dx: -4 * scale, dy: -4 * scale))
+        g.addPath(path)
+        g.clip(using: .evenOdd)                      // outside the pad only
+        g.addPath(path)
+        g.setStrokeColor(Self.hex(0x2f5d2a, 0.22).cgColor)
+        g.setLineWidth(0.7 * scale)
+        g.strokePath()
+        g.restoreGState()
+        g.saveGState()
+        g.addPath(path)
+        g.clip()                                     // inside the pad only
+        g.addPath(path)
+        g.setStrokeColor(Self.hex(0x5f9f45, 0.9).cgColor)
+        g.setLineWidth(0.36 * scale)
+        g.strokePath()
+        g.restoreGState()
     }
 
     /// Inside a bunker: rake lines (gentle parallel curves about 40 cm apart, each bunker raked its own way), a
