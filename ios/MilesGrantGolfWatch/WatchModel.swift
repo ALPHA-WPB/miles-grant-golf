@@ -54,6 +54,8 @@ final class WatchModel {
     /// AT BALL". Both taps mark the ball where the golfer stands (a repeat tap at the same ball is the same shot), so
     /// a golfer who only ever taps once per shot still gets every distance.
     var shotInFlight = false
+    /// The full-screen list of 18 holes (tap "Hole N · Par N" on the main screen).
+    var holePickerOpen = false
     /// The last At ball callout's sound check grade, shown under the result (beta).
     var lastStrike: StrikeGrade?
     var mapStyle: WatchMapStyle = .drawing
@@ -190,6 +192,7 @@ final class WatchModel {
     // MARK: Start
 
     func start() async {
+        WatchVoice.lookUp()
         #if DEBUG
         if applyDemoIfAsked() { return }
         #endif
