@@ -304,7 +304,7 @@ struct RadarPanel: View {
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
-                .task(id: Int(geo.size.width)) { await loop.load(size: geo.size, strikes: try? await model.api.lightning().strikes) }
+                .task(id: "\(Int(geo.size.width))x\(Int(geo.size.height))") { await loop.load(size: geo.size, strikes: try? await model.api.lightning().strikes) }
             }
             .frame(height: height)
             // Timeline dots.
@@ -348,7 +348,9 @@ final class RadarLoop {
     private(set) var base: UIImage?
     private(set) var marks: UIImage?
     private(set) var failed = false
-    private var loadedWidth: CGFloat = 0
+    private var loadedSize: CGSize = .zero
+    /// Bumped on every load so a slower, older load (e.g. one started mid sheet animation) can't overwrite a newer one.
+    private var generation = 0
 
     /// About 35 miles each way from the course.
     static let radiusMiles = 35.0
@@ -356,8 +358,15 @@ final class RadarLoop {
     private static let zoom = 7
 
     func load(size: CGSize, strikes: [Strike]?) async {
-        guard size.width > 10, abs(size.width - loadedWidth) > 1 else { return }
-        loadedWidth = size.width
+        // Play's Radar opens in a sheet, whose size changes while it slides up. Loading at a half-laid-out size (and
+        // only re-keying on width) drew the map off-centre, over Lake Okeechobee (owner, 2026-12-13). Wait for a real
+        // size, reload when either side changes, and drop results from older loads.
+        guard size.width > 100, size.height > 100,
+              abs(size.width - loadedSize.width) > 1 || abs(size.height - loadedSize.height) > 1 else { return }
+        loadedSize = size
+        generation += 1
+        let gen = generation
+        frames = []; base = nil; marks = nil; failed = false
         let c = Course.center
         // Same shape as the panel so nothing is stretched; the shorter side covers the radius.
         let aspect = Double(size.width / size.height)
@@ -379,7 +388,8 @@ final class RadarLoop {
         let cfg = MKHybridMapConfiguration(elevationStyle: .flat)
         cfg.pointOfInterestFilter = .excludingAll
         opts.preferredConfiguration = cfg
-        guard let snap = try? await MKMapSnapshotter(options: opts).start() else { failed = true; return }
+        guard let snap = try? await MKMapSnapshotter(options: opts).start() else { if gen == generation { failed = true }; return }
+        guard gen == generation else { return }
         base = Self.mute(snap.image)
 
         // Course marker and lightning, drawn where the snapshot puts them.
@@ -417,17 +427,19 @@ final class RadarLoop {
         }
 
         // Radar frames: the last hour (RainViewer keeps 10-minute frames for about two hours).
-        guard let list = try? await RadarFrame.recent() else { failed = true; return }
+        guard let list = try? await RadarFrame.recent() else { if gen == generation { failed = true }; return }
+        guard gen == generation else { return }
         let nw = snap.point(for: CLLocationCoordinate2D(latitude: box.north, longitude: box.west))
         let se = snap.point(for: CLLocationCoordinate2D(latitude: box.south, longitude: box.east))
         var out: [Frame] = []
         for f in list.suffix(7) {
             if let img = await Self.composite(frame: f, box: box, into: size, nw: nw, se: se, over: base) {
+                guard gen == generation else { return }
                 out.append(Frame(time: f.time, image: img))
                 frames = out
             }
         }
-        if out.isEmpty { failed = true }
+        if out.isEmpty, gen == generation { failed = true }
     }
 
     /// Standard-range drawing. The default picks extended range on the phone's HDR screen, where the see-through
