@@ -52,7 +52,7 @@ the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, s
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
 - [x] 8. (Done in change list 4: straight lines, over the trees, whole-green orbit, reverse.) Fly-throughs: review all 18 from screenshots; tune speed, height and the green orbit to look cinematic.
-- [ ] 9. Flat grass backgrounds on the iPhone (shot result, loading screen, round summaries, tiles) match the Watch's
+- [x] 9. (Done 2026-12-14: the Watch's grass picture tiled at the Watch's blade size, lighter mowing stripes.) Flat grass backgrounds on the iPhone (shot result, loading screen, round summaries, tiles) match the Watch's
   `ios/Shared/grass-c.jpg` look.
 
 ## Log
@@ -65,3 +65,4 @@ the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, s
 - 2026-12-13: TestFlight 202612131604 VALID, in testing (PRs 34-38).
 - 2026-12-13: hole load overlaps the flight plan with the photo download (hole 1, debug simulator: 9.9 s to 6.3 s).
 - 2026-12-13: change list 3 finished, TestFlight 202612131846 VALID, in testing. Ambient occlusion tried and dropped (speckles or no visible change).
+- 2026-12-14: iPhone grass backgrounds now use the Watch's grass picture (grass-c.jpg), blades about a fifth of the screen wide. 62 MB footprint on the hole picker. Website 3D work stopped (owner); this loop is iOS only.
