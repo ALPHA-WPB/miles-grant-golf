@@ -126,6 +126,21 @@ final class Hole3DController {
         }
         stats.setGround(ground, bounds: bounds)
         if let start = flight?.pose(at: 0), let cam = camera { cam.simdPosition = start.position; cam.simdOrientation = start.orientation }
+        #if DEBUG
+        // Simulator checks only: `-MGGLookTees 70` looks straight down on the tees from 70 m, north up.
+        let look = UserDefaults.standard.double(forKey: "MGGLookTees")
+        if look > 0, let b = builder, let cam = camera {
+            let tees = TeeKind.allCases.filter { b.hole.tees[$0.rawValue] != nil }.map { SIMD3<Float>(b.point(b.hole.tee($0).coordinate)) }
+            if !tees.isEmpty {
+                let c = tees.reduce(SIMD3<Float>(), +) / Float(tees.count)
+                cam.simdPosition = c + SIMD3(0, Float(look), 0)
+                cam.simdLook(at: c, up: SIMD3(0, 0, -1), localFront: SIMD3(0, 0, -1))
+                stats.pauseGuard(true)
+                debugLook = (cam.simdPosition, cam.simdOrientation)
+                return
+            }
+        }
+        #endif
         if reduceMotion { holeView() } else { autoFlyAt = Date(); fly() }
     }
 
@@ -144,6 +159,11 @@ final class Hole3DController {
     }
 
     // MARK: Fly-over
+
+    #if DEBUG
+    /// `-MGGLookTees`: the camera is held here (other code re-fits the view as the screen settles).
+    var debugLook: (SIMD3<Float>, simd_quatf)?
+    #endif
 
     /// When the automatic fly-through on opening a hole started (Play shows "Tap to stop flyby" for its first second).
     private(set) var autoFlyAt: Date?
@@ -237,6 +257,9 @@ final class Hole3DController {
     func holeView(duration: Double = 0, overhead: Bool = false) {
         flyTask?.cancel(); flying = false
         guard let cam = camera else { return }
+        #if DEBUG
+        if let l = debugLook { cam.simdPosition = l.0; cam.simdOrientation = l.1; return }
+        #endif
         if overhead { angle = .top }
         let view = angle == .ground && duration > 0 ? Angle.std : angle
         if view == .ground { teeView(duration: duration); return }
