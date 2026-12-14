@@ -558,7 +558,9 @@ struct HoleSceneBuilder {
         m.lightingModel = .lambert
         m.diffuse.contents = image
         m.diffuse.mipFilter = .linear
-        m.diffuse.maxAnisotropy = 4
+        // Sharp ground toward the horizon at eye height (tee view, fly-through): 16x anisotropic filtering costs no
+        // memory and little GPU time on A15-class phones.
+        m.diffuse.maxAnisotropy = 16
         m.diffuse.wrapS = .clamp
         m.diffuse.wrapT = .clamp
         geo.firstMaterial = m
@@ -665,11 +667,20 @@ struct HoleSceneBuilder {
         let g = wind.groundVector
         let dir = SIMD3<Float>(Float(g.east), 0, Float(-g.north))   // scene z is south
         let length = CGFloat(5 + min(wind.mph, 30) * 0.5)
-        let streak = SCNBox(width: 0.15, height: 0.15, length: length, chamferRadius: 0.07)
+        let streak = SCNBox(width: 0.1, height: 0.1, length: length, chamferRadius: 0.05)
         let m = SCNMaterial()
         m.lightingModel = .constant
         m.diffuse.contents = UIColor.white
-        m.transparency = 0.75
+        m.transparency = 0.6
+        m.writesToDepthBuffer = false
+        // Streaks close to the camera (tee view, fly-through at eye height) showed as thick white bars across the
+        // picture. They fade out within 25 m of the camera and are faint up to 40 m, so they read as wind in the
+        // distance, never as a glitch in front of you.
+        m.shaderModifiers = [.fragment: """
+        float d = length(_surface.position);
+        float f = clamp((d - 25.0) / 15.0, 0.0, 1.0);
+        _output.color *= f;
+        """]
         streak.firstMaterial = m
         let travelTime = 4.0
         let distance = Float(wind.streakSpeed * travelTime)
