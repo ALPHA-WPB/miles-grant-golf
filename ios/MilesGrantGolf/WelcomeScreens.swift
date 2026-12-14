@@ -13,6 +13,7 @@ struct AuthScreen: View {
     @State private var showContact = false
     @State private var showEmail = false
     @State private var appeared = false
+    @State private var askSignIn = false
     var onGuest: () -> Void
     var onHelp: () -> Void
 
@@ -24,14 +25,18 @@ struct AuthScreen: View {
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 14) {
-                HStack {
-                    pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
-                        soundOn.toggle()
-                        if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
-                    }
-                    .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+                HStack(alignment: .top) {
+                    // Top left: the QR code (owner, 2026-12-14). Signed out it explains that the code comes with an account.
+                    GolfCodeButton { askSignIn = true }
                     Spacer()
-                    pill("Help", icon: "questionmark.circle.fill", action: onHelp)
+                    VStack(alignment: .trailing, spacing: 8) {
+                        pill("Help", icon: "questionmark.circle.fill", action: onHelp)
+                        pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                            soundOn.toggle()
+                            if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
+                        }
+                        .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+                    }
                 }
                 VStack(spacing: -8) {
                     Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
@@ -78,6 +83,14 @@ struct AuthScreen: View {
             .padding(.horizontal, 20).padding(.vertical, 8)
         }
         .sheet(isPresented: $showTerms) { PrivacyTermsView() }
+        .alert("Your golf code", isPresented: $askSignIn) {
+            Button("Sign in with Apple") { signIn("apple") }
+            Button("Sign in with Google") { signIn("google") }
+            Button("Email") { showEmail = true }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Your QR golf code comes with your account. Sign in, then tap the QR to show your code or scan a friend's.")
+        }
         .sheet(isPresented: $showContact) { ContactView() }
         .sheet(isPresented: $showEmail) { EmailSignInView { showEmail = false } }
         .onAppear {
@@ -203,7 +216,10 @@ struct DailyOpeningScreen: View {
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 14) {
-                HStack {
+                HStack(alignment: .top) {
+                    // Top left: the QR code (owner, 2026-12-14). It opens the big golf code with Scan a friend's code.
+                    GolfCodeButton { showCode = true }
+                    Spacer()
                     Button {
                         soundOn.toggle()
                         if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
@@ -215,18 +231,7 @@ struct DailyOpeningScreen: View {
                             .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
                     }
                     .buttonStyle(.plain)
-                    if model.user != nil {
-                        // A small QR button (owner, 18:40): opens the full-size golf code with Scan and Add nearby.
-                        Button { showCode = true } label: {
-                            Image(systemName: "qrcode").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
-                                .frame(width: 36, height: 36)
-                                .background(.black.opacity(0.35), in: Circle())
-                                .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.5))
-                        }
-                        .tapSound(.click)
-                        .accessibilityLabel("My golf code")
-                    }
-                    Spacer()
+                    .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
                 }
                 VStack(spacing: -8) {
                     Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
@@ -279,7 +284,7 @@ struct DailyOpeningScreen: View {
             OpeningSound.ambience(true)
         }
         .onDisappear { OpeningSound.ambience(false) }
-        .sheet(isPresented: $showCode) { NavigationStack { MyGolfCodeView() } }
+        .sheet(isPresented: $showCode) { NavigationStack { MyGolfCodeView(inSheet: true) } }
         .task { await OpeningSound.birds() }
     }
 
@@ -293,4 +298,21 @@ struct DailyOpeningScreen: View {
 
     /// Apple's Hide My Email addresses mean nothing to the golfer.
     static func isRelay(_ email: String) -> Bool { email.hasSuffix("privaterelay.appleid.com") }
+}
+
+/// The QR code button at the top left of the opening screens.
+struct GolfCodeButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "qrcode").font(.system(size: 26, weight: .bold)).foregroundStyle(.black)
+                .frame(width: 52, height: 52)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(MG.gold, lineWidth: 2))
+                .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+        }
+        .tapSound(.click)
+        .accessibilityLabel("My golf code")
+        .accessibilityHint("Shows your QR code big, with Scan a friend's code underneath")
+    }
 }

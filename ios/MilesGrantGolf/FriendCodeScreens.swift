@@ -51,6 +51,16 @@ enum FriendActions {
 /// My golf code: the QR (the invite link, so even the iPhone Camera can open it), then Scan, Add nearby, Text an invite.
 struct MyGolfCodeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    var inSheet = false
+    /// As big as fits with Scan a friend's code still on screen below it (iPhone SE: about 250 pt; Pro Max: 360 pt).
+    static var qrSide: CGFloat {
+        let b = UIScreen.main.bounds
+        return max(200, min(b.width - 64, b.height - 430, 360))
+    }
+    /// Simulator checks only: shows this code without an account.
+    var demo: FriendCode?
+    @State private var savedBrightness: CGFloat?
     @State private var code: FriendCode?
     @State private var problem: String?
     @State private var scanning = false
@@ -60,18 +70,18 @@ struct MyGolfCodeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                if model.user == nil {
+                if model.user == nil && demo == nil {
                     Text("Sign in on the Me tab to get your golf code and add friends.")
                         .font(.title3.bold()).foregroundStyle(MG.cream).multilineTextAlignment(.center).padding(.top, 40)
                 } else {
                     VStack(spacing: 10) {
-                        Text(code?.name ?? model.user?.displayName ?? "").font(.title2.bold()).foregroundStyle(MG.cream)
+                        Text(code?.name ?? demo?.name ?? model.user?.displayName ?? "").font(.title2.bold()).foregroundStyle(MG.cream)
                         ZStack {
                             RoundedRectangle(cornerRadius: 18).fill(.white)
                             if let code { QRCodeImage(text: code.url).padding(16) } else { ProgressView().tint(.black) }
                         }
-                        .frame(width: 250, height: 250)
-                        Text("My golf code").font(.headline).foregroundStyle(MG.gold)
+                        // As big as the screen allows, so it scans from arm's length (owner, 2026-12-14).
+                        .frame(width: Self.qrSide, height: Self.qrSide)
                         Text("A friend scans this with the app, or with their iPhone camera.")
                             .font(.subheadline).foregroundStyle(MG.mist).multilineTextAlignment(.center)
                     }
@@ -93,8 +103,13 @@ struct MyGolfCodeView: View {
             .padding(16)
         }
         .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
-        .navigationTitle("Add a friend")
+        .navigationTitle("My golf code")
+        .toolbar { if inSheet { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
+        // Full brightness while the code is up, so another phone reads it easily; back to normal after.
+        .onAppear { savedBrightness = UIScreen.main.brightness; UIScreen.main.brightness = 1 }
+        .onDisappear { if let b = savedBrightness { UIScreen.main.brightness = b } }
         .task(id: model.user?.id) {
+            if let demo { code = demo; return }
             guard model.user != nil else { return }
             do { code = try await model.api.myFriendCode() } catch { problem = (error as? APIError)?.message ?? NetworkProblem(error).message }
         }
