@@ -11,12 +11,18 @@ struct GrassBackground: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Rectangle().fill(ImagePaint(image: Image(uiImage: GrassTile.image), scale: 0.5))
+                // The Watch's grass (ios/Shared/grass-c.jpg, the owner's pick): tiled so blades are about a fifth of the
+                // screen wide, as on the Watch. Falls back to the drawn tile if the picture is missing.
+                if let photo = GrassTile.photo {
+                    Rectangle().fill(ImagePaint(image: Image(uiImage: photo), scale: GrassTile.photoScale(width: geo.size.width)))
+                } else {
+                    Rectangle().fill(ImagePaint(image: Image(uiImage: GrassTile.image), scale: 0.5))
+                }
                 if stripes {
                     // Mowing stripes: wide light and dark bands, slightly angled like a fairway seen from the tee.
                     HStack(spacing: 0) {
                         ForEach(0..<Int(geo.size.width / 70 + 4), id: \.self) { i in
-                            Rectangle().fill(i % 2 == 0 ? Color.white.opacity(0.07) : Color.black.opacity(0.07))
+                            Rectangle().fill(i % 2 == 0 ? Color.white.opacity(0.05) : Color.black.opacity(0.05))
                                 .frame(width: 70)
                         }
                     }
@@ -35,6 +41,14 @@ struct GrassBackground: View {
 }
 
 enum GrassTile {
+    /// 1025 x 1255 seamless picture, about 5 MB decoded, loaded once.
+    static let photo: UIImage? = UIImage(named: "Grass")
+    /// The picture is one Watch Ultra screen drawn 2.5 times bigger, so fitting its width to the view gives the
+    /// Watch's blade size (blades about a fifth of the screen wide).
+    static func photoScale(width: CGFloat) -> CGFloat {
+        guard let photo else { return 0.5 }
+        return max(0.2, min(1, width / photo.size.width))
+    }
     static let image: UIImage = {
         let size = CGSize(width: 512, height: 512)
         let format = UIGraphicsImageRendererFormat()
