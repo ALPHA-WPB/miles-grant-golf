@@ -66,3 +66,4 @@ the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, s
 - 2026-12-13: hole load overlaps the flight plan with the photo download (hole 1, debug simulator: 9.9 s to 6.3 s).
 - 2026-12-13: change list 3 finished, TestFlight 202612131846 VALID, in testing. Ambient occlusion tried and dropped (speckles or no visible change).
 - 2026-12-14: iPhone grass backgrounds now use the Watch's grass picture (grass-c.jpg), blades about a fifth of the screen wide. 62 MB footprint on the hole picker. Website 3D work stopped (owner); this loop is iOS only.
+- 2026-12-14: 0.5, 0.6, 0.7 shipped (change lists 6-8). Loop: wind streaks fade out within 25-40 m of the camera (they showed as white bars across the tee view and fly-through), thinner and fainter; ground photo 16x anisotropic filtering, grass/sand detail 8x (sharper toward the horizon at eye height, no memory cost).

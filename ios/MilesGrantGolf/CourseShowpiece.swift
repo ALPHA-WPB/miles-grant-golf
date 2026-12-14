@@ -279,6 +279,8 @@ enum GroundDetail {
         sandP.wrapS = .repeat; sandP.wrapT = .repeat; sandP.mipFilter = .linear
         let patchP = SCNMaterialProperty(contents: patches)
         patchP.wrapS = .repeat; patchP.wrapT = .repeat; patchP.mipFilter = .linear
+        // Blades and grains stay crisp at low angles instead of blurring to a smear.
+        grassP.maxAnisotropy = 8; sandP.maxAnisotropy = 8
         m.setValue(patchP, forKey: "patchTex")
         m.setValue(grassP, forKey: "grassTex")
         m.setValue(sandP, forKey: "sandTex")
