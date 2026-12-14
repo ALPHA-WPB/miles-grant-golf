@@ -10,7 +10,7 @@ import os
 
 DEVELOPMENT_TEAM = os.environ.get("MGG_TEAM_ID", "")
 BUNDLE_ID = "golf.milesgrant.app"
-VERSION, BUILD = "0.7.2", "1"
+VERSION, BUILD = "0.7.3", "1"
 
 ids = iter(f"{0xA1B2C3D40000000000000000 + i:024X}" for i in range(1, 200))
 N = lambda: next(ids)
