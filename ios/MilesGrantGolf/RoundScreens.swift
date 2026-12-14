@@ -297,6 +297,10 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.6", changes: [
+            "Green slope fills the screen: just the green and its colours, with one big Exit green slope button.",
+            "It still closes by itself after 10 seconds without a touch.",
+        ]),
         Note(version: "0.5", changes: [
             "The fly-through ends lower at the green, circles it twice as fast with the slope colours on, then heads back.",
             "Tap to stop the first fly-through on a hole.",

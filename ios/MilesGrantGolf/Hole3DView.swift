@@ -771,6 +771,7 @@ final class Hole3DController {
 
     /// Looks at the green from the fairway side, high enough to see all of it.
     private func viewGreen(_ c: Coordinate, radius: Double) {
+        if flying { showFlightSlope(false) }
         flyTask?.cancel(); flying = false
         guard let cam = camera, let b = builder else { return }
         let g = SIMD3<Float>(b.point(c))

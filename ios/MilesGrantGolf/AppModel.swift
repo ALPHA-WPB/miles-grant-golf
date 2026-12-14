@@ -16,6 +16,8 @@ final class AppModel {
     let sync = PhoneSync()
     let lightningNotifier = LightningNotifier()
     let liveActivity = LiveActivityController()
+    /// Slope mode on the 3D green fills the screen: Play hides every panel and the tab bar (owner, 2026-12-14).
+    var fullScreenSlope = false
     let widgets = WidgetBridge()
     /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
     @ObservationIgnored var usage = UsageLog()
