@@ -38,3 +38,10 @@ Keep each image under ~400 KB. Commit them with the change.
 - Version 0.7.2. About / What's new: "Tee boxes redrawn from the satellite photos on all 18 holes: real shapes,
   with the tee markers inside."
 - Build, run tests, put it live (merge to main), upload to TestFlight automatically.
+
+## Owner follow-up (2026-12-14 3:05 PM ET)
+"Take your time and do this right. Don't rush it... when you feel that you have them all properly, all 58 of them."
+- Quality over speed. Do every hole carefully; redo any hole that doesn't match the photo.
+- He counts 58. Count the tee boxes and tee positions visible on the photos hole by hole; trace EVERY tee box the
+  photo shows, even one with no GPS tee in the app data, and report the counts (boxes traced, tees with markers,
+  GPS tees in holes.json) so we can explain any difference to him.
