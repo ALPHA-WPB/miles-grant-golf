@@ -114,8 +114,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-13T21:05:00Z",
-      "detail": "Release archive 202612132055 (iPhone + Watch), uploaded; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-14T17:46:00Z",
+      "detail": "Release archive 202612141736 (0.6, iPhone + Watch) from main ae90d32; App Store Connect state VALID, IN_BETA_TESTING"
     }
   },
   "tests": {
@@ -128,12 +128,12 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612132055 uploaded 2026-12-13, VALID and in beta testing (internal group): Watch fixes from the Ultra test",
+  "testflight": "Build 202612141736 (0.6) uploaded 2026-12-14, VALID and in beta testing (internal group): iPhone 0.6 + Watch hole picker and British voice",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
     {
       "at": "2026-12-14T17:45:00Z",
-      "text": "Watch: hole picker (tap Hole N · Par N for all 18 holes), one British male voice for every spoken line (MGGKit VoicePick), grass behind full-screen lists."
+      "text": "Watch: hole picker (tap Hole N · Par N for all 18 holes), one British male voice for every spoken line (MGGKit VoicePick), grass behind full-screen lists. TestFlight 202612141736 VALID, in beta testing (internal)."
     },
     {
       "at": "2026-12-13T21:30:00Z",
