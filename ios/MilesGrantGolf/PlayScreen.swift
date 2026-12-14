@@ -33,6 +33,7 @@ struct PlayScreen: View {
     @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
+    @State private var showSlopeTournamentInfo = false
     @State private var slopeOn = false
     @State private var slopeHiddenHole: Int?
     @State private var slopeMaps: [Int: SlopeMap] = [:]
@@ -597,15 +598,23 @@ struct PlayScreen: View {
             .accessibilityLabel("Switch to Simple mode: big numbers and one big tap button")
             .accessibilityHint("Touch and hold to read what Simple and Pro mean")
             .tourTarget("simple")
-            if !tournamentMode {
+            // Slope always shows on the strip (owner, 2026-12-13: it went missing twice). In Tournament mode it is greyed
+            // out and a tap says why, instead of disappearing.
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
-                .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
+                .font(.system(size: 14)).foregroundStyle(tournamentMode ? MG.muted : (slopeShown ? MG.gold : MG.cream))), on: slopeShown) {
+                if tournamentMode { showSlopeTournamentInfo = true; return }
                 if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else {
                     slopeOn = true; slopeHiddenHole = nil; model.usageEvent("green_slope", hole: model.currentHole)
                 }
             }
-            .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
+            .opacity(tournamentMode ? 0.55 : 1)
+            .accessibilityLabel(tournamentMode ? "Green slope is off in Tournament mode" : (slopeShown ? "Hide green slope" : "Show approximate green slope"))
             .tourTarget("slope")
+            .alert("Green slope is off", isPresented: $showSlopeTournamentInfo) {
+                Button("Turn off Tournament mode") { tournamentMode = false }
+                Button("Keep it off", role: .cancel) {}
+            } message: {
+                Text("Tournament mode hides green slope, plays-like distances and club suggestions. You can change it in Me.")
             }
         }
         .frame(width: 54)
