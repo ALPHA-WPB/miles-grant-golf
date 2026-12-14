@@ -19,6 +19,8 @@ Read this first in any session, on any computer. The owner's standing rules are 
   says to add it to the current one). The graphics loop (`docs/claude/graphics-loop.md`) is separate and keeps running.
 - **Put it live without asking:** merge finished work to `main` yourself (owner, 2026-12-12).
 - **TestFlight:** upload every new iPhone build automatically; no typed "upload" needed (owner, 2026-12-13).
+- **Website 3D graphics are STOPPED (owner, 2026-12-13):** no more graphics enhancement on the web app and no
+  scheduled web-graphics jobs (`docs/claude/tasks/mgg-*` are disabled). Graphics keep improving ONLY in the iOS app.
 - **Mac mini:** builds may run at any hour (the old no-builds-before-8:30-AM rule is lifted, 2026-12-12).
 - **Questions:** one at a time, clickable multiple choice, recommended option first. Short, brief answers.
 - **Automation first:** if a credential would let you script something, ask for it; don't hand over manual dashboard steps.
@@ -56,5 +58,4 @@ Production build var VITE_TOMORROW_API_KEY lives in the Workers Builds trigger.
    Codex.app Node, so update them to the new machine).
 
 ## Plans in progress
-- Native iOS app (Swift, with Apple Watch: tap-to-mark GPS and simple swing detection) planned on the Mac Mini, reusing
-  `course.json`, the Worker API and D1. Not started.
+- Native iOS + Apple Watch app in `ios/`, built on the Mac mini; its 3D graphics loop is `docs/claude/graphics-loop.md`.

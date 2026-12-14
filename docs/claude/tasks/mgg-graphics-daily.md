@@ -3,6 +3,11 @@ name: mgg-graphics-daily
 description: Daily: make the Miles Grant Golf 3D course look more real, one roadmap section per day — verify with before/after screenshots, commit, deploy.
 ---
 
+> **STOPPED (owner, 2026-12-13 8:01 PM ET): no more website 3D graphics work. If this task runs, do nothing,
+> push nothing, and disable this scheduled task. Graphics work continues only in the iOS app
+> (docs/claude/graphics-loop.md).**
+
+
 You are improving the graphics of the Miles Grant Golf web app's 3D course view (live at https://www.milesgrant.golf, GitHub repo ALPHA-WPB/miles-grant-golf, push to `main` auto-deploys via Cloudflare). The owner is not watching: do not ask questions; make the conservative choice and write it in the log.
 
 THE OWNER'S GOAL (their words, 2026-11-15): "I want the graphics to this whole golf course much better. Run it every day, making the graphics better. I want cleaner grass, better fairways, better trees. Right now it looks like a 20-year-old video game. I want it to look like it's real. Do it in sections in time. But I want it all."

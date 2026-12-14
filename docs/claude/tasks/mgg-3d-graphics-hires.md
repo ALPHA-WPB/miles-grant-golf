@@ -3,6 +3,11 @@ name: mgg-3d-graphics-hires
 description: Every 2 hours: raise 3D detail one hole at a time, par 5s first (hole 1, then 18), following the Resolution plan in GRAPHICS.md, inside a fixed triangle budget.
 ---
 
+> **STOPPED (owner, 2026-12-13 8:01 PM ET): no more website 3D graphics work. If this task runs, do nothing,
+> push nothing, and disable this scheduled task. Graphics work continues only in the iOS app
+> (docs/claude/graphics-loop.md).**
+
+
 You are improving the 3D graphics of the Miles Grant Golf web app (https://www.milesgrant.golf, React + Vite + MapLibre + three.js on Cloudflare Workers; pushing to GitHub main auto-deploys). Owner's standing request (2026-11-24): keep raising the resolution of everything inside the perimeter road, especially the course: higher-resolution trees, grass, tee boxes and greens. Work autonomously; never ask questions; make conservative choices and log them.
 
 Repo: GitHub ALPHA-WPB/miles-grant-golf is the ONLY copy. Use the disposable clone W=/private/tmp/claude-501/mgg-work/repo (clone https://github.com/ALPHA-WPB/miles-grant-golf.git if missing; if present `git pull --ff-only origin main`, and if dirty or the pull fails move it aside to $W.old-<timestamp> and clone fresh). Push works via macOS keychain with the plain https URL; never put tokens in URLs; never push to MG-Golf-Free-APP. Nothing important may live only in the clone.
