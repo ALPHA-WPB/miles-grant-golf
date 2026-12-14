@@ -133,7 +133,7 @@
   "log": [
     {
       "at": "2026-12-13T21:30:00Z",
-      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N · Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass. TestFlight 202612132055 VALID, in beta testing (internal)."
+      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N \u00b7 Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass. TestFlight 202612132055 VALID, in beta testing (internal)."
     },
     {
       "at": "2026-12-13T17:30:00Z",
@@ -390,7 +390,7 @@
       "Black band at the bottom: the grass now fills every page edge to edge (one full-screen background per page); the main page bottom row moved down into the old empty band, stopping short of the curved corners (checked against each watch outline).",
       "Pop-ups: big words on a solid black card with a gold edge, centred, everything behind dimmed; tap the dimmed part to close an information pop-up.",
       "Ticker faster: Slow 2 s, Medium 1.4 s (new default), Fast 1 s per item, and never slower than half the screen per item (the old version crawled on wide items).",
-      "'Hole 1 · Par 5' everywhere on the Watch (shrinks to fit, never 'H1').",
+      "'Hole 1 \u00b7 Par 5' everywhere on the Watch (shrinks to fit, never 'H1').",
       "Shot button: a golf ball (white, dimples, gold edge) flashing 'TAP BEFORE SWING', then 'TAP AT BALL' (flashes blue), like the iPhone; the first tap starts the round if none is running.",
       "Grass option C: ios/tools/make_grass_texture.py renders it seamless at 1025x1255 (same ~80 px blades on the Ultra as the sample), 4.9 MB decoded (was 5.3 MB); shared copy ios/Shared/grass-c.jpg for the iPhone.",
       "Glass bubbles 95% black (the brighter grass with water drops needs at least 94.2% for 7:1).",
@@ -432,6 +432,26 @@
     }
   ],
   "testflightBuilds": [
+    {
+      "build": "202612140435",
+      "state": "in testing",
+      "notes": "Radar sheet stays centred on the course (PR 88), Slope always on the strip (PR 87), opening-screen QR"
+    },
+    {
+      "build": "202612140427",
+      "state": "in testing",
+      "notes": "Opening-screen QR, Slope always shown"
+    },
+    {
+      "build": "202612140058",
+      "state": "in testing",
+      "notes": "QR golf code at the top left of the opening screens, Sound under Help"
+    },
+    {
+      "build": "202612140047",
+      "state": "in testing",
+      "notes": "Friend invite links open the app (universal link)"
+    },
     {
       "build": "202612132352",
       "state": "IN_BETA_TESTING",
