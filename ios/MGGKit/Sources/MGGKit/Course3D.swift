@@ -41,6 +41,8 @@ public struct Course3D: Sendable {
         /// A hedge's width (`w`) and the measured ground under each of its points (`zs`).
         public var width: Double?
         public var levels: [Double]?
+        /// A moved tee marker pair ("teemark"): which tee it is for ("champ", "mens", "womens").
+        public var tee: String?
     }
 
     /// Roof heights above the building's ground on a grid turned to the building (`g` in course.json):
@@ -89,7 +91,7 @@ public struct Course3D: Sendable {
         if let t = root["terrain"] as? [String: Any], let g = t["grid"] as? [String: Any] {
             terrain = TerrainGrid(json: g)
         }
-        let keep = Set(surfaceKinds + groundKinds + ["building", "tree", "spine", "hedge"])
+        let keep = Set(surfaceKinds + groundKinds + ["building", "tree", "spine", "hedge", "teemark"])
         var out: [Feature] = []
         for case let f as [String: Any] in root["features"] as? [Any] ?? [] {
             guard let p = f["properties"] as? [String: Any], let kind = p["kind"] as? String, keep.contains(kind),
@@ -105,6 +107,7 @@ public struct Course3D: Sendable {
             if let wr = p["wr"] as? [Any] { feature.wallRing = ring(wr) }
             feature.width = (p["w"] as? NSNumber)?.doubleValue
             feature.levels = (p["zs"] as? [Any])?.compactMap { ($0 as? NSNumber)?.doubleValue }
+            feature.tee = p["tee"] as? String
             switch type {
             case "Point":
                 feature.point = coordinate(geom["coordinates"])

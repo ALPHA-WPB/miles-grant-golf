@@ -106,3 +106,42 @@ private func sampleJSON() -> Data {
     #expect(abs(t.meters(at: Coordinate(lat: 27.0005, lng: -80.0015)) - 0.625) < 1e-6)
     #expect(TerrainGrid.decodeFine(Data("nope".utf8)) == nil)
 }
+
+/// The app's 3D map (ios/MilesGrantGolf/course3d.json): every tee's marker pair (1.52 m each side of its spot, across
+/// the line to the green) sits inside one of its hole's tee boxes, at least 0.8 m from the edge. The spot is the GPS
+/// tee unless a "teemark" moves the drawn pair (owner, 2026-12-14: markers must be inside the boxes).
+@Test func teeMarkersSitInsideTheTracedTeeBoxes() throws {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../MilesGrantGolf/course3d.json")
+    let course3D = try Course3D.decode(Data(contentsOf: url))
+    let course = Course.bundled()
+    var checked = 0
+    for hole in course.holes {
+        let frame = LocalFrame(origin: hole.green)
+        let boxes = course3D.features.filter { $0.kind == "tee" && $0.hole == hole.number }.flatMap(\.rings)
+            .map { $0.map { c -> (x: Double, y: Double) in frame.meters(c) } }
+        #expect(!boxes.isEmpty, "hole \(hole.number) has no tee box")
+        func depth(_ p: (x: Double, y: Double), _ ring: [(x: Double, y: Double)]) -> Double {
+            var inside = false, best = Double.infinity
+            for i in ring.indices {
+                let a = ring[i], b = ring[(i + 1) % ring.count]
+                if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+                let dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy
+                let t = l == 0 ? 0 : max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l))
+                best = min(best, hypot(p.x - a.x - t * dx, p.y - a.y - t * dy))
+            }
+            return inside ? best : -best
+        }
+        for kind in TeeKind.allCases where hole.tees[kind.rawValue] != nil {
+            let moved = course3D.features.first { $0.kind == "teemark" && $0.hole == hole.number && $0.tee == kind.rawValue }?.point
+            let t = frame.meters(moved ?? hole.tee(kind).coordinate)
+            let len = hypot(t.x, t.y)
+            let side = (x: -(-t.y) / len * 1.52, y: (-t.x) / len * 1.52)
+            let pair = [(x: t.x + side.x, y: t.y + side.y), (x: t.x - side.x, y: t.y - side.y)]
+            let best = boxes.map { ring in pair.map { depth($0, ring) }.min()! }.max()!
+            #expect(best >= 0.8, "hole \(hole.number) \(kind.rawValue): markers only \(best) m inside a tee box")
+            if moved != nil { #expect(Geo.yards(moved!, hole.tee(kind).coordinate) * 0.9144 < 3) }
+            checked += 1
+        }
+    }
+    #expect(checked == 54)
+}

@@ -457,6 +457,9 @@ struct HoleSceneBuilder {
         tris += forest.tris
         scene.rootNode.addChildNode(forest.node)
         scene.rootNode.addChildNode(flagNode())
+        let pads = teePadsNode(all.filter { $0.kind == "tee" })
+        tris += pads.tris
+        scene.rootNode.addChildNode(pads.node)
         scene.rootNode.addChildNode(teeBalls())
         let labels = SCNNode()
         labels.name = "labels"
@@ -886,6 +889,130 @@ struct HoleSceneBuilder {
         }
     }
 
+    /// How far a tee box's mown top stands above the measured ground (the LiDAR already has the real pad's height;
+    /// this only gives it a clean cut edge instead of a painted, blurred one).
+    static let teeLift = 0.08
+
+    /// The tee boxes (traced from the satellite photos, ios/tools/tee_boxes.json) as thin raised pads: a top that
+    /// follows the ground 8 cm up, mown in stripes along the box, and a short darker face round the edge, so each
+    /// box reads as a flat, sharp-edged pad from any height. A few hundred triangles a hole.
+    private func teePadsNode(_ tees: [Course3D.Feature]) -> (node: SCNNode, tris: Int) {
+        let node = SCNNode()
+        node.name = "teepads"
+        var tris = 0
+        let lift = Self.teeLift
+        func normal(_ x: Double, _ y: Double) -> SIMD3<Float> {
+            let e = 0.6
+            let dx = ground(x: x + e, y: y) - ground(x: x - e, y: y), dy = ground(x: x, y: y + e) - ground(x: x, y: y - e)
+            return simd_normalize(SIMD3(Float(-dx / (2 * e)), 1, Float(dy / (2 * e))))
+        }
+        func source<T>(_ arr: [T], _ semantic: SCNGeometrySource.Semantic, _ comps: Int) -> SCNGeometrySource {
+            SCNGeometrySource(data: arr.withUnsafeBytes { Data($0) }, semantic: semantic, vectorCount: arr.count,
+                              usesFloatComponents: true, componentsPerVector: comps, bytesPerComponent: 4, dataOffset: 0,
+                              dataStride: MemoryLayout<T>.stride)
+        }
+        let top = SCNMaterial()
+        top.lightingModel = .lambert
+        top.diffuse.contents = Self.teeStripes
+        top.diffuse.wrapS = .repeat
+        top.diffuse.wrapT = .repeat
+        top.diffuse.mipFilter = .linear
+        GroundDetail.apply(to: top, width: 5, height: 5)
+        let face = SCNMaterial()
+        face.lightingModel = .lambert
+        face.diffuse.contents = UIColor(red: 0.30, green: 0.50, blue: 0.22, alpha: 1)
+        for f in tees {
+            for ring in f.rings {
+                var pts = ring.map { c -> SIMD2<Double> in let m = frame.meters(c); return SIMD2(m.x, m.y) }
+                if pts.count > 2, simd_distance(pts[0], pts[pts.count - 1]) < 0.01 { pts.removeLast() }
+                guard pts.count >= 3 else { continue }
+                // Long straight sides get points every 0.75 m so the top follows the ground along them.
+                var edge: [SIMD2<Double>] = []
+                for i in pts.indices {
+                    let a = pts[i], b = pts[(i + 1) % pts.count]
+                    let n = max(1, Int((simd_distance(a, b) / 0.75).rounded(.up)))
+                    for k in 0..<n { edge.append(a + (b - a) * Double(k) / Double(n)) }
+                }
+                let c = edge.reduce(SIMD2<Double>(), +) / Double(edge.count)
+                // The box's long axis, for the mowing stripes.
+                var sxx = 0.0, syy = 0.0, sxy = 0.0
+                for p in edge { let d = p - c; sxx += d.x * d.x; syy += d.y * d.y; sxy += d.x * d.y }
+                let ang = 0.5 * atan2(2 * sxy, sxx - syy)
+                let ax = SIMD2(cos(ang), sin(ang))
+                // Top: the outline and copies of it shrunk toward the middle (every box is convex), joined in strips.
+                let levels = 8, n = edge.count
+                var verts = [SIMD3<Float>](), norms = [SIMD3<Float>](), uvs = [SIMD2<Float>]()
+                for l in 0...levels {
+                    let k = 1 - Double(l) / Double(levels)
+                    for p0 in (l == levels ? [c] : edge) {
+                        let p = c + (p0 - c) * k
+                        verts.append(SIMD3(Float(p.x), Float(ground(x: p.x, y: p.y) + lift), Float(-p.y)))
+                        norms.append(normal(p.x, p.y))
+                        // Stripes 2.5 m wide across the box's length.
+                        uvs.append(SIMD2(Float(simd_dot(p - c, ax) / 5), Float(simd_dot(p - c, SIMD2(-ax.y, ax.x)) / 5)))
+                    }
+                }
+                var idx = [UInt32]()
+                for l in 0..<levels {
+                    let o = UInt32(l * n), q = UInt32((l + 1) * n)
+                    for i in 0..<n {
+                        let j = (i + 1) % n
+                        if l == levels - 1 {
+                            idx += [o + UInt32(i), o + UInt32(j), q]
+                        } else {
+                            idx += [o + UInt32(i), o + UInt32(j), q + UInt32(j), o + UInt32(i), q + UInt32(j), q + UInt32(i)]
+                        }
+                    }
+                }
+                // Winding: counter-clockwise seen from above when the outline runs counter-clockwise in (east, north).
+                var area = 0.0
+                for i in 0..<n { let a = edge[i], b = edge[(i + 1) % n]; area += a.x * b.y - b.x * a.y }
+                if area < 0 { for t in stride(from: 0, to: idx.count, by: 3) { idx.swapAt(t + 1, t + 2) } }
+                // Edge face: from the top's rim down and 20 cm out to just under the ground.
+                let base = UInt32(verts.count)
+                var fidx = [UInt32]()
+                for i in 0..<n {
+                    let a = edge[(i + n - 1) % n], b = edge[(i + 1) % n], p = edge[i]
+                    var out = SIMD2(b.y - a.y, -(b.x - a.x))
+                    out = simd_normalize(out) * (area < 0 ? -1 : 1)
+                    let lo = p + out * 0.2
+                    verts.append(SIMD3(Float(p.x), Float(ground(x: p.x, y: p.y) + lift), Float(-p.y)))
+                    verts.append(SIMD3(Float(lo.x), Float(ground(x: lo.x, y: lo.y) - 0.03), Float(-lo.y)))
+                    let fn = simd_normalize(SIMD3(Float(out.x), 1.2, Float(-out.y)))
+                    norms += [fn, fn]
+                    uvs += [SIMD2(0, 0), SIMD2(0, 1)]
+                    let j = UInt32((i + 1) % n), ii = UInt32(i)
+                    let t0 = base + 2 * ii, b0 = t0 + 1, t1 = base + 2 * j, b1 = t1 + 1
+                    fidx += area < 0 ? [t0, t1, b1, t0, b1, b0] : [t0, b0, b1, t0, b1, t1]
+                }
+                let geo = SCNGeometry(sources: [source(verts, .vertex, 3), source(norms, .normal, 3), source(uvs, .texcoord, 2)],
+                                      elements: [SCNGeometryElement(data: idx.withUnsafeBytes { Data($0) }, primitiveType: .triangles,
+                                                                    primitiveCount: idx.count / 3, bytesPerIndex: 4),
+                                                 SCNGeometryElement(data: fidx.withUnsafeBytes { Data($0) }, primitiveType: .triangles,
+                                                                    primitiveCount: fidx.count / 3, bytesPerIndex: 4)])
+                geo.materials = [top, face]
+                let pad = SCNNode(geometry: geo)
+                pad.castsShadow = false
+                node.addChildNode(pad)
+                tris += (idx.count + fidx.count) / 3
+            }
+        }
+        return (node, tris)
+    }
+
+    /// Tee-box turf: two greens in 2.5 m mowing stripes (one tile is 5 m), in the painted tee colour.
+    static let teeStripes: UIImage = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: 64, height: 8), format: format).image { r in
+            UIColor(red: 0.53, green: 0.83, blue: 0.38, alpha: 1).setFill()
+            r.fill(CGRect(x: 0, y: 0, width: 32, height: 8))
+            UIColor(red: 0.47, green: 0.77, blue: 0.34, alpha: 1).setFill()
+            r.fill(CGRect(x: 32, y: 0, width: 32, height: 8))
+        }
+    }()
+
     /// Every tee box as a pair of balls in its colour (blue champ, white mens, red womens), 10 ft apart (1.52 m each
     /// side of the tee's GPS point) across the line to the hole, like real tee markers. True size up close; they grow
     /// a little with distance (FrameStats.scaleTees) so they stay visible from above, capped so pairs never touch.
@@ -900,8 +1027,12 @@ struct HoleSceneBuilder {
         // Tiny, like real tee markers: never more than 0.5 m across, so a pair always reads as two balls.
         node.setValue(Float(min(0.5, closest / 3)), forKey: "mggCap")
         let g = frame.meters(hole.green)
+        // Where a GPS tee point sits too near its box's edge, the pair is drawn at the nearby spot the tee-box tracing
+        // gives ("teemark", ios/tools/draw_tee_boxes.py); yardages still come from the GPS point.
+        let moved = Dictionary(course.features.filter { $0.kind == "teemark" && $0.hole == hole.number }
+            .compactMap { f in f.tee.flatMap { t in f.point.map { (t, $0) } } }, uniquingKeysWith: { a, _ in a })
         for kind in kinds {
-            let spot = hole.tee(kind).coordinate
+            let spot = moved[kind.rawValue] ?? hole.tee(kind).coordinate
             let t = frame.meters(spot)
             let len = max(1, hypot(g.x - t.x, g.y - t.y))
             let side = SIMD2(-(g.y - t.y) / len, (g.x - t.x) / len) * 1.52
@@ -912,7 +1043,7 @@ struct HoleSceneBuilder {
                 let c = frame.coordinate(x: t.x + side.x * s, y: t.y + side.y * s)
                 let ball = SCNNode(geometry: SCNSphere(radius: 0.15))
                 ball.geometry?.firstMaterial = m
-                ball.position = point(c, lift: 0.15)
+                ball.position = point(c, lift: 0.15 + Self.teeLift)   // standing on the raised tee pad
                 ball.setValue(ball.position.y - 0.15, forKey: "mggY")
                 node.addChildNode(ball)
             }
