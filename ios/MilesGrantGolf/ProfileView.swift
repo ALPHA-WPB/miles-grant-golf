@@ -80,7 +80,7 @@ struct MeSettingsView: View {
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green. Tournament mode hides plays-like distances, green slope and club suggestions, for events that don't allow them." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
+                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green. Tournament mode hides plays-like distances and club suggestions, for events that don't allow them. Green slope stays available." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
                 }
                 Section {
                     Text("Unofficial app. Not affiliated with Miles Grant Country Club.")

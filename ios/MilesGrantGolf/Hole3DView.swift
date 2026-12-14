@@ -306,8 +306,11 @@ final class Hole3DController {
         // Stepped on the main actor (an SCNTransaction animation started from a tap on the on-demand SCNView froze).
         let p0 = cam.simdPosition, q0 = cam.simdOrientation
         gliding = true
+        // The glide runs between two good views; the render thread's camera guard stays out of its way meanwhile,
+        // or the two fight every frame and the picture jumps back and forth.
+        stats.pauseGuard(true)
         glideTask = Task { [weak self, weak cam] in
-            defer { if !Task.isCancelled { self?.gliding = false } }
+            defer { self?.stats.pauseGuard(false); if !Task.isCancelled { self?.gliding = false } }
             let start = Date()
             while !Task.isCancelled, let cam {
                 let t = min(1, Date().timeIntervalSince(start) / duration)
@@ -446,7 +449,11 @@ final class Hole3DController {
             anchor = planePoint(loc)
         case .changed:
             lastMove = Date()
-            if lowCamera {
+            if slopeOrbit != nil {
+                let t = g.translation(in: v)
+                g.setTranslation(.zero, in: v)
+                orbitSlope(dyaw: Float(t.x) * 0.006, dpitch: Float(t.y) * 0.004)
+            } else if lowCamera {
                 let t = g.translation(in: v)
                 g.setTranslation(.zero, in: v)
                 look(dx: Float(t.x), dy: Float(t.y))
@@ -457,7 +464,7 @@ final class Hole3DController {
             }
         case .ended:
             // A natural glide after letting go, in the finger's direction, easing to a stop.
-            if !lowCamera, let now = planePoint(loc) {
+            if !lowCamera, slopeOrbit == nil, let now = planePoint(loc) {
                 let vel = g.velocity(in: v)
                 if let ahead = planePoint(CGPoint(x: loc.x + vel.x * 0.01, y: loc.y + vel.y * 0.01)) {
                     var w = (now - ahead) * 100   // meters a second
@@ -519,6 +526,7 @@ final class Hole3DController {
             let s = Float(max(0.5, min(2, g.scale)))
             g.scale = 1
             guard abs(s - 1) > 0.0005 else { return }
+            if slopeOrbit != nil { orbitSlope(zoom: s); return }
             if viewing || lowCamera && angle == .ground {
                 // At ground level a pinch walks forward or back.
                 var f = cam.simdWorldFront; f.y = 0
@@ -545,6 +553,7 @@ final class Hole3DController {
             lastMove = Date()
             let r = Float(g.rotation)
             g.rotation = 0
+            if slopeOrbit != nil { orbitSlope(dyaw: -r); return }
             let q = simd_quatf(angle: r, axis: SIMD3(0, 1, 0))
             let pivot = lowCamera ? cam.simdPosition : (planePoint(g.location(in: v)) ?? cam.simdPosition)
             cam.simdPosition = pivot + q.act(cam.simdPosition - pivot)
@@ -567,6 +576,7 @@ final class Hole3DController {
             let t = g.translation(in: v)
             g.setTranslation(.zero, in: v)
             guard abs(t.y) > abs(t.x) * 0.8 else { return }
+            if slopeOrbit != nil { orbitSlope(dpitch: Float(t.y) * 0.004); return }
             let a = Float(-t.y) * 0.005
             let right = cam.simdWorldRight
             let q = simd_quatf(angle: a, axis: right)
@@ -692,6 +702,10 @@ final class Hole3DController {
 
     /// The green that has its slope painted on right now (nil: none).
     private(set) var slopeCenter: Coordinate?
+    /// Slope mode's camera (owner, 2026-12-14): drags orbit the green's middle, pinch zooms, and it always looks at the
+    /// green, no closer than 12 m and no farther than where it started (about 100 ft out), so it can't wander off.
+    private var slopeOrbit: (center: SIMD3<Float>, maxDist: Float)?
+    private var focusTask: Task<Void, Never>?
 
     /// Paints the slope colours and downhill arrows onto the green itself, draped on the true-scale ground, and
     /// glides to a view of the green the first time. nil takes it off.
@@ -700,13 +714,26 @@ final class Hole3DController {
         if map?.center == slopeCenter, scene.rootNode.childNode(withName: "slope", recursively: false) != nil || map == nil { return }
         scene.rootNode.childNode(withName: "slope", recursively: false)?.removeFromParentNode()
         slopeCenter = map?.center
-        guard let map, let b = builder else { stats.setFocus(nil); return }
-        // Held round the green while the slope shows (owner, list 4): about 100 ft round it, never off across the course.
+        focusTask?.cancel()
+        // No guard while the camera glides in: the render thread pulled it back inside every frame while the glide
+        // pushed it out again, so the screen flickered in and out (owner's videos, 2026-12-14).
+        stats.setFocus(nil)
+        guard let map, let b = builder else { slopeOrbit = nil; return }
         let g = SIMD3<Float>(b.point(map.center))
         let reach = Float(max(55, map.radius * 4.5))
-        stats.setFocus(FrameStats.Focus(x: g.x, z: g.z, radius: max(30.5, reach * 0.6), ground: g.y, minAbove: 6,
-                                        maxAbove: reach * 1.3))
-        scene.rootNode.addChildNode(SlopeMesh.node(map, builder: b))
+        let maxDist = reach * 1.15
+        slopeOrbit = (g, maxDist)
+        // Built once per green, then faded in (never re-added while the camera settles).
+        let node = SlopeMesh.node(map, builder: b)
+        node.opacity = 0
+        scene.rootNode.addChildNode(node)
+        node.runAction(.fadeIn(duration: 0.5))
+        // Held round the green once the camera is there (list 4): never off across the course.
+        focusTask = Task { [weak self] in
+            while let self, self.gliding, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let self, !Task.isCancelled, self.slopeOrbit != nil else { return }
+            self.stats.setFocus(FrameStats.Focus(x: g.x, z: g.z, radius: maxDist + 2, ground: g.y, minAbove: 3, maxAbove: maxDist + 2))
+        }
         #if DEBUG
         let xs = map.cells.map(\.x), ys = map.cells.map(\.y)
         NSLog("MGGSLOPE cells %d radius %.1f x %.1f..%.1f y %.1f..%.1f max %.1f%%", map.cells.count, map.radius,
@@ -727,7 +754,22 @@ final class Hole3DController {
         let eye = g + back * dist * 0.55 + SIMD3(0, dist, 0)
         let d = g - eye
         let yaw = atan2(d.x, -d.z), dip = atan2(-d.y, max(1, simd_length(SIMD2(d.x, d.z))))
-        move(cam, to: eye, orientation: HoleFlight.orientation(yaw: yaw, dip: dip), duration: 1.3)
+        move(cam, to: eye, orientation: HoleFlight.orientation(yaw: yaw, dip: dip), duration: 1.1)
+    }
+
+    /// Slope mode: turn round the green (`dyaw`), tip up or down (`dpitch`), zoom (`zoom` > 1 is closer). The camera
+    /// always looks at the green's middle.
+    private func orbitSlope(dyaw: Float = 0, dpitch: Float = 0, zoom: Float = 1) {
+        guard let o = slopeOrbit, let cam = camera else { return }
+        let off = cam.simdPosition - o.center
+        var dist = max(0.001, simd_length(off))
+        var yaw = atan2(off.x, off.z)
+        var pitch = asin(max(-1, min(1, off.y / dist)))
+        yaw -= dyaw
+        pitch = min(max(pitch + dpitch, 0.22), 1.45)       // about 13 to 83 degrees above the green
+        dist = min(max(dist / zoom, 12), o.maxDist)
+        cam.simdPosition = o.center + SIMD3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
+        cam.simdLook(at: o.center, up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
     }
     private var hole0Tee: Coordinate? { builder?.teeSpot }
 }
@@ -765,31 +807,42 @@ enum SlopeMesh {
             cornerValue[k] = v
             return v
         }
-        var index: [Key: Int32] = [:]   // on the half-metre lattice
+        // Drawn on a quarter-metre lattice (owner, 2026-12-14: no square blocks), blending the 1 m corners with a smooth
+        // curve so no lattice lines show. The detail itself stays the LiDAR's: slope over 4 m, smoothed over about 1 m.
+        let sub = 4
+        let outline = Path { p in p.addLines(map.outline); p.closeSubpath() }
+        var index: [Key: Int32] = [:]   // on the fine lattice
         var verts: [SCNVector3] = [], colors: [SIMD4<Float>] = [], tris: [Int32] = []
         func vertex(_ h: Key) -> Int32 {
             if let n = index[h] { return n }
-            // Half-lattice (h.i, h.j) lies between whole corners; blend their values.
-            let i0 = Int((Double(h.i) / 2).rounded(.down)), j0 = Int((Double(h.j) / 2).rounded(.down))
-            let fx = Double(h.i - 2 * i0) / 2, fy = Double(h.j - 2 * j0) / 2
+            // Fine-lattice (h.i, h.j) lies between whole corners; blend their values.
+            let i0 = Int((Double(h.i) / Double(sub)).rounded(.down)), j0 = Int((Double(h.j) / Double(sub)).rounded(.down))
+            var fx = Double(h.i - sub * i0) / Double(sub), fy = Double(h.j - sub * j0) / Double(sub)
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
             let a = corner(Key(i: i0, j: j0)), b2 = corner(Key(i: i0 + 1, j: j0))
             let c2 = corner(Key(i: i0, j: j0 + 1)), d2 = corner(Key(i: i0 + 1, j: j0 + 1))
             func mix(_ p: Double, _ q: Double, _ r: Double, _ t: Double) -> Double {
                 (p * (1 - fx) + q * fx) * (1 - fy) + (r * (1 - fx) + t * fx) * fy
             }
             let pct = mix(a.pct, b2.pct, c2.pct, d2.pct), cover = mix(a.cover, b2.cover, c2.cover, d2.cover)
-            let x = x0 + Double(h.i) / 2 - 0.5, y = y0 + Double(h.j) / 2 - 0.5
+            let x = x0 + Double(h.i) / Double(sub) - 0.5, y = y0 + Double(h.j) / Double(sub) - 0.5
             verts.append(b.point(coord(x, y), lift: 0.12))
             var col = rgba(pct)
-            col.w = Float(min(1, max(0, (cover - 0.25) / 0.75)))
+            // Soft edge that follows the green's real outline (not the 1 m cells' staircase): full inside, fading
+            // to nothing 2.5 m out into the fringe.
+            let pt = CGPoint(x: x, y: y)
+            let out = outline.contains(pt) ? 0 : SlopeMap.distance(pt, to: map.outline)
+            var edge = min(1, max(0, 1 - out / 2.5)) * min(1, cover / 0.5)
+            edge = edge * edge * (3 - 2 * edge)
+            col.w = Float(edge)
             colors.append(col)
             let id = Int32(verts.count - 1)
             index[h] = id
             return id
         }
         for k in cells.keys {
-            for si in 0...1 { for sj in 0...1 {
-                let hi = 2 * k.i + si, hj = 2 * k.j + sj
+            for si in 0..<sub { for sj in 0..<sub {
+                let hi = sub * k.i + si, hj = sub * k.j + sj
                 let a = vertex(Key(i: hi, j: hj)), c1 = vertex(Key(i: hi + 1, j: hj))
                 let d = vertex(Key(i: hi + 1, j: hj + 1)), e = vertex(Key(i: hi, j: hj + 1))
                 // Scene z is south, so these wind counter-clockwise seen from above.
@@ -809,12 +862,12 @@ enum SlopeMesh {
         // Downhill chevrons, longer where it's steeper (same lengths as the card's arrows, in metres).
         var av: [SCNVector3] = [], at: [Int32] = []
         for c in map.arrows where c.percent >= 0.5 {
-            let len = min(2.2, 1.0 + c.percent * 0.3)
+            let len = min(1.6, 0.8 + c.percent * 0.2)   // smaller, still every 4 m (owner, 2026-12-14)
             let dx = cos(c.down), dy = sin(c.down), px = -dy, py = dx
             let tip = (c.x + dx * len * 0.6, c.y + dy * len * 0.6)
             let back = (c.x - dx * len * 0.4, c.y - dy * len * 0.4)
             let notch = (c.x - dx * len * 0.15, c.y - dy * len * 0.15)
-            let w = len * 0.24
+            let w = len * 0.22
             let n = Int32(av.count)
             for p in [tip, (back.0 + px * w, back.1 + py * w), notch, (back.0 - px * w, back.1 - py * w)] {
                 av.append(b.point(coord(p.0, p.1), lift: 0.18))
@@ -844,10 +897,8 @@ enum SlopeMesh {
     }
 
     private static func rgba(_ pct: Double) -> SIMD4<Float> {
-        let c = UIColor(SlopeMap.color(pct))
-        var r: CGFloat = 0, g: CGFloat = 0, bl: CGFloat = 0, a: CGFloat = 0
-        c.getRed(&r, green: &g, blue: &bl, alpha: &a)
-        return SIMD4(Float(r), Float(g), Float(bl), 1)
+        let c = SlopeMap.rgb(pct)
+        return SIMD4(Float(c.r), Float(c.g), Float(c.b), 1)
     }
 }
 

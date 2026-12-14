@@ -147,6 +147,9 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
     struct Focus: Sendable { var x, z, radius, ground, minAbove, maxAbove: Float }
     private var focus: Focus?
     func setFocus(_ f: Focus?) { lock.lock(); focus = f; lock.unlock() }
+    /// True while a scripted glide moves the camera between two good views: the guard leaves it alone meanwhile.
+    private var guardPaused = false
+    func pauseGuard(_ on: Bool) { lock.lock(); guardPaused = on; lock.unlock() }
     func setGround(_ g: (@Sendable (Float, Float) -> Float)?, bounds: Bounds? = nil) {
         lock.lock(); ground = g; self.bounds = bounds; lock.unlock()
     }
@@ -180,8 +183,8 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
     /// Whatever the fingers do, the camera stays over this hole, at least 2 m above the ground, never rolls upside down and never
     /// tips up past a little above the horizon (from under the ground you'd only see the buildings' insides).
     private func keepCameraUpright(_ renderer: any SCNSceneRenderer) {
-        lock.lock(); let ground = self.ground, bounds = self.bounds, focus = self.focus; lock.unlock()
-        guard let ground, let cam = renderer.pointOfView else { return }
+        lock.lock(); let ground = self.ground, bounds = self.bounds, focus = self.focus, paused = guardPaused; lock.unlock()
+        guard !paused, let ground, let cam = renderer.pointOfView else { return }
         var p = cam.simdWorldPosition
         let q = p
         if let f = focus {

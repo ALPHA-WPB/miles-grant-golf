@@ -87,14 +87,27 @@ struct SlopeMap: Sendable {
         return best
     }
 
-    static func color(_ pct: Double) -> Color {
-        switch pct {
-        case ..<1: Color(red: 0.25, green: 0.55, blue: 0.95)
-        case ..<2: Color(red: 0.25, green: 0.8, blue: 0.45)
-        case ..<3: Color(red: 0.98, green: 0.85, blue: 0.2)
-        case ..<4: Color(red: 0.98, green: 0.55, blue: 0.15)
-        default: Color(red: 0.95, green: 0.25, blue: 0.25)
+    /// The key's colours, at the middle of each band (<1, 1-2, 2-3, 3-4, 4+ %).
+    static let stops: [(pct: Double, r: Double, g: Double, b: Double)] = [
+        (0.5, 0.25, 0.55, 0.95), (1.5, 0.25, 0.8, 0.45), (2.5, 0.98, 0.85, 0.2), (3.5, 0.98, 0.55, 0.15), (4.5, 0.95, 0.25, 0.25)]
+
+    /// A seamless blend from blue through green, yellow and orange to red (owner, 2026-12-14: no hard steps or squares).
+    static func rgb(_ pct: Double) -> (r: Double, g: Double, b: Double) {
+        let s = stops
+        if pct <= s[0].pct { return (s[0].r, s[0].g, s[0].b) }
+        for k in 1..<s.count where pct <= s[k].pct {
+            let a = s[k - 1], b = s[k]
+            var t = (pct - a.pct) / (b.pct - a.pct)
+            t = t * t * (3 - 2 * t)
+            return (a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t)
         }
+        let l = s[s.count - 1]
+        return (l.r, l.g, l.b)
+    }
+
+    static func color(_ pct: Double) -> Color {
+        let c = rgb(pct)
+        return Color(red: c.r, green: c.g, blue: c.b)
     }
 }
 
@@ -109,12 +122,19 @@ struct SlopeLegend: View {
                 Button(action: onClose) { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(MG.mist) }
                     .accessibilityLabel("Hide green slope")
             }
-            HStack(spacing: 4) {
-                ForEach([(0.5, "<1"), (1.5, "1-2"), (2.5, "2-3"), (3.5, "3-4"), (5.0, "4+")], id: \.1) { v, t in
-                    HStack(spacing: 2) { RoundedRectangle(cornerRadius: 2).fill(SlopeMap.color(v)).frame(width: 8, height: 8)
-                        Text(t).font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist) }
+            // One smooth bar, like the colours on the green, with the slope marked under it.
+            VStack(spacing: 2) {
+                LinearGradient(stops: (0...24).map { i in
+                    let p = Double(i) / 24 * 5
+                    return .init(color: SlopeMap.color(p), location: Double(i) / 24)
+                }, startPoint: .leading, endPoint: .trailing)
+                .frame(height: 8).clipShape(Capsule())
+                HStack {
+                    ForEach(["0", "1", "2", "3", "4", "5%"], id: \.self) { t in
+                        Text(t).font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist)
+                        if t != "5%" { Spacer(minLength: 0) }
+                    }
                 }
-                Text("%").font(.system(size: 9, weight: .bold)).foregroundStyle(MG.mist)
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             Text("Arrows point downhill. Approximate.")
@@ -124,7 +144,7 @@ struct SlopeLegend: View {
         .frame(maxWidth: 220)
         .mgPanel(radius: 14)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Green slope shown on the 3D green. Blue under 1 percent, green 1 to 2, yellow 2 to 3, orange 3 to 4, red over 4. Arrows point downhill.")
+        .accessibilityLabel("Green slope shown on the 3D green. Colours blend from blue for flat, through green, yellow and orange, to red for 4 percent and steeper. Arrows point downhill.")
     }
 }
 

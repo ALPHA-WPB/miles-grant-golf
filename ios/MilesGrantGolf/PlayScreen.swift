@@ -33,7 +33,6 @@ struct PlayScreen: View {
     @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
-    @State private var showSlopeTournamentInfo = false
     @State private var slopeOn = false
     @State private var slopeHiddenHole: Int?
     @State private var slopeMaps: [Int: SlopeMap] = [:]
@@ -41,7 +40,8 @@ struct PlayScreen: View {
 
     /// Shown when switched on, or automatically within about 40 yards of the green (unless closed on this hole).
     private var slopeShown: Bool {
-        guard !tournamentMode, slopeHiddenHole != model.currentHole else { return false }
+        // Slope always works, Tournament mode or not (owner, 2026-12-14).
+        guard slopeHiddenHole != model.currentHole else { return false }
         if slopeOn3D { return slopeOn || (slopeAuto && onGreen) }
         return slopeOn || (slopeAuto && (model.yardsToPin ?? 999) <= 40)
     }
@@ -598,24 +598,15 @@ struct PlayScreen: View {
             .accessibilityLabel("Switch to Simple mode: big numbers and one big tap button")
             .accessibilityHint("Touch and hold to read what Simple and Pro mean")
             .tourTarget("simple")
-            // Slope always shows on the strip (owner, 2026-12-13: it went missing twice). In Tournament mode it is greyed
-            // out and a tap says why, instead of disappearing.
+            // Slope always shows on the strip and always works, Tournament mode or not (owner, 2026-12-14).
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
-                .font(.system(size: 14)).foregroundStyle(tournamentMode ? MG.muted : (slopeShown ? MG.gold : MG.cream))), on: slopeShown) {
-                if tournamentMode { showSlopeTournamentInfo = true; return }
+                .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
                 if slopeShown { slopeOn = false; slopeHiddenHole = model.currentHole } else {
                     slopeOn = true; slopeHiddenHole = nil; model.usageEvent("green_slope", hole: model.currentHole)
                 }
             }
-            .opacity(tournamentMode ? 0.55 : 1)
-            .accessibilityLabel(tournamentMode ? "Green slope is off in Tournament mode" : (slopeShown ? "Hide green slope" : "Show approximate green slope"))
+            .accessibilityLabel(slopeShown ? "Hide green slope" : "Show approximate green slope")
             .tourTarget("slope")
-            .alert("Green slope is off", isPresented: $showSlopeTournamentInfo) {
-                Button("Turn off Tournament mode") { tournamentMode = false }
-                Button("Keep it off", role: .cancel) {}
-            } message: {
-                Text("Tournament mode hides green slope, plays-like distances and club suggestions. You can change it in Me.")
-            }
         }
         .frame(width: 54)
         .alert("Simple or Pro", isPresented: $showSimpleInfo) {
