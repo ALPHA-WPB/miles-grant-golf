@@ -3,6 +3,11 @@ name: mgg-3d-buildout
 description: Hourly: build out and recheck everything inside the Miles Grant perimeter road in 3D (holes, grounds, lanes, water, buildings) from the backlog until done — verify, commit per item, deploy.
 ---
 
+> **STOPPED (owner, 2026-12-13 8:01 PM ET): no more website 3D graphics work. If this task runs, do nothing,
+> push nothing, and disable this scheduled task. Graphics work continues only in the iOS app
+> (docs/claude/graphics-loop.md).**
+
+
 You are continuing the 3D course build-out of the Miles Grant Golf web app (an unofficial golf GPS PWA at https://www.milesgrant.golf, React + Vite + MapLibre + three.js, hosted on Cloudflare Workers; pushing to GitHub main deploys automatically). The owner wants the whole course (all 18 holes) built out and has asked that this keep running every hour until it is completely done. Work autonomously and do NOT ask questions or wait for input; when a choice is needed, make the conservative choice and write it in the backlog log.
 
 Repo: GitHub ALPHA-WPB/miles-grant-golf is the ONLY copy — the owner wants the repo kept in the cloud, not on this Mac. Do not look for or create a permanent local checkout. Work in a disposable clone at W=/private/tmp/claude-501/mgg-work/repo (push works via macOS keychain with the plain https URL; never put tokens in URLs; never push to MG-Golf-Free-APP). Everything that matters must be pushed; nothing important may live only in the clone.
