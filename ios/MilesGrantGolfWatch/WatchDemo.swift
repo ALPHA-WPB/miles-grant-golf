@@ -84,6 +84,10 @@ extension WatchModel {
             demoHere = tee
             forcedScreen = .tee
             permissionScreen = WatchPermission(rawValue: String(p.dropFirst("permission-".count)))
+        case "holes":
+            demoHere = drive
+            forcedScreen = .moving
+            holePickerOpen = true
         case "round-idle":
             demoSet(sync: SyncedState(), tracker: ShotTracker(course: course, log: ShotLog(currentHole: 1)))
             page = .round

@@ -18,6 +18,13 @@ struct WatchRootView: View {
                 RoundPage().grassPage().tag(WatchPage.round)
             }
             .tabViewStyle(.verticalPage)
+            .fullScreenCover(isPresented: $model.holePickerOpen) {
+                // A cover isn't inside the TabView, so it gets the grass as a plain full-screen background.
+                NavigationStack { HolePicker() }
+                    .background { GrassBackground() }
+                    .simultaneousGesture(TapGesture().onEnded { model.touch() })
+                    .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.touch() })
+            }
         }
         .overlay { LightningGlow(on: model.lightning.glowing).allowsHitTesting(false) }
         .overlay { ToastBanner() }
@@ -29,7 +36,7 @@ struct WatchRootView: View {
             }
         }
         .fullScreenCover(item: $model.permissionScreen) { p in
-            PermissionExplainer(permission: p).grassPage().interactiveDismissDisabled()
+            PermissionExplainer(permission: p).background { GrassBackground() }.interactiveDismissDisabled()
         }
         .background { GrassBackground() }
         // Any tap or swipe restarts the 8-second return (the Crown is counted where it's used).
@@ -47,17 +54,31 @@ extension View {
 struct PageToolbar: ViewModifier {
     @Environment(WatchModel.self) private var model
     var leading: String?
+    /// When set, the top-left label is a button (a small chevron shows it can be tapped).
+    var onTapLeading: (() -> Void)?
 
     func body(content: Content) -> some View {
         content.toolbar {
             if let leading {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text(leading)
-                        .font(.system(.footnote, design: .rounded).weight(.bold))
-                        .foregroundStyle(WatchTheme.gold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .glassCapsule(h: 7, v: 2)
+                    if let onTapLeading {
+                        Button(action: onTapLeading) {
+                            HStack(spacing: 3) {
+                                label(leading)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 10, weight: .heavy))
+                                    .foregroundStyle(WatchTheme.gold)
+                            }
+                            .glassCapsule(h: 7, v: 2)
+                            // 44 pt tall to the finger, without making the label itself bigger.
+                            .frame(minHeight: WatchTheme.minTap)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(leading). Choose a hole")
+                    } else {
+                        label(leading).glassCapsule(h: 7, v: 2)
+                    }
                 }
             }
             if model.lightning.tier != .none {
@@ -68,7 +89,69 @@ struct PageToolbar: ViewModifier {
 }
 
 extension View {
-    func pageToolbar(_ leading: String?) -> some View { modifier(PageToolbar(leading: leading)) }
+    func pageToolbar(_ leading: String?, onTapLeading: (() -> Void)? = nil) -> some View {
+        modifier(PageToolbar(leading: leading, onTapLeading: onTapLeading))
+    }
+}
+
+private func label(_ text: String) -> some View {
+    Text(text)
+        .font(.system(.footnote, design: .rounded).weight(.bold))
+        .foregroundStyle(WatchTheme.gold)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+}
+
+/// All 18 holes, opened by tapping "Hole N · Par N" on the main screen: big rows ("Hole 7 · Par 4 · 385 yd" from the
+/// golfer's tee), the current hole highlighted and scrolled into view. Scroll with a finger or the Digital Crown; a
+/// tap jumps to that hole (and tells the iPhone) and closes. Back closes without changing; so does the 8-second return.
+struct HolePicker: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        let current = model.hole.number
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 6) {
+                    BackButton { model.holePickerOpen = false }
+                    ForEach(model.course.holes) { h in
+                        row(h, current: h.number == current).id(h.number)
+                    }
+                    BackButton { model.holePickerOpen = false }
+                }
+                .scenePadding(.horizontal)
+            }
+            .onAppear { proxy.scrollTo(current, anchor: .center) }
+            // Scrolling (finger or Crown) counts as a touch for the 8-second return.
+            .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, _ in model.touch() }
+        }
+        .containerBackground(for: .navigation) { GrassBackground() }
+        .pageToolbar("Choose a hole")
+    }
+
+    private func row(_ h: Hole, current: Bool) -> some View {
+        Button {
+            model.chooseHole(h.number)
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Hole \(h.number) · Par \(h.par)")
+                    .font(.system(.headline, design: .rounded).weight(.heavy))
+                    .foregroundStyle(current ? Color.black : WatchTheme.gold)
+                Text("\(h.tee(model.tee).yards) yd\(current ? " · now" : "")")
+                    .font(.system(.footnote, design: .rounded).weight(.bold))
+                    .foregroundStyle(current ? Color.black : Color.white)
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(current ? AnyShapeStyle(WatchTheme.gold) : AnyShapeStyle(Color.black.opacity(WatchPalette.bubbleTint)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(current ? Color.white : Color.white.opacity(WatchPalette.bubbleEdge), lineWidth: current ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hole \(h.number), par \(h.par), \(h.tee(model.tee).yards) yards\(current ? ", current hole" : "")")
+    }
 }
 
 /// Small bolt with miles and direction. Within 10 mi it's the button that dismisses the red glow.

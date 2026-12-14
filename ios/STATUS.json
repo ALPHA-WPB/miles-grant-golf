@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T00:10:00Z",
+  "updated": "2026-12-14T17:45:00Z",
   "branch": "main",
   "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
   "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
@@ -104,7 +104,7 @@
     },
     "watch": {
       "result": "pass",
-      "at": "2026-12-13T21:00:00Z",
+      "at": "2026-12-14T17:40:00Z",
       "detail": "watchOS simulator, Watch target 0 warnings (Swift 6)"
     },
     "device": {
@@ -119,9 +119,9 @@
     }
   },
   "tests": {
-    "passed": 203,
+    "passed": 218,
     "failed": 0,
-    "at": "2026-12-13T21:00:00Z"
+    "at": "2026-12-14T17:20:00Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -132,8 +132,12 @@
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
     {
+      "at": "2026-12-14T17:45:00Z",
+      "text": "Watch: hole picker (tap Hole N · Par N for all 18 holes), one British male voice for every spoken line (MGGKit VoicePick), grass behind full-screen lists."
+    },
+    {
       "at": "2026-12-13T21:30:00Z",
-      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N \u00b7 Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass. TestFlight 202612132055 VALID, in beta testing (internal)."
+      "text": "Watch fixes from the Ultra 2 test: full-screen grass (option C, seamless), bottom row lowered within the corners, big dimmed pop-ups, faster ticker, Hole N · Par N, golf-ball shot button (tap before swing / tap at ball), off-course wording, 95% glass. TestFlight 202612132055 VALID, in beta testing (internal)."
     },
     {
       "at": "2026-12-13T17:30:00Z",
@@ -331,7 +335,9 @@
     "Deny each permission once: Microphone off -> only the sound grade and sound-based practice-swing filter stop; Motion off -> only auto swing detection stops, moving/stopped from GPS speed; Health off -> record what stops with the wrist down.",
     "iPhone > Apple Watch settings > Privacy shows 'Declined' for anything you said no to, with an Open Settings button.",
     "Bottom of the screen on the Ultra: grass to the very edge, the Scorecard and Map buttons fully visible, nothing in the curved corners.",
-    "Pop-ups readable at a glance in sun; ticker speed comfortable at Medium."
+    "Pop-ups readable at a glance in sun; ticker speed comfortable at Medium.",
+    "Hole picker: tap 'Hole N · Par N' at the top, pick another hole, check the iPhone follows; leave the list alone 8 s and it closes.",
+    "Voice: the same British male voice for every spoken line, never a woman's voice."
   ],
   "watch3DMemory": {
     "device": "Apple Watch SE 3 (40mm) simulator, watchOS 27.2",
@@ -390,7 +396,7 @@
       "Black band at the bottom: the grass now fills every page edge to edge (one full-screen background per page); the main page bottom row moved down into the old empty band, stopping short of the curved corners (checked against each watch outline).",
       "Pop-ups: big words on a solid black card with a gold edge, centred, everything behind dimmed; tap the dimmed part to close an information pop-up.",
       "Ticker faster: Slow 2 s, Medium 1.4 s (new default), Fast 1 s per item, and never slower than half the screen per item (the old version crawled on wide items).",
-      "'Hole 1 \u00b7 Par 5' everywhere on the Watch (shrinks to fit, never 'H1').",
+      "'Hole 1 · Par 5' everywhere on the Watch (shrinks to fit, never 'H1').",
       "Shot button: a golf ball (white, dimples, gold edge) flashing 'TAP BEFORE SWING', then 'TAP AT BALL' (flashes blue), like the iPhone; the first tap starts the round if none is running.",
       "Grass option C: ios/tools/make_grass_texture.py renders it seamless at 1025x1255 (same ~80 px blades on the Ultra as the sample), 4.9 MB decoded (was 5.3 MB); shared copy ios/Shared/grass-c.jpg for the iPhone.",
       "Glass bubbles 95% black (the brighter grass with water drops needs at least 94.2% for 7:1).",
@@ -510,5 +516,14 @@
       "contents": "change list 4 item 13"
     }
   ],
-  "waitingForRecode": []
+  "waitingForRecode": [],
+  "watchFixes2026-12-14": {
+    "from": "Owner's recode 2026-12-14 16:56 UTC",
+    "done": [
+      "Hole picker: tap 'Hole N · Par N ⌄' at the top of the main screen (44 pt target) for a full-screen list of all 18 holes ('Hole 7 · Par 4' over '385 yd' from your tee); the current hole is gold and scrolled into view; scroll by finger or Crown; a tap jumps to that hole (tells the iPhone) and closes; Back at the top and bottom, plus the system close button; closes itself after 8 s untouched (scrolling counts as a touch).",
+      "One voice: every spoken line on the Watch uses the best en-GB male voice installed on the watch (Premium, then Enhanced, then standard; Daniel, Arthur, Oliver, Malcolm, Jamie first), the iPhone's rule (MGGKit VoicePick, tested). Chosen once at app start off the main thread and kept. If the watch has no en-GB male voice it falls back to any en-GB voice, then any English voice, and logs it (log category 'voice').",
+      "Grass now also shows behind the full-screen lists (hole picker, permission explainers); before, they had a plain dark background."
+    ],
+    "checkOnWatch": "Listen to a shot callout and the round-start line: it should be a British man's voice every time (Daniel by default). If it is a woman's or an American voice, the watch has no British male voice installed: on the iPhone open the Watch app > Accessibility > Spoken Content (or Siri voice) and add an English (United Kingdom) male voice, then reopen Miles Grant on the watch."
+  }
 }

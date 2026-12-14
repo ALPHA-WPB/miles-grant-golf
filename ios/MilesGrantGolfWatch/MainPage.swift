@@ -56,7 +56,7 @@ struct PlayScreen: View {
         // corners: checked against each watch's real screen outline in the screenshot matrix.
         .padding(.bottom, WatchTheme.bottomGap)
         .ignoresSafeArea(.container, edges: .bottom)
-        .pageToolbar(model.holeTitle)
+        .pageToolbar(model.holeTitle) { model.holePickerOpen = true; model.touch() }
     }
 }
 

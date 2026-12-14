@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 DERIVED="${MGG_DERIVED_DATA:-/Volumes/MGGDev/DerivedData}"
 OUT="AppStore/watch-matrix"
 SCREENS=(${=MGG_SCREENS:-tee moving stopped atball green card scorecard map map-sat map-3d round round-idle offcourse
-         permission-location permission-health permission-motion permission-microphone permission-notifications})  # MGG_SCREENS="tee map" for a few
+         holes permission-location permission-health permission-motion permission-microphone permission-notifications})  # MGG_SCREENS="tee map" for a few
 EXTRA=("stopped:lightning8:-watchLightning 8" "tee:lightning15:-watchLightning 15" "moving:toast-shot:-watchToast shot"
        "moving:toast-pending:-watchToast pending" "tee:toast-round:-watchToast round" "moving:toast-saved:-watchToast saved"
        "moving:toast-gps:-watchToast gps" "tee:toast-ready:-watchToast ready" "moving:inflight:-watchInFlight YES"

@@ -12,15 +12,25 @@ extension WatchModel {
     /// A tap, swipe or Crown turn somewhere: the 8 seconds start over.
     func touch() { autoReturn.touch(at: .now) }
 
+    /// A row in the hole picker: go to that hole (tells the iPhone, like the Round page's arrows) and close the list.
+    func chooseHole(_ n: Int) {
+        setHole(n, by: .manual)
+        holePickerOpen = false
+        touch()
+        voice.noteInteraction()
+    }
+
     func autoReturnLoop() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "watchDemo") { continue }   // screenshots hold still
             #endif
-            let onMain = page == .main && cardHole == nil
+            let onMain = page == .main && cardHole == nil && !holePickerOpen
             guard autoReturn.isDue(at: .now, onMain: onMain, exempt: permissionScreen != nil) else { continue }
-            if let n = cardHole {
+            if holePickerOpen {
+                holePickerOpen = false
+            } else if let n = cardHole {
                 cardTimedOut(n)
             } else {
                 page = .main
