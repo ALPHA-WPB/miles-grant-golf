@@ -400,9 +400,19 @@
   },
   "changeLists": [
     {
+      "list": 7,
+      "version": "0.6",
+      "state": "coded, building",
+      "items": [
+        "Green slope fills the screen: panels, buttons and tab bar hidden",
+        "One big Exit green slope button",
+        "10 s auto-exit kept"
+      ]
+    },
+    {
       "list": 6,
       "version": "0.5",
-      "state": "coded, building",
+      "state": "in TestFlight",
       "items": [
         "Lock Screen card ends with the round or after 15 min unused",
         "Fly-through: 25% lower, 2x faster circle with slope colours",
@@ -411,7 +421,8 @@
         "Simple to More > Accessibility and Me; Tournament explained in Me",
         "Tap to stop flyby overlay",
         "One British male voice everywhere"
-      ]
+      ],
+      "build": "202612141651"
     },
     {
       "list": 4,
@@ -446,6 +457,12 @@
     }
   ],
   "testflightBuilds": [
+    {
+      "build": "202612141651",
+      "version": "0.5",
+      "state": "in testing",
+      "notes": "Change list 6 and one British male voice"
+    },
     {
       "build": "202612141639",
       "version": "0.4.1",

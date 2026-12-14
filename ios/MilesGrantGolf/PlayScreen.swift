@@ -32,7 +32,13 @@ struct PlayScreen: View {
     @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
-    @State private var slopeOn = false
+    @State private var slopeOn = Self.debugSlope
+    /// Simulator checks only: `-MGGSlope YES` opens Play with slope mode on.
+    #if DEBUG
+    private static var debugSlope: Bool { UserDefaults.standard.bool(forKey: "MGGSlope") }
+    #else
+    private static let debugSlope = false
+    #endif
     @State private var slopeHiddenHole: Int?
     @State private var slopeMaps: [Int: SlopeMap] = [:]
     private static let greens = GreenArea.all(for: Course.bundled())
@@ -47,6 +53,12 @@ struct PlayScreen: View {
     /// Hole 1 trial (owner's P8): in the 3D view the slope is painted on the green itself, and comes on by itself
     /// once you're standing on the green. Holes 2-18 keep the card until the trial is approved.
     private var slopeOn3D: Bool { is3D && model.currentHole == 1 }
+    /// Slope painted on the 3D green: the full-screen view.
+    private var slopeFullScreen: Bool { slopeOn3D && slopeShown && slopeReady }
+    /// The hole is built and the slope colours can go on it (the 10 s clock and the full screen wait for this).
+    private var slopeReady: Bool {
+        slopeMaps[model.currentHole] != nil && view3D.scene != nil && view3D.loadedHole == model.currentHole
+    }
     private var onGreen: Bool { model.gps.map { Self.greens[model.currentHole]?.contains($0) ?? false } ?? false }
     @State private var showScorecard = false
     @State private var showPlaysLike = false
@@ -72,9 +84,33 @@ struct PlayScreen: View {
                 .ignoresSafeArea()
 
             overlays(hole)
-                .opacity(focused || holding ? 0 : 1)
-                .allowsHitTesting(!focused && !holding)
-                .animation(.easeInOut(duration: holding ? 0.15 : 0.3), value: focused || holding)
+                .opacity(focused || holding || slopeFullScreen ? 0 : 1)
+                .allowsHitTesting(!focused && !holding && !slopeFullScreen)
+                .animation(.easeInOut(duration: holding ? 0.15 : 0.3), value: focused || holding || slopeFullScreen)
+
+            // Slope mode fills the screen (owner, 2026-12-14): only the green and its colours, and one big button out.
+            // It still ends by itself after 10 s without a touch.
+            if slopeFullScreen {
+                VStack {
+                    Spacer()
+                    Button {
+                        slopeOn = false; slopeHiddenHole = model.currentHole
+                        view3D.holeView(duration: 1.2)
+                    } label: {
+                        Label("Exit green slope", systemImage: "xmark.circle.fill")
+                            .font(.system(size: 22, weight: .heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 28).frame(height: 64)
+                            .background(MG.gold, in: Capsule())
+                            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                            .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+                    }
+                    .tapSound(.click)
+                    .accessibilityHint("Goes back to the whole hole")
+                    .padding(.bottom, 28)
+                }
+                .transition(.opacity)
+                .zIndex(4)
+            }
 
             if let flash = model.shotFlash {
                 ShotFlashView(info: flash) { model.shotFlash = nil }
@@ -125,10 +161,12 @@ struct PlayScreen: View {
             if model.currentHole == n { view3D.greenSlope = slopeMaps[n] }
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
-        .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)") {
+        .onChange(of: slopeFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenSlope = on } }
+        .onDisappear { model.fullScreenSlope = false }
+        .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)-\(slopeReady)") {
             // Slope mode turns itself off after 10 s with no touch on the 3D view (owner, list 4), so nobody gets
             // stuck in it. Touching the green keeps it on.
-            guard slopeOn3D, slopeShown else { return }
+            guard slopeOn3D, slopeShown, slopeReady else { return }
             let shownAt = Date()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
