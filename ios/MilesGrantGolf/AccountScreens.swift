@@ -732,6 +732,7 @@ struct DemoSheetHost: ViewModifier {
             case "save": SaveRoundSheet()
             case "pin": PinRequestSheet()
             case "perf": NavigationStack { AdminPerformanceView(demo: true) }
+            case "code": NavigationStack { MyGolfCodeView(inSheet: true, demo: FriendCode(code: "DEMO1234567890ABCDEFGHJK", url: "https://www.milesgrant.golf/api/invite/DEMO1234567890ABCDEFGHJK", name: "Sample Golfer")) }
             default:
                 NavigationStack {
                     RoundDetailView(round: HistoryRound(id: "demo", round_type: "front9", start_time: "2026-12-11T13:00:00Z", end_time: "2026-12-11T15:10:00Z", tee_selection: "white",
