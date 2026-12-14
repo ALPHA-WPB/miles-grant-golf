@@ -242,6 +242,11 @@ Step 5 progress 2026-11-28, run 61, HOLE 1 (preview blocked, NO change): hole 1 
 height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
 Step 5 progress 2026-11-28/29, runs 63-66, HOLE 1 (preview blocked, NO change): hole 1 steps unchanged, step 5 open (bunker lips with
 height, raked floor), then step 6 (terrain). NEXT RUN: same, needs the preview.
+Step 5 closed 2026-12-14, run 163, HOLE 1 (HEADLESS VIEWER, allowed by the owner 2026-12-13): bunker lips with real height and stronger
+rake lines are done (c52eb8a, the "Bunker lips" block of `createRealisticLayer` and `sand()` in realScene.js). Hole 1: 2,490,111 ->
+2,508,541 triangles on HIGH (browser), LOW unchanged (1,561,031). **HOLE 1, STEP 5 (FAIRWAY AND BUNKERS) DONE.** Hole 1 steps: [x] 1 trees
+[x] 2 grass  [x] 3 tees  [x] 4 green  [x] 5 fairway and bunkers  [ ] 6 terrain. NEXT RUN: hole 1, step 6 (finer height mesh under the hole
+being played), then tick hole 1 and start hole 18.
 **Phone crash, 2026-11-26 (owner's screen recording, iPhone, hole 1, GFX HIGH):** Safari killed the page twice within seconds of
 the hole opening ("A problem repeatedly occurred"), and round-resume reopened the same 3D hole, so the app was stuck. Fix shipped
 the same day: (1) crash guard in App.jsx (`mg_3d_live` mark; a start-up that finds it steps down HIGH -> LOW -> satellite map);
@@ -1656,3 +1661,25 @@ Each run logs triangles before/after and what still looks fake.
   3D files, 3D code unchanged since run 57: hole 1 2.52 M HIGH, 1.57 M LOW). LEFT ON HOLE 1: bunker lips with real height and rake lines
   (step 5), finer terrain mesh (step 6). OWNER DECISION (unchanged, 133rd blocked run since 2026-11-25): set the Browser-pane server
   "miles-grant-golf (dev)" to always allow, or add a line to the task saying the headless viewer may be used.
+
+- 2026-12-14 (graphics-daily run 163, HOLE 1, step 5): DONE, with a working preview for the first time since 2026-11-25. The Browser-pane
+  server "miles-grant-golf (dev)" was declined again, so the project's headless Chrome viewer was used (`preview/shot.py`, system Chrome,
+  375x812; the aerial photo is a flat tile there, so only the drawn course was judged). BEFORE and AFTER from the same six cameras (tee,
+  mid, green, close, top, over) on holes 1 and 18, GFX HIGH. Change (c52eb8a, version 3.148): (1) bunker lips with real height: a three.js
+  mesh on the traced outline of every bunker within 160 m of the hole's line; the turf rises over about 0.9 m to a crest 0.10-0.25 m high
+  at the sand's edge and rolls 0.2 m down into the trap. The height is taken from the measured hollow (rim minus floor in the height
+  grid), so a deeper trap has a taller lip and a flat sand bed (hole 1's `h1-sandbed`) gets none. Colour is the rough's own green with a
+  small blade grain; the outer skirt fades into the map's turf; it takes the trees' shadows. GFX HIGH only (skipped when `low`), and it
+  fades out when the camera is more than 30-75 m up, because from above it read as a dark outline round every bunker (the owner's rule
+  against dark outlines); from there the map's own lip line is the picture, as before. (2) rake lines in the sand texture a little
+  stronger (same texture size, no memory change). Kept because the close and green cameras now show a raised grass edge instead of a
+  paper cut-out; tee, mid, top and over views are unchanged. Cost: +18,430 triangles on hole 1 (2,490,111 -> 2,508,541), +18,270 on
+  hole 18 (2,123,896 -> 2,142,166); LOW unchanged at 1,561,031; JS heap the same (277 -> 271 MB hole 1). `leak.py` high 3: maps, scenes
+  and renderers stay at 1. No console errors. Lint and `vite build` pass. Tool fix in the same commit: `shot.py` and `leak.py` now dismiss
+  the "Location needed" screen when it comes up after the hole opens (it was all the first screenshots showed).
+  STILL FAKE on the bunkers: the baked shade inside the trap (`bshade`) is a hard-edged, faceted patch (section 7, shadow softness); the
+  lip does not cast its own shadow on the sand; the sand edge is a straight-sided polygon up close. NOT CHECKED: frame rate on a real
+  phone (the headless viewer draws in software, so it cannot say) and the fly-through's smoothness beyond "no errors"; the added mesh is
+  under 1% of the scene. Section list above left unticked (section 7 still has shadow softness open).
+  OWNER: please look at a greenside bunker on your phone on GFX HIGH. If the lip looks too tall or too dark, say so and the next run
+  lowers it (one number, `h`, in the "Bunker lips" block). LEFT ON HOLE 1: finer terrain mesh (step 6).
