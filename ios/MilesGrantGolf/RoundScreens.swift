@@ -117,6 +117,7 @@ struct MoreScreen: View {
                     case "friends": NavigationStack { FriendsHome().toolbar(.hidden, for: .navigationBar)
                         .onAppear { AppModel.shared.usageEvent("friends") } }
                     case "learn": NavigationStack { LearnList().toolbar(.hidden, for: .navigationBar) }
+                    case "access": AccessibilitySettingsView()
                     default: AboutView()
                     }
                 }
@@ -134,6 +135,7 @@ struct MoreScreen: View {
                             tile("leaders", "Leaderboard", "Best rounds", "trophy.fill", .yellow, .topTrailing)
                             tile("friends", "Friends", "Add and play together", "person.2.fill", .cyan, .bottom)
                             tile("learn", "Learn", "Tips for each hole", "book.fill", .orange, .leading)
+                            tile("access", "Accessibility", "Simple or Pro mode", "accessibility", .purple, .center)
                             tile("about", "About", "The app and the course", "info.circle.fill", .mint, .trailing)
                         }
                     }
@@ -145,7 +147,7 @@ struct MoreScreen: View {
     }
 
     static let titles = ["round": "This round", "history": "Round history", "leaders": "Leaderboard", "friends": "Friends",
-                         "learn": "Learn", "about": "About"]
+                         "learn": "Learn", "access": "Accessibility", "about": "About"]
 
     private func tile(_ key: String, _ title: String, _ sub: String, _ icon: String, _ tint: Color, _ photo: UnitPoint) -> some View {
         Button { section = key } label: { MGTile(title: title, subtitle: sub, icon: icon, tint: tint, photo: photo) }
@@ -258,6 +260,22 @@ struct AboutView: View {
                 MGLabel(text: "You are on", size: 14)
                 Text("Version \(v)").font(MG.title(38)).foregroundStyle(MG.gold)
                 Text("Build \(b)").foregroundStyle(MG.muted)
+                // What's new in this version, in plain words (owner, 2026-12-14), then the one before.
+                ForEach(WhatsNew.notes.prefix(2), id: \.version) { n in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(n.version == WhatsNew.notes.first?.version ? "What's new in \(n.version)" : "Before that, in \(n.version)")
+                            .font(.system(size: 15, weight: .heavy)).foregroundStyle(MG.gold)
+                        ForEach(n.changes, id: \.self) { c in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("•").foregroundStyle(MG.gold)
+                                Text(c).font(.system(size: 15)).foregroundStyle(MG.cream)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(MG.panel.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
+                }
                 Text("MG GOLF: same course, same accounts and same leaderboard as www.milesgrant.golf, built natively for iPhone.")
                     .font(.system(size: 17)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
                 Text("Created by a member's son. Free for all members and guests. Independent app. No affiliation with Miles Grant Country Club.")
@@ -272,4 +290,31 @@ struct AboutView: View {
             .padding(12)
         }
     }
+}
+
+/// The public-facing changes in each version (owner, 2026-12-14). Each "recode" raises the middle number (0.5, 0.6),
+/// fix builds in between raise the last one (0.4.1). Newest first; add an entry with every version.
+enum WhatsNew {
+    struct Note { let version: String; let changes: [String] }
+    static let notes: [Note] = [
+        Note(version: "0.5", changes: [
+            "The fly-through ends lower at the green, circles it twice as fast with the slope colours on, then heads back.",
+            "Tap to stop the first fly-through on a hole.",
+            "Your golf code, Scan and Add nearby all fit on one screen.",
+            "Simple or Pro moved to More > Accessibility and Me. Tournament mode is explained in Me.",
+            "The Lock Screen round card goes away when the round ends, or 15 minutes after you last used the app.",
+            "This list of what's new, and version numbers that go up with each update.",
+        ]),
+        Note(version: "0.4.1", changes: [
+            "Slope zooms in smoothly, with no flicker.",
+            "Drag to circle the green in slope mode, pinch to zoom.",
+            "Smooth slope colours with no squares; smaller arrows.",
+            "Slope always works, Tournament mode or not.",
+        ]),
+        Note(version: "0.4", changes: [
+            "QR golf code on the opening screen; friend invite links open the app.",
+            "Simple mode, round PDF by email, handicap estimate, shared scorecards with friends.",
+            "Radar centred on the course; grass backgrounds match the Watch.",
+        ]),
+    ]
 }

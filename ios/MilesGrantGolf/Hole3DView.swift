@@ -126,7 +126,7 @@ final class Hole3DController {
         }
         stats.setGround(ground, bounds: bounds)
         if let start = flight?.pose(at: 0), let cam = camera { cam.simdPosition = start.position; cam.simdOrientation = start.orientation }
-        if reduceMotion { holeView() } else { fly() }
+        if reduceMotion { holeView() } else { autoFlyAt = Date(); fly() }
     }
 
     private func b0(_ b: HoleSceneBuilder?, _ p: SIMD3<Float>) -> Double {
@@ -144,6 +144,27 @@ final class Hole3DController {
     }
 
     // MARK: Fly-over
+
+    /// When the automatic fly-through on opening a hole started (Play shows "Tap to stop flyby" for its first second).
+    private(set) var autoFlyAt: Date?
+    /// This green's slope map, painted on during the fly-through's circle (owner, 2026-12-14). Set by Play.
+    var greenSlope: SlopeMap?
+
+    /// Fades the slope colours onto the green for the circle, and off again after (or when the flight stops).
+    private func showFlightSlope(_ on: Bool) {
+        guard let scene else { return }
+        if let old = scene.rootNode.childNode(withName: "flySlope", recursively: false) {
+            old.name = nil
+            old.runAction(.sequence([.fadeOut(duration: 0.4), .removeFromParentNode()]))
+        }
+        guard on, let map = greenSlope, let b = builder, slopeCenter == nil,
+              Geo.yards(map.center, b.hole.green) < 60 else { return }
+        let node = SlopeMesh.node(map, builder: b)
+        node.name = "flySlope"
+        node.opacity = 0
+        scene.rootNode.addChildNode(node)
+        node.runAction(.fadeIn(duration: 0.6))
+    }
 
     /// FLY: plays the fly-over from behind the tees to the flag, round the green, back to the tee in reverse, then a
     /// glide up to the whole hole. While it plays the button reads STOP (skipFly).
@@ -176,7 +197,12 @@ final class Hole3DController {
             await play(flight.duration) { flight.pose(at: $0) }
             guard !Task.isCancelled else { return }
             // Round the green so all of it shows, then the flight in reverse back to the tee (owner, list 4).
-            if !flight.orbit.isEmpty { await play(HoleFlight.orbitDuration) { flight.orbitPose(at: $0) } }
+            // The slope colours show on the green while it circles (owner, 2026-12-14).
+            if !flight.orbit.isEmpty {
+                self?.showFlightSlope(true)
+                await play(HoleFlight.orbitDuration) { flight.orbitPose(at: $0) }
+                self?.showFlightSlope(false)
+            }
             guard !Task.isCancelled else { return }
             await play(flight.duration * 0.75) { flight.pose(at: 1 - $0) }
             #if DEBUG
@@ -193,6 +219,7 @@ final class Hole3DController {
     /// A touch during the fly-over skips straight to the whole-hole view (like the website).
     func skipFly() {
         guard flying else { return }
+        showFlightSlope(false)
         holeView(duration: 0.6, overhead: true)
     }
 

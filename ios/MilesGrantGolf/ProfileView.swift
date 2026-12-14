@@ -65,8 +65,11 @@ struct MeSettingsView: View {
                 }
                 Section {
                     Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
-                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold).disabled(tournamentMode)
-                    Toggle("Tournament mode", isOn: $tournamentMode).tint(MG.gold)
+                    Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Tournament mode", isOn: $tournamentMode).tint(MG.gold)
+                        Text(TournamentInfo.text).font(.footnote).foregroundStyle(.secondary)
+                    }
                     NavigationLink {
                         VoicePickerView()
                     } label: {

@@ -151,6 +151,7 @@ final class AppModel {
     var parForScoredHoles: Int { scores.keys.compactMap { course.hole($0)?.par }.reduce(0, +) }
 
     func start() async {
+        VoiceChoice.lookUp()   // picks the one British male voice before anything speaks
         location.start()
         usageEvent("app_open")
         diagnostics.start(model: self)

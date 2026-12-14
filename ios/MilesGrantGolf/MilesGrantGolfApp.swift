@@ -51,6 +51,11 @@ struct MilesGrantGolfApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // With server push on, the app's own lightning notifications only fire while it's open.
                 model.lightningNotifier.appIsActive = phase == .active
+                // The Lock Screen card's 15-minute clock (owner, 2026-12-14); it comes back when the app is used again.
+                if phase != .inactive {
+                    model.liveActivity.setAppActive(phase == .active)
+                    if phase == .active { model.refreshLiveActivity() }
+                }
                 // Coming back to a round left for 2 hours ends it (it may have been days).
                 if phase == .active { Task { await model.endIdleRoundIfNeeded() } }
                 if phase == .background { Task { await model.diagnostics.flush() } }

@@ -13,10 +13,37 @@ final class LiveActivityController {
     private var lastSent: Date?
     /// The golfer swiped it away (or the system ended it) this round.
     private var dismissed = false
+    /// Owner, 2026-12-14: the Lock Screen card goes 15 minutes after the app was last used or closed, and comes
+    /// back when the app is used again.
+    static let idleLimit: TimeInterval = 15 * 60
+    private(set) var lastUsed = Date.now
+    private var appActive = true
+    /// Ended for 15 minutes without use (not swiped away): it may come back when the app is opened.
+    private var endedIdle = false
+
+    /// The app came to the front (true) or went to the background or closed (false).
+    func setAppActive(_ active: Bool) {
+        appActive = active
+        lastUsed = .now
+        if active { endedIdle = false; return }
+        // Closing the app restarts the 15 minutes on the card itself.
+        if let activity, let state = lastState {
+            let content = ActivityContent(state: state, staleDate: lastUsed.addingTimeInterval(Self.idleLimit))
+            let id = activity.id
+            Task.detached { await Self.running(id)?.update(content) }
+        }
+    }
 
     /// Shows `state` (starting the activity if needed). Cheap to call often; small changes are skipped.
     /// If the golfer swipes the activity away, it stays away until the next round.
     func show(_ state: RoundActivityAttributes.ContentState, label: String) {
+        if appActive { lastUsed = .now }
+        // 15 minutes without the app (background GPS keeps calling in): take the card off the Lock Screen.
+        if !appActive, Date.now.timeIntervalSince(lastUsed) >= Self.idleLimit {
+            if !endedIdle { endIdle() }
+            return
+        }
+        if endedIdle { return }
         if activity == nil && !dismissed { adoptRunning() }
         guard let activity else {
             if !dismissed { start(state, label: label) }
@@ -34,7 +61,8 @@ final class LiveActivityController {
         guard RoundActivityAttributes.shouldUpdate(state, over: lastState, lastSent: lastSent, now: now) else { return }
         lastState = state
         lastSent = now
-        let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(30 * 60))
+        // The system marks it stale (and may take it away) if the app is suspended past the limit.
+        let content = ActivityContent(state: state, staleDate: lastUsed.addingTimeInterval(Self.idleLimit))
         let id = activity.id
         Task.detached { await Self.running(id)?.update(content) }
     }
@@ -49,11 +77,24 @@ final class LiveActivityController {
         dismissed = false
         guard !running.isEmpty else { return }
         let content = state.map { ActivityContent(state: $0, staleDate: nil) }
-        let policy: ActivityUIDismissalPolicy = state == nil ? .immediate : .after(.now.addingTimeInterval(15 * 60))
+        // Gone as soon as the round ends (owner, 2026-12-14).
+        let policy: ActivityUIDismissalPolicy = .immediate
         for id in running.map(\.id) {
             Task.detached { await Self.running(id)?.end(content, dismissalPolicy: policy) }
         }
         log.info("Live Activity ended")
+    }
+
+    private func endIdle() {
+        endedIdle = true
+        let running = Activity<RoundActivityAttributes>.activities
+        activity = nil
+        lastState = nil
+        lastSent = nil
+        for id in running.map(\.id) {
+            Task.detached { await Self.running(id)?.end(nil, dismissalPolicy: .immediate) }
+        }
+        log.info("Live Activity ended after 15 minutes without the app")
     }
 
     /// Looks the activity up again off the main actor (`Activity` isn't Sendable, so it isn't passed across).
@@ -68,7 +109,7 @@ final class LiveActivityController {
         }
         do {
             let now = Date.now
-            let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(30 * 60))
+            let content = ActivityContent(state: state, staleDate: lastUsed.addingTimeInterval(Self.idleLimit))
             activity = try Activity.request(attributes: RoundActivityAttributes(roundLabel: label), content: content, pushType: nil)
             lastState = state
             lastSent = now
