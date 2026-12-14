@@ -611,20 +611,24 @@ struct HoleSceneBuilder {
 
     private func housesNode(_ buildings: [Course3D.Feature]) -> (node: SCNNode, tris: Int) {
         var mesh = ColorMesh()
+        // Roof colours are measured off the aerial photo, so they already hold the Florida sun. Lit again here by the
+        // scene's sun and sky (about 1.5x on a roof facing up) they came out washed pale (clay tile read as pale pink,
+        // dark shingle as light grey; course audit 2026-12-14). Taking the sun back out matches the photo.
+        let unlit = SIMD4<Float>(0.7, 0.7, 0.7, 1)
         for b in buildings {
             let wall = HouseShapes.walls[(b.colorIndex ?? 0) % HouseShapes.walls.count]
+            let roof = HouseShapes.color(hex: b.roofColor) * unlit
             if let g = b.roofGrid {
                 // Measured roof shape, standing on its measured ground level (or the lowest ground under it).
                 let base = b.ground ?? (b.rings.first?.map(ground).min() ?? 0)
-                HouseShapes.lidarHouse(&mesh, feature: b, grid: g, frame: frame, base: base, wall: wall,
-                                       roof: HouseShapes.color(hex: b.roofColor))
+                HouseShapes.lidarHouse(&mesh, feature: b, grid: g, frame: frame, base: base, wall: wall, roof: roof)
                 continue
             }
             for ring in b.rings {
                 let base = ring.map(ground).min() ?? 0
                 let pts = ring.map { c -> SIMD2<Float> in let m = frame.meters(c); return SIMD2(Float(m.x), Float(m.y)) }
                 HouseShapes.house(&mesh, ring: pts, base: Float(base), height: Float(max(2.5, b.height ?? 6)),
-                                  wall: wall, roof: HouseShapes.color(hex: b.roofColor))
+                                  wall: wall, roof: roof)
             }
         }
         let node = SCNNode(geometry: mesh.geometry(material: vertexColorMaterial()))
