@@ -82,8 +82,10 @@ public enum FlightPlan {
     public static let orbitCount = 260
     /// How far round the pin the orbit goes: one full circle.
     public static let orbitSweep = 2 * Double.pi
-    /// Seconds for the circle round the pin.
-    public static let orbitSeconds = 16.0
+    /// Seconds for the circle round the pin (owner, 2026-12-14: twice as fast as the first 16 s).
+    public static let orbitSeconds = 8.0
+    /// The circle flies this much lower than the whole-green view height (owner, 2026-12-14: 25% lower).
+    public static let orbitLower = 0.75
     /// Hover distance from the pin while circling (100 ft).
     public static let orbitRadius = 30.0
     /// Room kept over a treetop when the flight climbs over it.
@@ -169,7 +171,7 @@ public enum FlightPlan {
         let a0 = atan2(E.y - G.y, E.x - G.x), r0 = simd_distance(E, G)
         let gG = ground(G)
         let view = max(42.0, (greenRadius + 3) * 4.6)
-        let Ro = view * cos(.pi / 4), Ho = view * sin(.pi / 4)
+        let Ro = view * cos(.pi / 4), Ho = view * sin(.pi / 4) * orbitLower
         var oz = [Double](), angles = [Double](), radius = [Double]()
         for k in 0..<orbitCount {
             let u = Double(k) / Double(orbitCount - 1)

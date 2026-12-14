@@ -56,7 +56,8 @@ struct MyGolfCodeView: View {
     /// As big as fits with Scan a friend's code still on screen below it (iPhone SE: about 250 pt; Pro Max: 360 pt).
     static var qrSide: CGFloat {
         let b = UIScreen.main.bounds
-        return max(200, min(b.width - 64, b.height - 430, 360))
+        // Everything (QR, Scan, Add nearby, Text an invite) fits without scrolling, iPhone SE included (owner, 2026-12-14).
+        return max(170, min(b.width - 64, b.height - 480, 340))
     }
     /// Simulator checks only: shows this code without an account.
     var demo: FriendCode?
@@ -69,7 +70,7 @@ struct MyGolfCodeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
                 if model.user == nil && demo == nil {
                     Text("Sign in on the Me tab to get your golf code and add friends.")
                         .font(.title3.bold()).foregroundStyle(MG.cream).multilineTextAlignment(.center).padding(.top, 40)
@@ -85,7 +86,7 @@ struct MyGolfCodeView: View {
                         Text("A friend scans this with the app, or with their iPhone camera.")
                             .font(.subheadline).foregroundStyle(MG.mist).multilineTextAlignment(.center)
                     }
-                    .padding(18)
+                    .padding(14)
                     .mgCard()
                     if let note { Text(note).font(.headline).foregroundStyle(MG.cream).multilineTextAlignment(.center).padding(.horizontal) }
                     if let problem { Text(problem).foregroundStyle(MG.red) }
@@ -104,6 +105,7 @@ struct MyGolfCodeView: View {
         }
         .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
         .navigationTitle("My golf code")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { if inSheet { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } } }
         // Full brightness while the code is up, so another phone reads it easily; back to normal after.
         .onAppear { savedBrightness = UIScreen.main.brightness; UIScreen.main.brightness = 1 }
@@ -475,6 +477,8 @@ struct FriendsHome: View {
     @State private var scanning = false
     @State private var nearby = false
     @State private var together = false
+    @State private var showCode = false
+    @State private var showFriends = false
     @State private var code: FriendCode?
     @State private var note: String?
 
@@ -483,7 +487,8 @@ struct FriendsHome: View {
             VStack(spacing: 12) {
                 if let note { Text(note).font(.headline).foregroundStyle(MG.cream).multilineTextAlignment(.center).padding(10).mgCard() }
                 TileGrid {
-                    NavigationLink { MyGolfCodeView() } label: {
+                    // Opened over the screen with its own Done, so there is only one back control (owner, 2026-12-14).
+                    Button { showCode = true } label: {
                         MGTile(title: "My golf code", subtitle: "Show your QR", icon: "qrcode", tint: MG.gold, photo: .top)
                     }
                     .tapSound(.click)
@@ -500,7 +505,7 @@ struct FriendsHome: View {
                     }
                     .tapSound(.click)
                 }
-                NavigationLink { FriendsView() } label: {
+                Button { showFriends = true } label: {
                     MGTile(title: "Your friends", subtitle: "Requests and their rounds", icon: "person.2.fill", tint: .green, photo: .center, height: 100)
                 }
                 .tapSound(.click)
@@ -521,5 +526,11 @@ struct FriendsHome: View {
         }
         .sheet(isPresented: $nearby) { NearbyFriendSheet(myCode: code?.code) }
         .sheet(isPresented: $together) { PlayTogetherSheet() }
+        .sheet(isPresented: $showCode) { NavigationStack { MyGolfCodeView(inSheet: true) } }
+        .sheet(isPresented: $showFriends) {
+            NavigationStack {
+                FriendsView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showFriends = false } } }
+            }
+        }
     }
 }

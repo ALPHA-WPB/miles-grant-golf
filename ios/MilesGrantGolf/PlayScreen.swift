@@ -14,7 +14,6 @@ struct PlayScreen: View {
     @State private var view3D = Hole3DController()
     @AppStorage("showPerformance") private var showPerformance = false
     @State private var askPause = false
-    @State private var showSimpleInfo = false
     @State private var topHeight: CGFloat = 70
     /// Bottom of the To pin / Shots cards, in screen points.
     @State private var topBottom: CGFloat = 280
@@ -116,10 +115,14 @@ struct PlayScreen: View {
         .animation(.snappy, value: model.clubPickIndex)
         .sheet(isPresented: Binding(get: { model.askSaveRound }, set: { model.askSaveRound = $0 })) { SaveRoundSheet() }
         .sheet(isPresented: $showPinRequest) { PinRequestSheet() }
-        .task(id: "\(model.currentHole)-\(slopeShown)-\(model.terrain != nil)") {
+        .task(id: "\(model.currentHole)-\(slopeShown)-\(model.terrain != nil)-\(is3D)") {
+            // Also ready in 3D for the fly-through's circle round the green (owner, 2026-12-14).
             let n = model.currentHole
-            guard slopeShown, slopeMaps[n] == nil, let t = model.terrain, let g = Self.greens[n] else { return }
+            guard slopeShown || is3D, slopeMaps[n] == nil, let t = model.terrain, let g = Self.greens[n] else {
+                view3D.greenSlope = slopeMaps[model.currentHole]; return
+            }
             if let m = await Task.detached(priority: .userInitiated, operation: { SlopeMap.compute(green: g, terrain: t) }).value { slopeMaps[n] = m }
+            if model.currentHole == n { view3D.greenSlope = slopeMaps[n] }
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
         .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)") {
@@ -217,6 +220,7 @@ struct PlayScreen: View {
                                         if measure3D(at: p, hole: hole) { return }
                                         if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }
                                     })
+                    FlyStopOverlay(controller: view3D).zIndex(4)
                 } else if view3D.failed {
                     VStack(spacing: 10) {
                         Image(systemName: "cube.transparent").font(.largeTitle)
@@ -584,20 +588,7 @@ struct PlayScreen: View {
             }
             .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
             .tourTarget("sound")
-            // Back on the strip (owner, 23:40), with the buttons a little shorter so Slope still fits. The first tap or a
-            // long press explains Simple and Pro before switching.
-            stripButton(label: "Simple", value: nil, icon: AnyView(Image(systemName: "textformat.size.larger")
-                .font(.system(size: 14)).foregroundStyle(MG.cream))) {
-                if UserDefaults.standard.bool(forKey: "seenSimpleInfo") { switchToSimple() } else { showSimpleInfo = true }
-            }
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: "info.circle.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(MG.gold)
-                    .background(Circle().fill(MG.deep)).offset(x: 3, y: -3).allowsHitTesting(false)
-            }
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in showSimpleInfo = true })
-            .accessibilityLabel("Switch to Simple mode: big numbers and one big tap button")
-            .accessibilityHint("Touch and hold to read what Simple and Pro mean")
-            .tourTarget("simple")
+            // Simple moved off Play to More > Accessibility and Me (owner, 2026-12-14).
             // Slope always shows on the strip and always works, Tournament mode or not (owner, 2026-12-14).
             stripButton(label: "Slope", value: nil, icon: AnyView(Image(systemName: "chart.line.downtrend.xyaxis")
                 .font(.system(size: 14)).foregroundStyle(slopeShown ? MG.gold : MG.cream)), on: slopeShown) {
@@ -609,19 +600,6 @@ struct PlayScreen: View {
             .tourTarget("slope")
         }
         .frame(width: 54)
-        .alert("Simple or Pro", isPresented: $showSimpleInfo) {
-            Button("Switch to Simple") { switchToSimple() }
-            Button("Stay in Pro", role: .cancel) { UserDefaults.standard.set(true, forKey: "seenSimpleInfo") }
-        } message: {
-            Text(AppModeInfo.simple + "\n\n" + AppModeInfo.pro + "\n\nYou can switch back any time (Pro mode button, or Me > Settings).")
-        }
-    }
-
-    private func switchToSimple() {
-        UserDefaults.standard.set(true, forKey: "seenSimpleInfo")
-        UserDefaults.standard.set("simple", forKey: AppMode.key)
-        UserDefaults.standard.set(true, forKey: "soundOn")
-        model.usageEvent("simple_mode")
     }
 
     private func rainText(_ m: Int?) -> String {
@@ -1189,5 +1167,37 @@ struct ClubPicker: View {
             .mgPanel(radius: 20, border: MG.gold, fill: MG.deep.opacity(0.96))
             .padding(.horizontal, 12).padding(.bottom, 90)
         }
+    }
+}
+
+/// For the first second of the automatic fly-through on opening a hole: a light see-through layer with
+/// "Tap to stop flyby" in the middle, then it fades away (owner, 2026-12-14). A tap anywhere on it stops the flight.
+struct FlyStopOverlay: View {
+    let controller: Hole3DController
+    @State private var shown = false
+    var body: some View {
+        ZStack {
+            if shown {
+                Color.black.opacity(0.22).ignoresSafeArea()
+                Label("Tap to stop flyby", systemImage: "stop.fill")
+                    .font(.system(size: 18, weight: .heavy)).foregroundStyle(.black)
+                    .padding(.horizontal, 22).frame(height: 52)
+                    .background(MG.gold.opacity(0.92), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 1))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { controller.skipFly(); withAnimation(.easeOut(duration: 0.2)) { shown = false } }
+        .allowsHitTesting(shown)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Tap to stop flyby")
+        .task(id: controller.autoFlyAt) {
+            guard controller.autoFlyAt != nil, controller.flying else { return }
+            withAnimation(.easeIn(duration: 0.15)) { shown = true }
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation(.easeOut(duration: 0.6)) { shown = false }
+        }
+        .onChange(of: controller.flying) { _, f in if !f { shown = false } }
     }
 }

@@ -7,6 +7,7 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @State private var editing = false
     @AppStorage(AppMode.key) private var appMode = "pro"
+    @AppStorage("tournamentMode") private var tournamentMode = false
     @State private var confirmDelete = false
     @State private var deleting = false
     @State private var deleteProblem: String?
@@ -17,6 +18,7 @@ struct ProfileView: View {
                 VStack(spacing: 14) {
                     header
                     modeCard
+                    tournamentCard
                     TileGrid {
                         if model.user != nil {
                             NavigationLink { RoundHistoryList() } label: {
@@ -95,6 +97,15 @@ struct ProfileView: View {
                 Text("This fully deletes your Miles Grant Golf account and ALL of its data: your rounds, scores, shots, friends and settings. It can't be undone.")
             }
         }
+    }
+
+    /// Tournament mode, explained where you switch it (owner, 2026-12-14: in Me, not on Play).
+    private var tournamentCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $tournamentMode) { Text("Tournament mode").font(.headline).foregroundStyle(MG.cream) }.tint(MG.gold)
+            Text(TournamentInfo.text).font(.subheadline).foregroundStyle(MG.cream.opacity(0.85))
+        }
+        .padding(16).mgCard()
     }
 
     /// Simple or Pro, explained right where you choose it (owner, 23:40).

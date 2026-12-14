@@ -400,6 +400,20 @@
   },
   "changeLists": [
     {
+      "list": 6,
+      "version": "0.5",
+      "state": "coded, building",
+      "items": [
+        "Lock Screen card ends with the round or after 15 min unused",
+        "Fly-through: 25% lower, 2x faster circle with slope colours",
+        "Friends: golf code on one screen, one back button",
+        "About: version numbers and What's new",
+        "Simple to More > Accessibility and Me; Tournament explained in Me",
+        "Tap to stop flyby overlay",
+        "One British male voice everywhere"
+      ]
+    },
+    {
       "list": 4,
       "total": 13,
       "done": 13,
@@ -432,6 +446,12 @@
     }
   ],
   "testflightBuilds": [
+    {
+      "build": "202612141639",
+      "version": "0.4.1",
+      "state": "in testing",
+      "notes": "Slope fixes: no flicker, orbit the green, smooth heat map, slope always available"
+    },
     {
       "build": "202612140435",
       "state": "in testing",

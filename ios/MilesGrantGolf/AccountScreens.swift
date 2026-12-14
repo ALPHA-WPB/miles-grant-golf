@@ -732,6 +732,11 @@ struct DemoSheetHost: ViewModifier {
             case "save": SaveRoundSheet()
             case "pin": PinRequestSheet()
             case "perf": NavigationStack { AdminPerformanceView(demo: true) }
+            case "about": AboutView().background(GrassBackground(scrim: 0.6).ignoresSafeArea())
+            case "access": AccessibilitySettingsView().background(GrassBackground(scrim: 0.6).ignoresSafeArea())
+            case "more": MoreScreen(onFinish: {}, onShowLastRound: {})
+            case "friends": NavigationStack { FriendsHome().toolbar(.hidden, for: .navigationBar) }
+            case "me": ProfileView()
             case "code": NavigationStack { MyGolfCodeView(inSheet: true, demo: FriendCode(code: "DEMO1234567890ABCDEFGHJK", url: "https://www.milesgrant.golf/api/invite/DEMO1234567890ABCDEFGHJK", name: "Sample Golfer")) }
             default:
                 NavigationStack {

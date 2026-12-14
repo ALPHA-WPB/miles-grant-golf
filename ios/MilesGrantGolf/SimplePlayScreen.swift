@@ -259,3 +259,39 @@ struct FullScreenWarning: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// What Tournament mode does, in one place (Me and Me > Settings).
+enum TournamentInfo {
+    static let text = "For events that don't allow distance aids beyond yardage: hides \"plays like\" distances (wind, slope and temperature) and club suggestions. Yardages, the map, green slope and scoring all stay."
+}
+
+/// More > Accessibility: Simple or Pro, explained (owner, 2026-12-14: Simple moved here from Play).
+struct AccessibilitySettingsView: View {
+    @AppStorage(AppMode.key) private var appMode = "pro"
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Simple or Pro").font(.title3.bold()).foregroundStyle(MG.cream)
+                    Picker("App mode", selection: $appMode) {
+                        Text("Simple").tag("simple")
+                        Text("Pro").tag("pro")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: appMode) { _, m in
+                        if m == "simple" { UserDefaults.standard.set(true, forKey: "soundOn"); AppModel.shared.usageEvent("simple_mode") }
+                    }
+                    Label { Text(AppModeInfo.simple) } icon: { Image(systemName: "textformat.size.larger").foregroundStyle(MG.gold) }
+                        .opacity(appMode == "simple" ? 1 : 0.7)
+                    Label { Text(AppModeInfo.pro) } icon: { Image(systemName: "cube.fill").foregroundStyle(MG.gold) }
+                        .opacity(appMode == "simple" ? 0.7 : 1)
+                }
+                .font(.body).foregroundStyle(MG.cream)
+                .padding(16).mgCard()
+                Text("Larger text: the app follows your iPhone's text size (Settings > Display & Brightness > Text Size).")
+                    .font(.subheadline).foregroundStyle(MG.mist).padding(.horizontal, 4)
+            }
+            .padding(14)
+        }
+    }
+}

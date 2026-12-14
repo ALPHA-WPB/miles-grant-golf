@@ -1,25 +1,34 @@
 import AVFoundation
 import SwiftUI
 
-/// The voice every spoken line uses (shot callouts, the tour). Owner, 2026-12-13: a natural female voice, ideally
-/// slightly British, not the robotic default. Picks the person's choice from Profile > Voice; otherwise the best
-/// installed English female voice, British first, Premium before Enhanced before standard.
-/// Asking iOS for its voice list can block for seconds, so the list is read once off the main thread.
+/// The ONE voice every spoken line uses (shot callouts, the tour, Simple mode, warnings). Owner, 2026-12-14: a British
+/// male voice only, never switching between male and female. The best installed en-GB male voice (Premium, then
+/// Enhanced, then standard; Daniel or Arthur first), else Daniel's built-in voice, which every iPhone has.
+/// Asking iOS for its voice list can block for seconds, so the list is read once off the main thread at launch.
 @MainActor
 enum VoiceChoice {
     static let key = "speechVoiceId"
     private static var best: String?
     private static var lookingUp = false
+    /// Built into iOS: British male, used until the lookup finishes (or if nothing better is installed).
+    nonisolated static let fallbackId = "com.apple.voice.compact.en-GB.Daniel"
 
-    /// Names Apple ships as natural female English voices, best first (British, then Irish/Australian, then US).
-    nonisolated static let preferred = ["Serena", "Kate", "Stephanie", "Martha", "Moira", "Karen", "Catherine", "Ava", "Zoe", "Allison", "Susan", "Samantha"]
+    /// British male names Apple ships, best first.
+    nonisolated static let preferred = ["Daniel", "Arthur", "Oliver", "Malcolm", "Jamie"]
 
-    /// The voice to use now (nil only before the first lookup finishes; the caller then uses en-GB).
     static var voice: AVSpeechSynthesisVoice {
-        if let id = UserDefaults.standard.string(forKey: key), !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id) { return v }
+        // A saved choice counts only if it is a British male voice (older builds offered female voices).
+        if let id = UserDefaults.standard.string(forKey: key), !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id),
+           isBritishMale(v) { return v }
         lookUp()
         if let id = best, !id.isEmpty, let v = AVSpeechSynthesisVoice(identifier: id) { return v }
-        return AVSpeechSynthesisVoice(language: "en-GB") ?? AVSpeechSynthesisVoice(language: "en-US")!
+        if let v = AVSpeechSynthesisVoice(identifier: fallbackId) { return v }
+        // Last resort: any en-GB male voice, never a female one.
+        return AVSpeechSynthesisVoice.speechVoices().first(where: isBritishMale) ?? AVSpeechSynthesisVoice(language: "en-GB")!
+    }
+
+    nonisolated static func isBritishMale(_ v: AVSpeechSynthesisVoice) -> Bool {
+        v.language == "en-GB" && v.gender == .male && !v.voiceTraits.contains(.isNoveltyVoice)
     }
 
     static func lookUp() {
@@ -31,16 +40,12 @@ enum VoiceChoice {
         }
     }
 
-    /// English female voices, best first: quality (Premium, Enhanced, standard), then British first, then the
-    /// preferred names. Novelty voices (Bad News, Bubbles...) are left out.
+    /// British male voices, best first: quality (Premium, Enhanced, standard), then the preferred names.
     nonisolated static func rank(_ all: [AVSpeechSynthesisVoice]) -> [AVSpeechSynthesisVoice] {
-        let english = all.filter { $0.language.hasPrefix("en") && $0.gender == .female && !$0.voiceTraits.contains(.isNoveltyVoice) }
+        let males = all.filter(isBritishMale)
         func q(_ v: AVSpeechSynthesisVoice) -> Int { v.quality == .premium ? 0 : v.quality == .enhanced ? 1 : 2 }
-        func region(_ v: AVSpeechSynthesisVoice) -> Int {
-            switch v.language { case "en-GB": 0; case "en-IE", "en-AU", "en-ZA": 1; default: 2 }
-        }
         func name(_ v: AVSpeechSynthesisVoice) -> Int { preferred.firstIndex { v.name.hasPrefix($0) } ?? preferred.count }
-        return english.sorted { (q($0), region($0), name($0), $0.name) < (q($1), region($1), name($1), $1.name) }
+        return males.sorted { (q($0), name($0), $0.name) < (q($1), name($1), $1.name) }
     }
 
     static func describe(_ v: AVSpeechSynthesisVoice) -> String {
@@ -50,7 +55,7 @@ enum VoiceChoice {
     }
 }
 
-/// Profile > Voice: every installed English female voice, with a sample, and how to download nicer ones.
+/// Profile > Voice: the British male voices on this iPhone, with a sample, and how to download a nicer one.
 struct VoicePickerView: View {
     @AppStorage(VoiceChoice.key) private var chosen = ""
     @State private var voices: [AVSpeechSynthesisVoice] = []
@@ -60,7 +65,7 @@ struct VoicePickerView: View {
     var body: some View {
         List {
             Section {
-                row(id: "", title: "Automatic", detail: "The best voice on this iPhone (British first)")
+                row(id: "", title: "Automatic", detail: "The best British male voice on this iPhone")
                 if loading { ProgressView() }
                 ForEach(voices, id: \.identifier) { v in
                     row(id: v.identifier, title: v.name.replacingOccurrences(of: " (Enhanced)", with: "").replacingOccurrences(of: " (Premium)", with: ""),
@@ -70,7 +75,7 @@ struct VoicePickerView: View {
                 Text("Tap the play button to hear a voice, then tap the voice to use it.")
             }
             Section("Get nicer voices") {
-                Text("Premium and Enhanced voices sound the most natural. To download one (free): open Settings > Accessibility > Spoken Content > Voices > English, pick a voice such as Serena or Kate (United Kingdom), and choose Premium or Enhanced. Then come back here and pick it.")
+                Text("Premium and Enhanced voices sound the most natural. To download one (free): open Settings > Accessibility > Spoken Content > Voices > English, pick Daniel or Arthur (United Kingdom), and choose Premium or Enhanced. Then come back here and pick it.")
                     .font(.callout)
                 Button("Open Settings") {
                     if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) }
