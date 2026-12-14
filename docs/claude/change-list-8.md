@@ -1,3 +1,4 @@
+<!-- Owner said "recode" 2026-12-14 (after 1:15 PM ET). This is version 0.7 (after 0.6 = list 7). Coded in the cloud, not yet built: the Mac mini builds and uploads it to TestFlight. -->
 # iPhone change list 8 (held until Richard says "recode")
 
 Items sent after the list 7 recode (2026-12-14 11:56 AM ET). When he says "recode", this becomes version 0.7.

@@ -55,6 +55,11 @@ struct PlayScreen: View {
     private var slopeOn3D: Bool { is3D && model.currentHole == 1 }
     /// Slope painted on the 3D green: the full-screen view.
     private var slopeFullScreen: Bool { slopeOn3D && slopeShown && slopeReady }
+    /// The fly-through plays on a clean screen: every panel and the tab bar go away, with only the stop button
+    /// at the top (owner, change list 8).
+    private var flyFullScreen: Bool { is3D && view3D.flying }
+    /// Either full-screen view: hide every panel and button on Play.
+    private var cleanScreen: Bool { slopeFullScreen || flyFullScreen }
     /// The hole is built and the slope colours can go on it (the 10 s clock and the full screen wait for this).
     private var slopeReady: Bool {
         slopeMaps[model.currentHole] != nil && view3D.scene != nil && view3D.loadedHole == model.currentHole
@@ -84,9 +89,9 @@ struct PlayScreen: View {
                 .ignoresSafeArea()
 
             overlays(hole)
-                .opacity(focused || holding || slopeFullScreen ? 0 : 1)
-                .allowsHitTesting(!focused && !holding && !slopeFullScreen)
-                .animation(.easeInOut(duration: holding ? 0.15 : 0.3), value: focused || holding || slopeFullScreen)
+                .opacity(focused || holding || cleanScreen ? 0 : 1)
+                .allowsHitTesting(!focused && !holding && !cleanScreen)
+                .animation(.easeInOut(duration: holding ? 0.15 : 0.3), value: focused || holding || cleanScreen)
 
             // Slope mode fills the screen (owner, 2026-12-14): only the green and its colours, and one big button out.
             // It still ends by itself after 10 s without a touch.
@@ -110,6 +115,18 @@ struct PlayScreen: View {
                 }
                 .transition(.opacity)
                 .zIndex(4)
+            }
+
+            // The fly-through's only control (owner, change list 8): a big stop button at the top, inside the safe area
+            // below the status bar and Dynamic Island, above everything else, for the whole flight.
+            if flyFullScreen {
+                VStack {
+                    FlyStopButton { view3D.skipFly() }
+                        .padding(.top, 10)
+                    Spacer()
+                }
+                .transition(.opacity)
+                .zIndex(20)
             }
 
             if let flash = model.shotFlash {
@@ -162,7 +179,8 @@ struct PlayScreen: View {
         }
         .onChange(of: model.currentHole) { _, _ in slopeHiddenHole = nil }
         .onChange(of: slopeFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenSlope = on } }
-        .onDisappear { model.fullScreenSlope = false }
+        .onChange(of: flyFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenFly = on } }
+        .onDisappear { model.fullScreenSlope = false; model.fullScreenFly = false }
         .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)-\(slopeReady)") {
             // Slope mode turns itself off after 10 s with no touch on the 3D view (owner, list 4), so nobody gets
             // stuck in it. Touching the green keeps it on.
@@ -258,7 +276,6 @@ struct PlayScreen: View {
                                         if measure3D(at: p, hole: hole) { return }
                                         if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }
                                     })
-                    FlyStopOverlay(controller: view3D).zIndex(4)
                 } else if view3D.failed {
                     VStack(spacing: 10) {
                         Image(systemName: "cube.transparent").font(.largeTitle)
@@ -269,7 +286,7 @@ struct PlayScreen: View {
                 } else {
                     HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6)
                 }
-                if showPerformance && view3D.scene != nil {
+                if showPerformance && view3D.scene != nil && !view3D.flying {
                     // Me > Admin > Show performance: just above the bottom bar, between the corner buttons.
                     VStack {
                         Spacer()
@@ -1208,34 +1225,24 @@ struct ClubPicker: View {
     }
 }
 
-/// For the first second of the automatic fly-through on opening a hole: a light see-through layer with
-/// "Tap to stop flyby" in the middle, then it fades away (owner, 2026-12-14). A tap anywhere on it stops the flight.
-struct FlyStopOverlay: View {
-    let controller: Hole3DController
-    @State private var shown = false
+/// The only control while a fly-through plays (owner, change list 8): one big "Tap to stop flyby" button, centred at
+/// the top of the screen for the whole flight. Play hides every other button while it shows. It replaces the
+/// one-second see-through layer from change list 6.
+struct FlyStopButton: View {
+    var action: () -> Void
     var body: some View {
-        ZStack {
-            if shown {
-                Color.black.opacity(0.22).ignoresSafeArea()
-                Label("Tap to stop flyby", systemImage: "stop.fill")
-                    .font(.system(size: 18, weight: .heavy)).foregroundStyle(.black)
-                    .padding(.horizontal, 22).frame(height: 52)
-                    .background(MG.gold.opacity(0.92), in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: 1))
-            }
+        Button(action: action) {
+            Label("Tap to stop flyby", systemImage: "stop.fill")
+                .font(.system(size: 20, weight: .heavy)).foregroundStyle(.black)
+                .padding(.horizontal, 28).frame(minHeight: 58)
+                .background(MG.gold, in: Capsule())
+                .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+                .contentShape(Capsule())
         }
-        .contentShape(Rectangle())
-        .onTapGesture { controller.skipFly(); withAnimation(.easeOut(duration: 0.2)) { shown = false } }
-        .allowsHitTesting(shown)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Tap to stop flyby")
-        .task(id: controller.autoFlyAt) {
-            guard controller.autoFlyAt != nil, controller.flying else { return }
-            withAnimation(.easeIn(duration: 0.15)) { shown = true }
-            try? await Task.sleep(for: .seconds(1.2))
-            withAnimation(.easeOut(duration: 0.6)) { shown = false }
-        }
-        .onChange(of: controller.flying) { _, f in if !f { shown = false } }
+        .buttonStyle(.plain)
+        .tapSound(.click)
+        .accessibilityLabel("Stop the flyby")
+        .accessibilityHint("Goes to the whole hole")
     }
 }

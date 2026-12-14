@@ -38,7 +38,7 @@ struct RootView: View {
                 VStack(spacing: 0) {
                     content.frame(maxHeight: .infinity)
                     // Out of the way while slope mode fills the screen (owner, 2026-12-14): the green goes edge to edge.
-                    if !model.fullScreenSlope { tabBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                    if !model.fullScreenSlope && !model.fullScreenFly { tabBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
                 .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
                 .overlayPreferenceValue(TourTargetKey.self) { anchors in

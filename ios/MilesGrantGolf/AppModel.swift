@@ -18,6 +18,8 @@ final class AppModel {
     let liveActivity = LiveActivityController()
     /// Slope mode on the 3D green fills the screen: Play hides every panel and the tab bar (owner, 2026-12-14).
     var fullScreenSlope = false
+    /// The fly-through plays on a clean screen: Play hides every panel and the tab bar (owner, change list 8).
+    var fullScreenFly = false
     let widgets = WidgetBridge()
     /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
     @ObservationIgnored var usage = UsageLog()
