@@ -50,6 +50,7 @@ extension AppModel {
     func passwordSignedIn(email: String, password: String) async {
         PasswordVault.save(email: email, password: password)
         await refreshUser()
+        NotificationCenter.default.post(name: .mggSignedIn, object: nil)
         await attachRoundAfterSignIn()
         pushToWatch()
         await sendPushToken()

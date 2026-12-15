@@ -232,6 +232,7 @@ final class AppModel {
     func signedIn(callback: URL) async {
         if api.completeSignIn(callback: callback) {
             await refreshUser()
+            NotificationCenter.default.post(name: .mggSignedIn, object: nil)
             await attachRoundAfterSignIn()
             pushToWatch()
             await sendPushToken()

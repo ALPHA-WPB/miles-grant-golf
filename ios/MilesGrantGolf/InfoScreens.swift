@@ -268,4 +268,6 @@ struct LearnList: View {
 
 extension Notification.Name {
     static let mggStartTour = Notification.Name("mggStartTour")
+    /// A sign-in finished (any method): RootView opens Play (owner, change list 9).
+    static let mggSignedIn = Notification.Name("mggSignedIn")
 }
