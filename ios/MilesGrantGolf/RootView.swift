@@ -98,6 +98,21 @@ struct RootView: View {
                 Task { model.message = await FriendActions.handle(target, model: model) }
                 return
             }
+            // The sign-in callback (milesgrant://auth?token=…) normally comes back through the sign-in sheet. If iOS
+            // hands it to the app as an ordinary link instead, finish the sign-in here too (it then opens Play).
+            if url.scheme?.lowercased() == APIClient.callbackScheme, url.host?.lowercased() == "auth", !model.api.isSignedIn {
+                Task { await model.signedIn(callback: url) }
+                return
+            }
+            #if DEBUG
+            // Simulator checks only: milesgrant://debug-signin finishes a sign-in through the app's own path
+            // (model.signedIn), with the stand-in account from refreshUser.
+            if url.host == "debug-signin" {
+                UserDefaults.standard.set(true, forKey: "MGGDebugFakeUser")
+                Task { await model.signedIn(callback: URL(string: "milesgrant://auth?token=debug-token")!) }
+                return
+            }
+            #endif
             guard let link = DeepLink(url: url) else { return }
             switch link.tab {
             case 0: tab = .play; playPage = .hole
