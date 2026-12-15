@@ -29,6 +29,9 @@ struct RootView: View {
         Group {
             if model.user == nil && !guest && !model.api.isSignedIn {
                 AuthScreen(onGuest: { guest = true }, onHelp: { showHelp = true })
+                    // Whatever tab was open before signing out (often Me), the app comes back on Play after any
+                    // sign-in or Guest (owner, 2026-12-15: a real sign-in on 0.8 still landed on Me).
+                    .onAppear { tab = .play; playPage = .hole }
             } else if !seenHelp {
                 HelpScreen { seenHelp = true }
             } else if showDaily {
@@ -113,6 +116,9 @@ struct RootView: View {
         // (owner, change list 9).
         .onChange(of: model.user?.id) { was, now in if was == nil && now != nil { tab = .play; playPage = .hole } }
         .onChange(of: guest) { was, now in if !was && now { tab = .play; playPage = .hole } }
+        // Every finished sign-in (opening screen, Me, Face ID, email) says so directly, so Play never depends on
+        // SwiftUI noticing the account change (owner, 2026-12-15).
+        .onReceive(NotificationCenter.default.publisher(for: .mggSignedIn)) { _ in tab = .play; playPage = .hole }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
             let today = Date().formatted(.iso8601.year().month().day())
