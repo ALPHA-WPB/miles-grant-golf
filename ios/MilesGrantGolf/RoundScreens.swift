@@ -297,6 +297,9 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.8.1", changes: [
+            "Signing in always opens Play.",
+        ]),
         Note(version: "0.8", changes: [
             "Signing in or tapping Guest opens Play straight away.",
             "When a hole opens with its fly-through, no buttons show until the flyby ends or you stop it; then they fade in.",

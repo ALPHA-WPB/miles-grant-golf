@@ -205,6 +205,15 @@ final class AppModel {
 
     func refreshUser() async {
         guard api.isSignedIn else { user = nil; isAdmin = false; return }
+        #if DEBUG
+        // Simulator checks only (milesgrant://debug-signin): a stand-in account, so every sign-in path can be
+        // tested without a real password. Never in a release build.
+        if UserDefaults.standard.bool(forKey: "MGGDebugFakeUser") {
+            user = try? JSONDecoder().decode(User.self, from: Data(#"{"id":"debug-user","email":"tester@example.invalid","full_name":"Test Golfer","player_type":"member"}"#.utf8))
+            isAdmin = false; askPlayerType = false
+            return
+        }
+        #endif
         user = try? await api.me()
         // The server says who is an admin (is_admin on /api/me); an older server is asked the old way.
         if let flag = user?.is_admin { isAdmin = flag } else { isAdmin = await api.isAdmin() }
