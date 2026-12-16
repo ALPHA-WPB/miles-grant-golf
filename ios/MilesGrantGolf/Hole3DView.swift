@@ -305,6 +305,14 @@ final class Hole3DController {
         move(cam, to: pose.position, orientation: pose.orientation, duration: duration)
     }
 
+    /// Reset view (change list 10): back to the hole's normal view at the current angle, whatever the fingers did.
+    func resetView() {
+        glideTask?.cancel(); gliding = false
+        AppModel.shared.usageEvent("reset_view", hole: AppModel.shared.currentHole)
+        endView(goBack: false)
+        holeView(duration: 0.6)
+    }
+
     func cycleAngle() {
         angle = Angle(rawValue: (angle.rawValue + 1) % Angle.allCases.count) ?? .std
         AppModel.shared.usageEvent("angle", hole: AppModel.shared.currentHole)
@@ -1121,6 +1129,12 @@ struct Hole3DControls<Accessory: View>: View {
                 }
                 .accessibilityLabel(controller.flying ? "Stop the fly-over" : "Replay the fly-over")
                 .tourTarget("fly")
+                square { controller.resetView() } content: {
+                    Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .bold))
+                    MGLabel(text: "Reset", color: MG.cream, size: 8)
+                }
+                .accessibilityLabel("Reset view")
+                .tourTarget("reset")
             }
             .opacity(dimmed ? 0.35 : 1)
             .allowsHitTesting(!dimmed)

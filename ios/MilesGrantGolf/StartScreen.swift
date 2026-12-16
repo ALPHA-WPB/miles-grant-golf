@@ -13,7 +13,7 @@ struct StartScreen: View {
         let pinYards = model.location.coordinate.map { Int(Geo.yards($0, hole.green).rounded()) }
         ScrollView {
             VStack(spacing: 14) {
-                Text("MILES GRANT · UNOFFICIAL GOLF COMPANION").font(.system(size: 13, weight: .bold)).tracking(1.2)
+                Text("MG GOLF · UNOFFICIAL GOLF COMPANION").font(.system(size: 13, weight: .bold)).tracking(1.2)
                     .foregroundStyle(MG.gold).multilineTextAlignment(.center)
                 Text("Which hole are you\nstarting on?").font(MG.title(32)).foregroundStyle(MG.cream).multilineTextAlignment(.center)
                 if let alert = model.lightningAlert { LightningBanner(alert: alert) }

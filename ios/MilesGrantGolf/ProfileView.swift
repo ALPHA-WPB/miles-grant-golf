@@ -8,6 +8,7 @@ struct MeSettingsView: View {
     @AppStorage("clubTracking") private var clubTracking = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
+    @AppStorage(ClubSuggest.key) private var clubSuggestOn = true
     @Environment(AppModel.self) private var model
     @State private var account = AccountSettings()
     @State private var handicapText = ""
@@ -67,6 +68,12 @@ struct MeSettingsView: View {
                 }
                 Section {
                     Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle("Club suggestions", isOn: $clubSuggestOn).tint(MG.gold)
+                            .onChange(of: clubSuggestOn) { _, _ in UserDefaults.standard.set(true, forKey: ClubSuggest.askedKey) }
+                        Text("Suggests a club for the distance you have left, under To pin and after Tap at ball. Off in Tournament mode.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    NavigationLink("Club distances") { ClubDistancesView() }
                     Toggle("Green slope near the green", isOn: $slopeAuto).tint(MG.gold)
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle("Play fly-through when a hole opens", isOn: $autoFly).tint(MG.gold)
@@ -91,7 +98,7 @@ struct MeSettingsView: View {
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("Club tracking asks which club you hit after each measured shot, then suggests a club for the distance you have left. Green slope shows an approximate slope map when you're within about 40 yards of the green. Tournament mode hides plays-like distances and club suggestions, for events that don't allow them. Green slope stays available." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
+                    Text("Club tracking asks which club you hit after each measured shot; after 3 shots with a club, suggestions use your real distance for it. Club distances sets your yardage for each club. Green slope shows an approximate slope map when you're within about 40 yards of the green. Tournament mode hides plays-like distances and club suggestions, for events that don't allow them. Green slope stays available." + (model.user != nil ? " Weather alerts only come while you're playing a round." : ""))
                 }
                 Section {
                     Text("Unofficial app. Not affiliated with Miles Grant Country Club.")

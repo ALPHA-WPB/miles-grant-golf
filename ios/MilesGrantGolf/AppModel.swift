@@ -93,6 +93,12 @@ final class AppModel {
     var shotFlash: ShotFlashInfo?
     /// Which of this hole's shots is waiting for a club (club tracking), shown after the shot card closes.
     var clubPickIndex: Int?
+    /// The club suggested where the shot being picked for was hit from: pre-selected in the club pick (change list 10).
+    var clubPickSuggested: Club?
+    /// The club suggested at the spot the current shot starts from ("Tap before swing" / the last "Tap at ball").
+    var shotFromSuggested: Club?
+    /// Ask once, after the first drive, whether club suggestions should be on (change list 10).
+    var askClubSuggest = false
     /// "Sign in to save this round and your stats" (guests, after 4-5 holes; once a round).
     var askSaveRound = false
     /// Sent with the push token: weather alerts go only to phones in a round.

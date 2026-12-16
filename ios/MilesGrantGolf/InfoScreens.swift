@@ -270,4 +270,6 @@ extension Notification.Name {
     static let mggStartTour = Notification.Name("mggStartTour")
     /// A sign-in finished (any method): RootView opens Play (owner, change list 9).
     static let mggSignedIn = Notification.Name("mggSignedIn")
+    /// More or Me: show the opening screen, staying signed in (change list 10).
+    static let mggShowOpening = Notification.Name("mggShowOpening")
 }

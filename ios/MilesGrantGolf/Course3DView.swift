@@ -202,11 +202,23 @@ final class FrameStats: NSObject, SCNSceneRendererDelegate, @unchecked Sendable 
         if let b = bounds { p.y = min(p.y, g + b.maxAbove) }
         // Only when it actually crosses a limit: rewriting it every frame from the render thread fought the
         // finger's own moves on the main thread (owner's P1, stutter while panning).
-        if simd_distance(p, q) > 0.01 { cam.simdWorldPosition = p }
         let f = cam.simdWorldFront, u = cam.simdWorldUp
-        guard u.y < -0.05 || f.y > 0.35 || f.y < -0.9995 else { return }
+        // Never lose the hole (change list 10): where the middle of the screen meets the ground stays over this hole,
+        // so a pan or pinch can't leave you looking at empty ground far away.
+        if let b = bounds, f.y < -0.05 {
+            let t = (p.y - g) / -f.y
+            let look = SIMD2(p.x + f.x * t, p.z + f.z * t)
+            // The look point keeps closer than the camera may: within 90 m of the tee-to-green box (bounds add 250).
+            let inset: Float = 160
+            let inside = SIMD2(min(max(look.x, b.minX + inset), b.maxX - inset), min(max(look.y, b.minZ + inset), b.maxZ - inset))
+            p.x += inside.x - look.x; p.z += inside.y - look.y
+        }
+        if simd_distance(p, q) > 0.01 { cam.simdWorldPosition = p }
+        // High up, always look down at the ground a little (no sky-only view); near the ground you may look level.
+        let maxUp: Float = p.y - g > 25 ? -0.12 : 0.35
+        guard u.y < -0.05 || f.y > maxUp || f.y < -0.9995 else { return }
         var nf = f
-        nf.y = min(max(nf.y, -0.985), 0.35)
+        nf.y = min(max(nf.y, -0.985), maxUp)
         if simd_length(SIMD2(nf.x, nf.z)) < 0.001 { nf.x = -u.x; nf.z = -u.z }
         cam.simdLook(at: p + simd_normalize(nf), up: SIMD3(0, 1, 0), localFront: SIMD3(0, 0, -1))
     }

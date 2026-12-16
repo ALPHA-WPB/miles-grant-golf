@@ -8,6 +8,7 @@ struct ProfileView: View {
     @State private var editing = false
     @AppStorage(AppMode.key) private var appMode = "pro"
     @AppStorage("tournamentMode") private var tournamentMode = false
+    @AppStorage(ClubSuggest.key) private var clubSuggestOn = true
     @State private var confirmDelete = false
     @State private var deleting = false
     @State private var deleteProblem: String?
@@ -54,6 +55,12 @@ struct ProfileView: View {
                             .tapSound(.click)
                         }
                     }
+                    // Back to the opening screen, staying signed in (change list 10).
+                    Button { NotificationCenter.default.post(name: .mggShowOpening, object: nil) } label: {
+                        Label("Opening screen", systemImage: "house.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(MG.cream)
+                            .frame(maxWidth: .infinity).frame(height: 52).mgCard(radius: 14)
+                    }
+                    .tapSound(.click)
                     if model.user != nil {
                         Button { Task { await model.signOut() } } label: {
                             Text("Sign out").font(.system(size: 18, weight: .bold)).foregroundStyle(MG.cream)
@@ -104,6 +111,12 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(isOn: $tournamentMode) { Text("Tournament mode").font(.headline).foregroundStyle(MG.cream) }.tint(MG.gold)
             Text(TournamentInfo.text).font(.subheadline).foregroundStyle(MG.cream.opacity(0.85))
+            Divider().overlay(MG.cream.opacity(0.2))
+            // Club suggestions on/off in the profile too (change list 10).
+            Toggle(isOn: Binding(get: { clubSuggestOn }, set: { clubSuggestOn = $0; UserDefaults.standard.set(true, forKey: ClubSuggest.askedKey) })) {
+                Text("Club suggestions").font(.headline).foregroundStyle(MG.cream)
+            }.tint(MG.gold)
+            Text("A club for the distance you have left. Set your yardages in Settings > Club distances.").font(.subheadline).foregroundStyle(MG.cream.opacity(0.85))
         }
         .padding(16).mgCard()
     }

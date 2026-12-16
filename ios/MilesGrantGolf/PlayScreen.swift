@@ -32,6 +32,7 @@ struct PlayScreen: View {
     @State private var showPinRequest = false
     @AppStorage("slopeAuto") private var slopeAuto = true
     @AppStorage("tournamentMode") private var tournamentMode = false
+    @AppStorage(ClubSuggest.key) private var clubSuggestOn = true
     @State private var slopeOn = Self.debugSlope
     /// Simulator checks only: `-MGGSlope YES` opens Play with slope mode on.
     #if DEBUG
@@ -141,7 +142,7 @@ struct PlayScreen: View {
                     .zIndex(5)
             }
             if model.clubPickIndex != nil, model.shotFlash == nil {
-                ClubPicker { model.setClub($0) }
+                ClubPicker(suggested: model.clubPickSuggested) { model.setClub($0) }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(5)
             }
@@ -225,6 +226,14 @@ struct PlayScreen: View {
             Button("Not now", role: .cancel) { UserDefaults.standard.set(true, forKey: "clubAsked") }
         } message: {
             Text("After each measured shot you can tap the club you hit. The app then suggests a club for the distance you have left. You can change this on the Me tab.")
+        }
+        // After the first drive (change list 10): club suggestions on or off, asked once, after any club pick.
+        .alert("Club suggestions?", isPresented: Binding(get: { model.askClubSuggest && model.clubPickIndex == nil },
+                                                         set: { if !$0 { model.askClubSuggest = false } })) {
+            Button("Turn on") { clubSuggestOn = true; UserDefaults.standard.set(true, forKey: ClubSuggest.askedKey) }
+            Button("Turn off") { clubSuggestOn = false; UserDefaults.standard.set(true, forKey: ClubSuggest.askedKey) }
+        } message: {
+            Text("Would you like club suggestions on or off? The app suggests a club for the distance you have left, shown under To pin and said after Tap at ball.\n\nSet your own yardage for each club in Me > Settings > Club distances. You can turn suggestions on or off there any time.")
         }
         .onReceive(NotificationCenter.default.publisher(for: .mggTourAction)) { n in
             tourAction(n.object as? String ?? "none", hole: model.hole)
@@ -450,11 +459,6 @@ struct PlayScreen: View {
                         .tapSound(.click)
                         .tourTarget("pinrequest")
                     }
-                    if !tournamentMode, let toPin = model.yardsToPin, let c = ClubLog.suggest(for: toPin) {
-                        Text("Your \(c.club.label) ≈ \(Dist.text(c.typical))").font(.system(size: 13, weight: .heavy)).foregroundStyle(MG.cream)
-                            .padding(.horizontal, 10).padding(.vertical, 5).mgPanel(radius: 12)
-                            .accessibilityLabel("Suggested club: your \(c.club.label), about \(c.typical) yards")
-                    }
                 }
                 .frame(maxWidth: .infinity)
                 edgeStrip
@@ -543,6 +547,19 @@ struct PlayScreen: View {
                     .popover(isPresented: $showPlaysLike) { PlaysLikeDetail(p: p).presentationCompactAdaptation(.popover) }
                     .accessibilityLabel("Plays like \(p.yards) yards. Tap for the breakdown")
                     .tourTarget("playslike")
+                }
+                // Club suggestion (change list 10), like the Watch: always shown, updates as you walk.
+                if clubSuggestOn, !tournamentMode, let c = model.clubSuggestionHere {
+                    VStack(spacing: 0) {
+                        Text("Suggested").font(.system(size: 9, weight: .heavy)).foregroundStyle(MG.mist).textCase(.uppercase)
+                        Text(c.label).font(.system(size: 16, weight: .heavy)).foregroundStyle(MG.cream)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(MG.gold.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Suggested club: \(c.spokenName)")
+                    .tourTarget("clubsuggest")
                 }
                 if let age = model.pinAge {
                     Text("Pin \(age)").font(.system(size: 10, weight: .bold)).foregroundStyle(MG.mist.opacity(0.7))
@@ -1213,6 +1230,8 @@ struct RangefinderBadge: View {
 
 /// Quick club picker after TAP AT BALL (club tracking on).
 struct ClubPicker: View {
+    /// The suggested club for this shot, shown picked out (change list 10).
+    var suggested: Club? = nil
     var onPick: (Club?) -> Void
     private let cols = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
     var body: some View {
@@ -1220,16 +1239,24 @@ struct ClubPicker: View {
             Spacer()
             VStack(spacing: 12) {
                 Text("Which club?").font(.system(size: 20, weight: .heavy)).foregroundStyle(MG.cream)
+                if let s = suggested {
+                    Text("Suggested: \(s.label)").font(.system(size: 14, weight: .bold)).foregroundStyle(MG.mist)
+                }
                 LazyVGrid(columns: cols, spacing: 8) {
                     ForEach(ClubLog.picker) { c in
+                        let pick = c == suggested
                         Button { onPick(c) } label: {
                             Text(c == .driver ? "Dr" : c == .hybrid ? "Hy" : c == .putter ? "Putt" : c.label)
-                                .font(.system(size: 17, weight: .heavy)).foregroundStyle(.black)
+                                .font(.system(size: 17, weight: .heavy)).foregroundStyle(pick ? MG.deep : .black)
                                 .frame(maxWidth: .infinity).frame(height: 46)
-                                .background(MG.gold, in: RoundedRectangle(cornerRadius: 10))
+                                .background(pick ? MG.cream : MG.gold, in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(pick ? .white : .clear, lineWidth: 3))
+                                .overlay(alignment: .topTrailing) {
+                                    if pick { Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(.green).offset(x: 4, y: -4) }
+                                }
                         }
                         .tapSound(.click)
-                        .accessibilityLabel(c.label)
+                        .accessibilityLabel(pick ? "\(c.label), suggested" : c.label)
                     }
                 }
                 Button("Skip") { onPick(nil) }.font(.system(size: 16, weight: .bold)).foregroundStyle(MG.mist)
