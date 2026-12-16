@@ -696,7 +696,10 @@ for z in range(13, 18):
     x1t, y1t = [int(v) for v in tile_xy_z(TS, TE, z)]
     for tx in range(x0t, x1t + 1):
         for ty in range(y0t, y1t + 1):
-            ii, jj = np.meshgrid(np.arange(256) + 0.5, np.arange(256) + 0.5)
+            # MapLibre's terrain shader (get_elevation) takes texel i of a tile as the height AT i/256 of the tile,
+            # the pixel's north-west corner, and blends linearly to texel i + 1; so each texel is sampled at that
+            # corner, not at the pixel's centre (which drew everything half a pixel, 0.53 m at z17, west and north)
+            ii, jj = np.meshgrid(np.arange(256, dtype=np.float64), np.arange(256, dtype=np.float64))
             lng = (tx + ii / 256) / n * 360 - 180
             lat = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (ty + jj / 256) / n))))
             px_ = (lng - TW) / (TE - TW) * dw - 0.5
