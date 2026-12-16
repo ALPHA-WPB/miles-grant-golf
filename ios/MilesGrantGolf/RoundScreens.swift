@@ -21,7 +21,7 @@ struct RoundCompleteScreen: View {
             VStack(spacing: 14) {
                 Text("🏁").font(.system(size: 40))
                 Text("Round Complete").font(MG.title(30)).foregroundStyle(MG.goldSoft)
-                Text("\(label) · Miles Grant").font(.system(size: 14)).foregroundStyle(MG.muted)
+                Text("\(label) · MG GOLF").font(.system(size: 14)).foregroundStyle(MG.muted)
                 VStack(spacing: 6) {
                     Text("\(total)").font(.system(size: 56, weight: .bold)).foregroundStyle(MG.cream)
                     Text("Total score · Par \(par)").font(.system(size: 14)).foregroundStyle(MG.muted)

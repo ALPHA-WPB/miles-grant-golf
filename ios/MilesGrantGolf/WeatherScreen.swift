@@ -14,7 +14,7 @@ struct WeatherScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Text("Weather at Miles Grant").font(MG.title(26)).foregroundStyle(MG.cream).padding(.top, 8)
+                Text("Weather at the course").font(MG.title(26)).foregroundStyle(MG.cream).padding(.top, 8)
                 if let w = model.weather {
                     nowCard(w)
                     rainCard(w)
@@ -413,7 +413,7 @@ final class RadarLoop {
             g.setLineWidth(2)
             g.fillEllipse(in: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14))
             g.strokeEllipse(in: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14))
-            let label = "Miles Grant" as NSString
+            let label = "MG GOLF" as NSString
             label.draw(at: CGPoint(x: p.x + 10, y: p.y - 9), withAttributes: [
                 .font: UIFont.systemFont(ofSize: 13, weight: .heavy), .foregroundColor: UIColor.white,
                 .strokeColor: UIColor.black, .strokeWidth: -3])

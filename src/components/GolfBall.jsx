@@ -46,7 +46,7 @@ export default function GolfBall({ size = 100, style, logo = true }) {
       {/* printed logo, slightly worn into the dimples */}
       {logo && <g style={{ mixBlendMode: "multiply" }}>
         <text x="0" y="-14" textAnchor="middle" fontFamily="'Playfair Display', Georgia, serif" fontStyle="italic"
-          fontWeight="700" fontSize="27" fill="#0f3b22" textLength="128" lengthAdjust="spacingAndGlyphs">Miles Grant</text>
+          fontWeight="700" fontSize="27" fill="#0f3b22" textLength="128" lengthAdjust="spacingAndGlyphs">MG GOLF</text>
         <line x1="-46" y1="-4" x2="46" y2="-4" stroke="#b8932f" strokeWidth="2.2" />
         <text x="0" y="40" textAnchor="middle" fontFamily="'Inter', Arial, sans-serif" fontWeight="800"
           fontSize="40" fill="#c0262d" letterSpacing="1">1972</text>

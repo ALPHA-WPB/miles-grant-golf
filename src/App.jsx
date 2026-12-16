@@ -1344,7 +1344,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
         <style>{css}</style>
         {gpsUi}
         <div style={{flex:1, overflowY:"auto", padding:"max(env(safe-area-inset-top),14px) 16px 16px", background:"#0a1c12", textAlign:"center"}}>
-          <p style={{fontSize:13, color:"#d4af37", letterSpacing:"0.1em", textTransform:"uppercase", fontWeight:700}}>Miles Grant · Unofficial Golf Companion</p>
+          <p style={{fontSize:13, color:"#d4af37", letterSpacing:"0.1em", textTransform:"uppercase", fontWeight:700}}>MG GOLF · Unofficial Golf Companion</p>
           <h1 style={{fontFamily:"'Playfair Display',serif", fontSize:30, color:"#f0ead6", lineHeight:1.15, margin:"6px 0 12px"}}>Which hole are you<br/>starting on?</h1>
 
           <div className="start-card">
@@ -1667,7 +1667,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
             <p style={{fontSize:36, marginBottom:8}}>🏁</p>
             <h2 style={{fontFamily:"'Playfair Display',serif", fontSize:28, color:"#c9a84c", marginBottom:4}}>Round Complete</h2>
             <p style={{fontSize:13, color:"#7a9e84"}}>
-              {label.text} · Miles Grant CC
+              {label.text} · MG GOLF
             </p>
           </div>
 
@@ -1779,7 +1779,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
       <div style={{padding:"1rem 1rem 5rem", maxWidth:420, margin:"0 auto"}}>
         <div style={{textAlign:"center", padding:"1.2rem 0 1rem"}}>
           <h2 style={{fontFamily:"'Playfair Display',serif", fontSize:22, color:"#c9a84c"}}>Scorecard</h2>
-          <p style={{fontSize:15, color:"#7a9e84"}}>Miles Grant CC · 18 Holes · Par {totalPar()}</p>
+          <p style={{fontSize:15, color:"#7a9e84"}}>MG GOLF · 18 Holes · Par {totalPar()}</p>
         </div>
         {[{label:"Front Nine", start:0, end:9}, {label:"Back Nine", start:9, end:18}].filter(({start,end}) => start < roundEnd && end > roundStart).map(({label,start,end}) => (
           <div key={label} style={{marginBottom:10}}>

@@ -94,7 +94,7 @@ struct ProfileView: View {
                 }
                 Button("Keep my account", role: .cancel) {}
             } message: {
-                Text("This fully deletes your Miles Grant Golf account and ALL of its data: your rounds, scores, shots, friends and settings. It can't be undone.")
+                Text("This fully deletes your MG GOLF account and ALL of its data: your rounds, scores, shots, friends and settings. It can't be undone.")
             }
         }
     }

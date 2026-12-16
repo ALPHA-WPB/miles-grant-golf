@@ -289,8 +289,8 @@ public struct RoundWidgetView: View {
         case (.start, .accessoryCircular):
             ZStack { AccessoryWidgetBackground(); Image(systemName: "flag.fill").font(.system(size: 22, weight: .bold)).widgetAccentable() }
         case (.start, .accessoryRectangular):
-            rectangular(icon: "flag.fill", title: "Miles Grant", line: "Start a round", detail: "Yardages and scoring")
-        case (.start, .accessoryInline): inline(icon: "flag.fill", "Miles Grant Golf")
+            rectangular(icon: "flag.fill", title: "MG GOLF", line: "Start a round", detail: "Yardages and scoring")
+        case (.start, .accessoryInline): inline(icon: "flag.fill", "MG GOLF")
         case (.start, .systemSmall): startSmall
         case (.start, _): startMedium
         }
@@ -478,7 +478,7 @@ public struct RoundWidgetView: View {
         case .recap(let last, let spot):
             [last.map { "Last round \($0.gross), \($0.toParText == "E" ? "even" : $0.toParText)" },
              spot.map { "Leaderboard rank \($0.rank) of \($0.of)" }].compactMap { $0 }.joined(separator: ". ")
-        case .start: "Miles Grant Golf. Start a round."
+        case .start: "MG GOLF. Start a round."
         }
     }
 }

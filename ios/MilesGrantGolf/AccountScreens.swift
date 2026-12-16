@@ -168,12 +168,12 @@ struct EmailSignInView: View {
     }
 }
 
-/// "Are you a Miles Grant member or a guest?" Two big buttons; one must be picked.
+/// "Are you a club member or a guest?" Two big buttons; one must be picked.
 struct PlayerTypePicker: View {
     @Binding var selection: PlayerType?
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Are you a Miles Grant member or a guest?").font(.subheadline.bold())
+            Text("Are you a club member or a guest?").font(.subheadline.bold())
             HStack(spacing: 10) {
                 ForEach(PlayerType.allCases, id: \.self) { t in
                     Button { selection = t } label: {

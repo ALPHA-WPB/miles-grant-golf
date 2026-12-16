@@ -14,7 +14,7 @@ import { postUsage, adminHeatmap, adminMembers } from './usage.js';
 import { postDiagnostics, adminDiagnostics, deleteAccountDiagnostics } from './diagnostics.js';
 import { adminStats, adminMessages, adminPinRequests, notifyAdmins, maybeSendDigest } from './admin.js';
 
-const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
+const ALERT_FROM = 'MG GOLF <alerts@milesgrant.golf>';
 
 function signupAlert(env) {
   return async user => {
@@ -24,8 +24,8 @@ function signupAlert(env) {
       from: ALERT_FROM,
       to: env.ADMIN_EMAIL,
       subject: `New member: ${user.full_name}`,
-      text: `A new member signed up for Miles Grant Golf.\n\nName: ${user.full_name}\nEmail: ${user.email}\nWhen: ${when}`,
-      html: `<p>A new member signed up for <strong>Miles Grant Golf</strong>.</p>
+      text: `A new member signed up for MG GOLF.\n\nName: ${user.full_name}\nEmail: ${user.email}\nWhen: ${when}`,
+      html: `<p>A new member signed up for <strong>MG GOLF</strong>.</p>
 <table style="border-collapse:collapse;font-family:sans-serif">
 <tr><td style="padding:4px 12px 4px 0;color:#666">Name</td><td>${escapeHtml(user.full_name)}</td></tr>
 <tr><td style="padding:4px 12px 4px 0;color:#666">Email</td><td>${escapeHtml(user.email)}</td></tr>

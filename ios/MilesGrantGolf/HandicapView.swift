@@ -41,7 +41,7 @@ struct HandicapView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("How it works").font(.headline).foregroundStyle(MG.cream)
                     Text("Worked out the World Handicap System way from your most recent 20 scores: each hole counts at most a double bogey plus your strokes, then the average of your best scores. Two nines count as one round.")
-                    Text("Unofficial. The app doesn't have Miles Grant's course rating and slope yet, so it uses par and a slope of 113. An official index comes from posting scores with GHIN.")
+                    Text("Unofficial. The app doesn't have the course's rating and slope yet, so it uses par and a slope of 113. An official index comes from posting scores with GHIN.")
                         .foregroundStyle(MG.mist)
                     Link(destination: URL(string: "https://www.ghin.com")!) {
                         Label("Post official scores at GHIN", systemImage: "arrow.up.right.square").font(.headline).foregroundStyle(MG.gold)

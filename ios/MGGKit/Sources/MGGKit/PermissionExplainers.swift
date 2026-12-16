@@ -46,15 +46,15 @@ public enum WatchPermission: String, CaseIterable, Codable, Sendable, Identifiab
     public var what: String {
         switch self {
         case .location:
-            "Miles Grant uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps."
+            "MG GOLF uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps."
         case .health:
-            "Miles Grant runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app."
+            "MG GOLF runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app."
         case .motion:
-            "Miles Grant can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round."
+            "MG GOLF can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round."
         case .microphone:
-            "Miles Grant can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded."
+            "MG GOLF can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded."
         case .notifications:
-            "Miles Grant can tap your wrist when lightning is near the course, even when the app isn't on screen."
+            "MG GOLF can tap your wrist when lightning is near the course, even when the app isn't on screen."
         }
     }
 
@@ -64,7 +64,7 @@ public enum WatchPermission: String, CaseIterable, Codable, Sendable, Identifiab
         case .microphone:
             "The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations."
         case .location:
-            "Your location stays on your watch and phone. Only your scores go to the Miles Grant website."
+            "Your location stays on your watch and phone. Only your scores go to the MG GOLF website."
         default:
             nil
         }

@@ -153,7 +153,7 @@ struct RootView: View {
         } message: {
             Text("Hole \(model.currentHole), \(model.scores.count) \(model.scores.count == 1 ? "hole" : "holes") scored. Starting a new round saves this one to your history.")
         }
-        .alert("Miles Grant Golf", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
+        .alert("MG GOLF", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") { model.message = nil }
         } message: {
             Text(model.message ?? "")

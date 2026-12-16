@@ -94,7 +94,7 @@ struct MyGolfCodeView: View {
                     BigActionButton(title: "Add nearby", icon: "wave.3.right.circle.fill") { nearby = true }
                     if let code, let url = URL(string: code.url) {
                         ShareLink(item: url, subject: Text("Golf with me on MG GOLF"),
-                                  message: Text("Add me as a friend on MG GOLF (Miles Grant): ")) {
+                                  message: Text("Add me as a friend on MG GOLF: ")) {
                             Label("Text an invite", systemImage: "message.fill").font(.headline).foregroundStyle(MG.gold)
                         }
                         .padding(.top, 4)
@@ -510,7 +510,7 @@ struct FriendsHome: View {
                 }
                 .tapSound(.click)
                 if let code, let url = URL(string: code.url) {
-                    ShareLink(item: url, subject: Text("Golf with me on MG GOLF"), message: Text("Add me as a friend on MG GOLF (Miles Grant): ")) {
+                    ShareLink(item: url, subject: Text("Golf with me on MG GOLF"), message: Text("Add me as a friend on MG GOLF: ")) {
                         Label("Text an invite", systemImage: "message.fill").font(.headline).foregroundStyle(MG.gold)
                     }
                     .padding(.top, 6)

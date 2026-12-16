@@ -22,7 +22,7 @@ enum RoundPDF {
             holePages.append((row, hole, photo, spots))
         }
         let day = r.round.finishedAt.formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Miles Grant round \(day).pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("MG GOLF round \(day).pdf")
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }
         func page(_ v: some View) {
@@ -74,7 +74,7 @@ struct HoleReportPage: View {
                 .font(.system(size: 12, weight: .semibold)).foregroundStyle(ink)
             if let p = row.putts { Text("Putts: \(p)").font(.system(size: 12)).foregroundStyle(ink) }
             Spacer(minLength: 0)
-            Text("MG GOLF · Miles Grant").font(.system(size: 8)).foregroundStyle(.gray)
+            Text("MG GOLF").font(.system(size: 8)).foregroundStyle(.gray)
         }
         .padding(36)
         .background(Color.white)

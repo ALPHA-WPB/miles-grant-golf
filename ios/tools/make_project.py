@@ -76,7 +76,7 @@ proj_rel = {**common_proj, "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym", "ENABL
             "VALIDATE_PRODUCT": "YES", "MTL_ENABLE_DEBUG_INFO": "NO"}
 
 location_text = "Shows your distance to the green and the hazards on each hole."
-watch_location_text = "Miles Grant uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone."
+watch_location_text = "MG GOLF uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone."
 ios = {
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
     "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
@@ -90,7 +90,7 @@ ios = {
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/iOS-Info.plist",  # branded launch screen (white + ball logo)
-    "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
+    "INFOPLIST_KEY_CFBundleDisplayName": "MG GOLF",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.sports",
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": location_text,
     "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",  # round in progress on the Lock Screen
@@ -119,16 +119,16 @@ watch = {
     "DEVELOPMENT_TEAM": DEVELOPMENT_TEAM,
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
+    "INFOPLIST_KEY_CFBundleDisplayName": "MG GOLF",
     # Same plain words as the Watch's explainer screens (MGGKit PermissionExplainers.swift) and the privacy policy.
     "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": watch_location_text,
-    "INFOPLIST_KEY_NSMicrophoneUsageDescription": "Miles Grant can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.",
-    "INFOPLIST_KEY_NSMotionUsageDescription": "Miles Grant can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.",
+    "INFOPLIST_KEY_NSMicrophoneUsageDescription": "MG GOLF can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.",
+    "INFOPLIST_KEY_NSMotionUsageDescription": "MG GOLF can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.",
     # A round runs as a golf workout (HealthKit entitlement in Config/Watch.entitlements; WKBackgroundModes
     # workout-processing in Config/Watch-Info.plist) so GPS and swing counting keep going with the wrist down.
     "INFOPLIST_FILE": "Config/Watch-Info.plist",
-    "INFOPLIST_KEY_NSHealthShareUsageDescription": "Miles Grant shows your heart rate, calories and steps during your round.",
-    "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "Miles Grant runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.",
+    "INFOPLIST_KEY_NSHealthShareUsageDescription": "MG GOLF shows your heart rate, calories and steps during your round.",
+    "INFOPLIST_KEY_NSHealthUpdateUsageDescription": "MG GOLF runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.",
     "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown",
     "INFOPLIST_KEY_WKCompanionAppBundleIdentifier": BUNDLE_ID,
     "INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp": "NO",
@@ -152,7 +152,7 @@ widget = {
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/WatchWidgets-Info.plist",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
+    "INFOPLIST_KEY_CFBundleDisplayName": "MG GOLF",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"],
     "MARKETING_VERSION": VERSION,
     "PRODUCT_BUNDLE_IDENTIFIER": BUNDLE_ID + ".watchkitapp.widgets",
@@ -174,7 +174,7 @@ live_activity = {
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/iOSWidgets-Info.plist",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Miles Grant",
+    "INFOPLIST_KEY_CFBundleDisplayName": "MG GOLF",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"],
     "MARKETING_VERSION": VERSION,
     "PRODUCT_BUNDLE_IDENTIFIER": BUNDLE_ID + ".widgets",

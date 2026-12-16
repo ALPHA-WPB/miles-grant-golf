@@ -93,7 +93,7 @@ function finish(token, state) {
 function loginFailed(message) {
   return new Response(
     `<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:sans-serif;background:#0a1c12;color:#f0ead6;padding:2rem">` +
-    `<h2>Sign-in didn't finish</h2><p>${escapeHtml(message)}</p><p><a style="color:#d4af37" href="/">Back to Miles Grant Golf</a></p>`,
+    `<h2>Sign-in didn't finish</h2><p>${escapeHtml(message)}</p><p><a style="color:#d4af37" href="/">Back to MG GOLF</a></p>`,
     { status: 400, headers: { 'content-type': 'text/html; charset=utf-8' } }
   );
 }

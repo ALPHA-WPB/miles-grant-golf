@@ -127,7 +127,7 @@ function EmailSignIn({ onBack, onDone, playDriver }) {
         await api('/api/auth/password/reset-request', { method: 'POST', body: { email } });
         setMode('reset'); setMsg('If that email has an account, a 6-digit code is on its way.');
       } else if (mode === 'register' && !playerType) {
-        setMsg('Are you a Miles Grant member or a guest?');
+        setMsg('Are you a club member or a guest?');
       } else {
         const path = mode === 'register' ? 'register' : mode === 'reset' ? 'reset' : 'login';
         const body = mode === 'register' ? { email, password, name, playerType } : mode === 'reset' ? { email, code, password } : { email, password };

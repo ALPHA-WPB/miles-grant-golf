@@ -1039,7 +1039,7 @@ struct GolfBallView: View {
             }
             if logo {
                 let k = R / 100
-                ctx.draw(Text("Miles Grant").font(.system(size: 27 * k, weight: .bold, design: .serif).italic())
+                ctx.draw(Text("MG GOLF").font(.system(size: 27 * k, weight: .bold, design: .serif).italic())
                             .foregroundColor(Color(red: 0.059, green: 0.231, blue: 0.133)),
                          at: CGPoint(x: c.x, y: c.y - 24 * k))
                 var line = Path(); line.move(to: CGPoint(x: c.x - 46 * k, y: c.y - 4 * k)); line.addLine(to: CGPoint(x: c.x + 46 * k, y: c.y - 4 * k))
