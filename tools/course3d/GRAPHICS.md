@@ -256,6 +256,12 @@ Hole 1 steps: [x] 1 trees  [x] 2 grass  [x] 3 tees  [x] 4 green  [x] 5 fairway a
 drawn terrain sits half a tile pixel, 0.53 m, west and north of where build.py measured it, see run 164's log line). NEXT RUN: hole 1,
 step 6: fix that shift in build.py's tile writer (needs the Python tools and a full build.py run; check a greenside bunker's hollow against
 its outline before and after), then decide step 6 closed, tick hole 1 and start hole 18.
+Step 6 closed 2026-12-16, run 165, HOLE 1 (HEADLESS VIEWER): the half-pixel shift is fixed (5213c87, version 3.173): build.py samples
+every terrain-tile texel at the pixel's corner, as MapLibre's shader reads it. Measured against the app's 3 m grid: the drawn ground was
+0.54 m west / 0.52 m north of the measurement on holes 1 and 18, now 0.00 / 0.00. Triangles unchanged (hole 1 2,508,541 HIGH).
+**HOLE 1, STEP 6 (TERRAIN) DONE. HOLE 1 IS COMPLETE** (steps 1-6 all done and judged on hole 1). Hole 1 steps: [x] 1 trees  [x] 2 grass
+[x] 3 tees  [x] 4 green  [x] 5 fairway and bunkers  [x] 6 terrain. NEXT RUN: hole 18, step 1 (the shared tree model judged from hole 18's
+tee, fairway and green cameras; then its steps 2-6, re-tracing hole 18's tees, green and fairway at zoom 20 in steps 3-5).
 **Phone crash, 2026-11-26 (owner's screen recording, iPhone, hole 1, GFX HIGH):** Safari killed the page twice within seconds of
 the hole opening ("A problem repeatedly occurred"), and round-resume reopened the same 3D hole, so the app was stuck. Fix shipped
 the same day: (1) crash guard in App.jsx (`mg_3d_live` mark; a start-up that finds it steps down HIGH -> LOW -> satellite map);
@@ -278,7 +284,7 @@ hole 18 (the other par 5), then the par 4s (4, 6, 9, 10, 14, 17), then the par 3
 for THAT hole and checked on that hole: its tees, green, fairway and bunkers re-traced at zoom 20; the shared tree and grass
 upgrades (steps 1-2 are shared models, so they help every hole) judged from that hole's tee, fairway and green cameras; its
 triangle count inside the budget. Do not start the next hole until the current one is ticked here.
-- [ ] Hole 1 (par 5)   - [ ] Hole 18 (par 5)   - [ ] par 4s: 4, 6, 9, 10, 14, 17   - [ ] par 3s
+- [x] Hole 1 (par 5) (done 2026-12-16, run 165; last commit 5213c87)   - [ ] Hole 18 (par 5)   - [ ] par 4s: 4, 6, 9, 10, 14, 17   - [ ] par 3s
 
 Order of work (one step per run, each checked by before/after screenshot from the same camera, phone-size viewport):
 1. TREES near the hole: fuller oak crowns (more, smaller leaf cards), palm fronds with more leaflets and a boot/skirt
@@ -1719,3 +1725,28 @@ Each run logs triangles before/after and what still looks fake.
   memory near the hole, and on this flat course would barely show, so it is NOT recommended without a phone memory measurement.
   STILL FAKE near the bunkers: as in run 163 (hard-edged baked shade, no lip shadow on the sand, straight-sided sand edge close up).
   OWNER: on GFX HIGH, stand the camera beside the bunker right of hole 1's green: the grass edge should now meet the sand with no gap.
+
+- 2026-12-16 (graphics-daily run 165, HOLE 1, step 6 terrain CLOSED, HOLE 1 COMPLETE): DONE with the HEADLESS VIEWER (the Browser-pane
+  server "miles-grant-golf (preview)" could not be started unattended, so `preview/shot.py` plus a scratch camera pair on the greenside
+  bunker, system Chrome, 375x812, GFX HIGH, holes 1 and 18). Fix (5213c87, version 3.173): build.py's terrain-tile writer sampled each texel
+  at the pixel's CENTRE, while MapLibre's `get_elevation` reads texel i as the height AT i/256 of the tile (its north-west corner) and blends
+  to texel i+1 (checked in the shader source in node_modules), so every tile is now sampled at the corners (`np.arange(256)` in the tile
+  loop, no `+ 0.5`). MEASURED, not eyeballed: a scratch script read the tiles the shader's way and searched for the ground shift that best
+  matches them to the app's own 3 m grid (made from the same height raster at true positions) over a 1 m lattice round each hole. BEFORE:
+  0.54 m west / 0.52 m north on both holes (RMS 3.8 cm on hole 1, 5.7 cm on hole 18 with no shift); AFTER: 0.00 / 0.00 (RMS 1.7 / 2.8 cm,
+  the grid's own 3 m smoothing). Rebuilt with a fresh venv (the LiDAR tif is in the clone). `course.json` came out byte-identical except for
+  four new OSM cart-path pieces (two short paths near hole 17's green, tagged hole 18, added to OpenStreetMap since the last build); they
+  were REVERTED, so the commit holds only the 79 changed tiles under public/course3d/dem (1 at z13, 2 at z14, 4 at z15, 16 at z16, 56 at
+  z17), build.py and version.json; the 3 m grid, trees and every feature are unchanged, and the per-hole fine patches (ec26038) follow
+  the tiles at vite build. Before/after from seven cameras on each hole (tee, mid, green, close, top, bunker lip at 3 m, bunker top-down at
+  28 m): no visible change in the stills, the lips still sit on the ground round the greenside bunkers, nothing floats or sinks; what the
+  pixel diff shows is waving fronds and tree shading. Triangles unchanged (hole 1 2,508,541, hole 18 2,142,166 on HIGH), JS heap 246 MB
+  before and after, no console errors beyond the usual local 404s. No JS changed (lint not needed); `vite build` passes.
+  **HOLE 1, STEP 6 (TERRAIN) DONE. HOLE 1 IS COMPLETE AND TICKED.** Not done, as run 164 advised: a zoom-18 tile level from a 0.5 m raster
+  (four times the tile memory near the hole; needs a phone memory measurement first). Still fake near the bunkers: as in run 163.
+  OWNER TO DECIDE: OpenStreetMap now has two short cart paths near hole 17's green that the last build did not; they will appear by
+  themselves the next time build.py runs. A later run should check them against the photo first (or add them to the no-path list).
+  Tooling note: overpass-api.de answered 502 all run; the mirror `https://maps.mail.ru/osm/tools/overpass/api/interpreter` worked (fetch
+  the query into tools/course3d/.cache/osm.json by hand, then build.py uses the cache).
+  NEXT RUN: hole 18, step 1 (judge the near trees from hole 18's tee, fairway and green cameras; then steps 2-6 on hole 18, re-tracing
+  its tees, green and fairway at zoom 20 in steps 3-5).
