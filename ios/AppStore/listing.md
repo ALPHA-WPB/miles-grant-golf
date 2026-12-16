@@ -1,11 +1,11 @@
-# App Store listing: Miles Grant Golf (iPhone + Apple Watch)
+# App Store listing: MG GOLF (iPhone + Apple Watch)
 
 Copy-and-paste text for App Store Connect, version 1.0. Based on what the app does today (December 2026) and on
 Richard's defaults in `ios/QUESTIONS.md` question 16: free, Sports, age 4+, support page www.milesgrant.golf,
 privacy policy www.milesgrant.golf/privacy. Character limits are Apple's; counts are given where it matters.
 
 Bundle IDs: `golf.milesgrant.app` (iPhone), `golf.milesgrant.app.watchkitapp` (Watch). iPhone only (no iPad).
-Home-screen name: "Miles Grant".
+Home-screen name: "MG GOLF".
 
 ---
 
@@ -13,21 +13,21 @@ Home-screen name: "Miles Grant".
 
 | Field | Value |
 | --- | --- |
-| Name (30 max) | **Miles Grant Golf** (16) |
+| Name (30 max) | **MG GOLF** (7) |
 | Subtitle (30 max) | **Yardages, 3D holes & scores** (27) |
 | Primary category | Sports |
 | Secondary category | Health & Fitness (optional; leave blank if unsure) |
 | Price | Free, no in-app purchases |
 | Availability | All countries (the course is in Florida, but there is no reason to limit it) |
 | Content rights | Does not contain, show or access third-party content that needs rights (map imagery is Apple Maps; weather and lightning are public data) |
-| Copyright | 2026 Miles Grant Golf |
+| Copyright | 2026 MG GOLF |
 | Support URL | https://www.milesgrant.golf |
 | Marketing URL | https://www.milesgrant.golf |
 | Privacy Policy URL | https://www.milesgrant.golf/privacy (draft text in `docs/privacy-policy.md`; the page must be live before submitting for review) |
 
 ## Promotional text (170 max)
 
-> GPS yardages, a 3D fly-over of every hole, live wind and lightning alerts for Miles Grant. On your iPhone and Apple Watch. Free and unofficial.
+> GPS yardages, a 3D fly-over of every hole, live wind and lightning alerts at the course. On your iPhone and Apple Watch. Free and unofficial.
 
 (146 characters. Can be changed any time without a new build.)
 

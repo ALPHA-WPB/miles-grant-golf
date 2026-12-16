@@ -519,12 +519,12 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Watch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Miles Grant shows your heart rate, calories and steps during your round.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Miles Grant runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Miles Grant uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Miles Grant can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Miles Grant can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "MG GOLF shows your heart rate, calories and steps during your round.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "MG GOLF runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "MG GOLF uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MG GOLF can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "MG GOLF can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = golf.milesgrant.app;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
@@ -554,12 +554,12 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Watch-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Miles Grant shows your heart rate, calories and steps during your round.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Miles Grant runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Miles Grant uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Miles Grant can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.";
-				INFOPLIST_KEY_NSMotionUsageDescription = "Miles Grant can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "MG GOLF shows your heart rate, calories and steps during your round.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "MG GOLF runs your round as a golf workout, so yardages and shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Health app.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "MG GOLF uses your watch's location during your round to show how far you are from the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "MG GOLF can listen for the click of your club hitting the ball, to tell a real shot from a practice swing and rate how clean the strike sounded. The microphone turns on only for a moment while you swing. The sound stays on your watch, is never recorded, saved or sent anywhere, and is not used to listen to conversations.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "MG GOLF can notice when you swing and mark where your ball was, so you don't have to tap. It uses your watch's motion sensors during your round.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = golf.milesgrant.app;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
@@ -587,7 +587,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/WatchWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -613,7 +613,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/WatchWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Miles Grant";
+				INFOPLIST_KEY_CFBundleDisplayName = "MG GOLF";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

@@ -93,7 +93,7 @@ enum Tour {
         TourStep(id: "weathertab", topic: .weather, targets: ["weather"], title: "Weather tab",
                  text: "The Weather tab has the full forecast, wind, the rain radar and lightning around the course."),
         TourStep(id: "radar", topic: .weather, targets: ["radar"], title: "Radar",
-                 text: "Tap Radar for a satellite view of the area with the live rain radar for the last hour, and any lightning. Miles Grant is the gold dot.",
+                 text: "Tap Radar for a satellite view of the area with the live rain radar for the last hour, and any lightning. The course is the gold dot.",
                  image: "TourRadar"),
         TourStep(id: "rain", topic: .weather, targets: ["rain"], title: "When it will rain",
                  text: "How long until rain is expected at the course: Now, in minutes, or in hours."),

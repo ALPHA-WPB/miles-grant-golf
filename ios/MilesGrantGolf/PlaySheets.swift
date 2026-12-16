@@ -157,7 +157,7 @@ struct ForecastPanel: View {
         ZStack {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 12) {
-                MGLabel(text: "Next 6 hours · Miles Grant", color: MG.gold, size: 13)
+                MGLabel(text: "Next 6 hours · MG GOLF", color: MG.gold, size: 13)
                 if let w = model.weather {
                     HStack(spacing: 14) {
                         Image(systemName: CourseWeather.icon(code: w.code, day: w.isDay)).symbolRenderingMode(.multicolor).font(.system(size: 40))

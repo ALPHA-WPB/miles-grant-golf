@@ -360,7 +360,7 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         let blocks = text.components(separatedBy: "buildSettings = {").filter { $0.contains("NSMicrophoneUsageDescription") }
         #expect(blocks.count == 2)
         for b in blocks {
-            #expect(b.contains(WatchPermission.location.what.replacingOccurrences(of: "Miles Grant uses", with: "Miles Grant uses")))
+            #expect(b.contains(WatchPermission.location.what.replacingOccurrences(of: "MG GOLF uses", with: "MG GOLF uses")))
             #expect(b.contains(WatchPermission.motion.what))
             #expect(b.contains(WatchPermission.microphone.what))
             #expect(b.contains(WatchPermission.microphone.promise!))

@@ -8,10 +8,10 @@ apps. Not published yet: Richard decides when and how it goes on the site. Befor
 
 # Privacy Policy
 
-**Miles Grant Golf: the unofficial golf companion for the Miles Grant course**
+**MG GOLF: the unofficial golf companion app**
 Website (www.milesgrant.golf), iPhone app and Apple Watch app. Last updated: December 2026.
 
-Miles Grant Golf is an unofficial app created by a member's son, free for all members and guests. It is not affiliated with, endorsed by, or operated
+MG GOLF is an unofficial app created by a member's son, free for all members and guests. It is not affiliated with, endorsed by, or operated
 by Miles Grant Country Club. This page explains, in plain language, what we collect and why. The short version:
 we keep only what is needed for your account, scores and the leaderboard. No ads, no tracking, and we never sell
 your information.
@@ -26,7 +26,7 @@ your information.
 - **Your name and email address**, shared with us by Apple or Google when you sign in. If you use Apple's
   "Hide My Email", we get Apple's private relay address instead of your real one.
 - **Your profile picture link**, if Google shares one. We store the link only; it is not shown in the apps.
-- **Whether you are a Miles Grant member or a guest**, which you choose when you sign up (you can change it).
+- **Whether you are a club member or a guest**, which you choose when you sign up (you can change it).
 - **Your rounds and scores**: the date, the tees you played, and your strokes on each hole.
 - **A sign-in session**, so you stay signed in. On iPhone and Apple Watch it is kept in the device's secure
   Keychain.
@@ -45,19 +45,19 @@ your information.
 The Watch asks for each of these the first time it is needed, after a short screen in the same plain words. You
 answer in Apple's own prompt, and you can change your answer at any time in the Watch's Settings (Privacy &
 Security). The iPhone app's Apple Watch settings show what you answered.
-- **Location (yardages).** Miles Grant uses your watch's location during your round to show how far you are from
+- **Location (yardages).** MG GOLF uses your watch's location during your round to show how far you are from
   the pin, mark where each shot was, and draw you on the hole maps. Your location stays on your watch and phone.
-  Only your scores go to the Miles Grant website. If you say no, the watch can't show distances or maps; you can
+  Only your scores go to the MG GOLF website. If you say no, the watch can't show distances or maps; you can
   still keep score.
-- **Health (keep working with your wrist down).** Miles Grant runs your round as a golf workout, so yardages and
+- **Health (keep working with your wrist down).** MG GOLF runs your round as a golf workout, so yardages and
   shot marking keep working when you lower your wrist. Heart rate, calories and steps go to the Apple Health app
   on your devices; we never receive them. If you say no, yardages, maps and scores still work while the screen is
   on.
-- **Motion & Fitness (automatic shot marking).** Miles Grant can notice when you swing and mark where your ball
+- **Motion & Fitness (automatic shot marking).** MG GOLF can notice when you swing and mark where your ball
   was, so you don't have to tap. It uses your watch's motion sensors during your round. The motion data is
   checked on the watch and not kept or sent. If you say no, everything else still works; you tap the golf ball button
   yourself for each shot.
-- **Microphone (shot sound check, beta).** Miles Grant can listen for the click of your club hitting the ball, to
+- **Microphone (shot sound check, beta).** MG GOLF can listen for the click of your club hitting the ball, to
   tell a real shot from a practice swing and rate how clean the strike sounded.
   - The microphone turns on only for a moment while you swing: it opens when the watch feels a full backswing
     start, keeps about a second of sound around the impact, and closes again.
@@ -71,7 +71,7 @@ Security). The iPhone app's Apple Watch settings show what you answered.
   - If you say no, everything else still works. You just won't get the shot sound rating, and now and then a
     practice swing may count as a shot (you can undo it). You can also turn Sound check off in the iPhone app's
     Apple Watch settings.
-- **Notifications (lightning warnings).** Miles Grant can tap your wrist when lightning is near the course, even
+- **Notifications (lightning warnings).** MG GOLF can tap your wrist when lightning is near the course, even
   when the app isn't on screen. If you say no, lightning still shows on the watch while the app is open.
 
 **Performance and diagnostics (iPhone app)**

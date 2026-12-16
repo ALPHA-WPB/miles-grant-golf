@@ -56,7 +56,7 @@ struct RoundSummaryView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.tint(MG.gold) } }
             .sheet(isPresented: Binding(get: { mailPDF != nil }, set: { if !$0 { mailPDF = nil } })) {
                 if let url = mailPDF {
-                    MailComposer(subject: "My round at Miles Grant", body: "Here's my round from the MG GOLF app: \(r.summary.total.gross) (\(RoundSummary.toParText(r.summary.total.toPar))).",
+                    MailComposer(subject: "My MG GOLF round", body: "Here's my round from the MG GOLF app: \(r.summary.total.gross) (\(RoundSummary.toParText(r.summary.total.toPar))).",
                                  attachment: url) { mailPDF = nil }
                         .ignoresSafeArea()
                 }
@@ -250,7 +250,7 @@ struct RoundReport {
         case .back9: "Back 9"
         default: summary.total.holesPlayed == 1 ? "1 hole" : "\(summary.total.holesPlayed) holes"
         }
-        return "Miles Grant · \(kind) · \(round.finishedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
+        return "MG GOLF · \(kind) · \(round.finishedAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))"
     }
 
     /// Best score against par (the earliest hole when tied).
@@ -309,14 +309,14 @@ enum RoundShare {
         card.scale = 3
         if let img = card.uiImage { items.append(img) }
         if let pdf = pdf(for: r) { items.append(pdf) }
-        items.append("My round at Miles Grant: \(r.summary.total.gross) (\(RoundSummary.toParText(r.summary.total.toPar))). Scored with the MG GOLF app.")
+        items.append("My round: \(r.summary.total.gross) (\(RoundSummary.toParText(r.summary.total.toPar))). Scored with the MG GOLF app.")
         return items
     }
 
     @MainActor
     static func pdf(for r: RoundReport) -> URL? {
         let day = r.round.finishedAt.formatted(.iso8601.year().month().day())
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Miles Grant round \(day).pdf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("MG GOLF round \(day).pdf")
         let page = ImageRenderer(content: RoundReportPage(r: r).frame(width: 612, height: 792))
         var box = CGRect(x: 0, y: 0, width: 612, height: 792)
         guard let ctx = CGContext(url as CFURL, mediaBox: &box, nil) else { return nil }

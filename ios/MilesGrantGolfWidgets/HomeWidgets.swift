@@ -103,7 +103,7 @@ struct ConditionsWidget: Widget {
             ConditionsEntryView(entry: entry)
         }
         .configurationDisplayName("Course conditions")
-        .description("Wind, temperature and lightning at Miles Grant.")
+        .description("Wind, temperature and lightning at the course.")
         .supportedFamilies(families)
     }
 }

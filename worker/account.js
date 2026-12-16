@@ -3,7 +3,7 @@
 import { now, json, error, readJson, sha256Hex, b64urlEncode, b64urlDecode, escapeHtml, missingSchema } from './util.js';
 import { startSession, sessionJson } from './auth.js';
 
-const ALERT_FROM = 'Miles Grant Golf <alerts@milesgrant.golf>';
+const ALERT_FROM = 'MG GOLF <alerts@milesgrant.golf>';
 const ITERATIONS = 100000; // the most PBKDF2 iterations Workers allow
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const publicUser = u => ({ id: u.id, email: u.email, full_name: u.full_name, avatar_url: u.avatar_url, created_at: u.created_at, player_type: u.player_type || null });

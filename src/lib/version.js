@@ -12,10 +12,10 @@ export const VERSION_HISTORY = [
   },
   {
     n: 2, name: "Satellite view", when: "June 14 to November 4, 2026", changes: 75,
-    text: "The drawings were replaced with a real satellite photo of Miles Grant. This version added shot distances, score keeping, playing as a guest, spoken distances, wind, weather and rain radar, and press-and-hold to measure to any spot.",
+    text: "The drawings were replaced with a real satellite photo of the course. This version added shot distances, score keeping, playing as a guest, spoken distances, wind, weather and rain radar, and press-and-hold to measure to any spot.",
   },
   {
     n: 1, name: "First drawings", when: "Up to June 14, 2026", changes: 2,
-    text: "Where it started: a simple drawn picture of each hole with a dot for where you stood and the yards to the green. It worked, but it did not look like Miles Grant.",
+    text: "Where it started: a simple drawn picture of each hole with a dot for where you stood and the yards to the green. It worked, but it did not look like the real course.",
   },
 ];

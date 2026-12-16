@@ -127,7 +127,7 @@ struct RecordScoreIntent: AppIntent {
         let model = AppModel.shared
         await model.prepareForIntent()
         guard model.playing else {
-            return .result(dialog: "There's no round going. Open Miles Grant and start a round first, then tell me your score.")
+            return .result(dialog: "There's no round going. Open MG GOLF and start a round first, then tell me your score.")
         }
         let number = hole?.rawValue ?? model.currentHole
         let s = strokes.rawValue

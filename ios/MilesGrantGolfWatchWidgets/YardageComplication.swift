@@ -87,16 +87,16 @@ struct YardageComplicationView: View {
     @ViewBuilder private var idle: some View {
         switch family {
         case .accessoryInline:
-            Text("Miles Grant")
+            Text("MG GOLF")
         case .accessoryRectangular:
             HStack {
                 Image(systemName: "flag.fill").foregroundStyle(gold)
-                Text("Miles Grant").font(.headline)
+                Text("MG GOLF").font(.headline)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .accessoryCorner:
             Image(systemName: "flag.fill").font(.title3).foregroundStyle(gold)
-                .widgetLabel { Text("Miles Grant") }
+                .widgetLabel { Text("MG GOLF") }
         default:
             ZStack {
                 AccessoryWidgetBackground()
@@ -106,7 +106,7 @@ struct YardageComplicationView: View {
     }
 
     private var spoken: String {
-        guard let s = entry.snapshot else { return "Miles Grant Golf" }
+        guard let s = entry.snapshot else { return "MG GOLF" }
         return "Hole \(s.hole), \(s.middle) yards to the green"
     }
 }

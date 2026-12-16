@@ -57,7 +57,7 @@ public struct GreenYardages: Equatable, Sendable {
 }
 
 public struct Course: Sendable {
-    public static let name = "Miles Grant"
+    public static let name = "MG GOLF"
     /// Rough middle of the course, used for lightning distance and "are you at the course?" checks.
     public static let center = Coordinate(lat: 27.147, lng: -80.179)
     /// Same loose box the Worker uses to reject pins that aren't on the course.

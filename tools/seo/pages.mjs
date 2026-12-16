@@ -55,7 +55,7 @@ function page({ path, title, description, image, body, ld }) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0f2818">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Miles Grant Golf">
+<meta property="og:site_name" content="MG GOLF">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${url}">
@@ -65,12 +65,12 @@ ${ld.map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/<
 <style>${CSS}</style>
 </head>
 <body>
-<header><a class="brand" href="/">Miles Grant Golf</a><span class="tag">Unofficial golf companion</span></header>
+<header><a class="brand" href="/">MG GOLF</a><span class="tag">Unofficial golf companion</span></header>
 <main>
 ${body}
 </main>
 <footer>
-<p>Miles Grant Golf was created by a Miles Grant member's son, free for all members and guests. It is unofficial: it is not made by, endorsed by or affiliated with Miles Grant Country Club. Yardages come from the scorecard.</p>
+<p>MG GOLF was created by a club member's son, free for all members and guests. It is unofficial: it is not made by, endorsed by or affiliated with Miles Grant Country Club. Yardages come from the scorecard.</p>
 <p><a href="/">Open the app</a> · <a href="/course/">Course guide</a></p>
 </footer>
 </body>
@@ -92,7 +92,7 @@ export function buildSeo(today = new Date().toISOString().slice(0, 10)) {
 
   // ── Course guide ──
   const faq = [
-    ["Is there a free GPS app for Miles Grant Country Club?", `Yes. Miles Grant Golf is a free golf GPS made only for Miles Grant. It shows the yards to the pin on every hole, a 3D map of the course, how far each shot went, and a scorecard. It opens in your phone's web browser at milesgrant.golf: there is nothing to download and nothing to pay.`],
+    ["Is there a free GPS app for Miles Grant Country Club?", `Yes. MG GOLF is a free golf GPS made only for Miles Grant. It shows the yards to the pin on every hole, a 3D map of the course, how far each shot went, and a scorecard. It opens in your phone's web browser at milesgrant.golf: there is nothing to download and nothing to pay.`],
     ["How long is the Miles Grant golf course?", `${num(total.champ)} yards from the Blue tees, ${num(total.mens)} yards from the White tees and ${num(total.womens)} yards from the Red tees.`],
     ["What is par at Miles Grant?", `Par is ${par}: ${count(3)} par 3s, ${count(4)} par 4s and ${count(5)} par 5s.`],
     ["Which is the hardest hole at Miles Grant?", `By handicap, hole ${hardest.number}: a par ${hardest.par} of ${hardest.tees.champ.yards} yards from the Blue tees. The easiest by handicap is hole ${easiest.number}, a par ${easiest.par} of ${easiest.tees.champ.yards} yards.`],
@@ -104,15 +104,15 @@ export function buildSeo(today = new Date().toISOString().slice(0, 10)) {
     fileName: "course/index.html",
     source: page({
       path: "/course/", image: "/og.jpg",
-      title: "Miles Grant Country Club scorecard and course guide | Miles Grant Golf",
+      title: "Miles Grant Country Club scorecard and course guide | MG GOLF",
       description: `Miles Grant Country Club, Stuart, Florida: 18 holes, par ${par}, ${num(total.champ)} yards. Scorecard with yardages for every hole from the Blue, White and Red tees, and a free GPS app.`,
-      ld: [crumbs([["Miles Grant Golf", "/"], ["Course guide", "/course/"]]),
+      ld: [crumbs([["MG GOLF", "/"], ["Course guide", "/course/"]]),
         { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }],
       body: `<h1>Miles Grant Country Club: scorecard and course guide</h1>
 <p class="sub">18 holes · Par ${par} · ${num(total.champ)} yards · Stuart, Florida</p>
 <p>Miles Grant is an 18-hole, par-${par} golf course on SE Miles Grant Road in Stuart, Florida, opened in 1972 and designed by Mark Mahannah. It has ${count(3)} par 3s, ${count(4)} par 4s and ${count(5)} par 5s, and plays ${num(total.champ)} yards from the Blue tees, ${num(total.mens)} from the White and ${num(total.womens)} from the Red.</p>
 <a class="cta" href="/">Open the free GPS app</a>
-<img src="/og.jpg" width="1200" height="630" alt="3D view of a green at Miles Grant Country Club in the Miles Grant Golf app">
+<img src="/og.jpg" width="1200" height="630" alt="3D view of a green at Miles Grant Country Club in the MG GOLF app">
 <h2>Scorecard</h2>
 <table>
 <thead><tr><th>Hole</th><th>Par</th><th>Hcp</th>${TEES.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead>
@@ -145,9 +145,9 @@ ${holeGrid}
       fileName: `holes/${n}/index.html`,
       source: page({
         path: `/holes/${n}/`, image: `/holes/hole-${n}.jpg`,
-        title: `Hole ${n} at Miles Grant Country Club: par ${h.par}, ${y.champ.yards} yards | Miles Grant Golf`,
+        title: `Hole ${n} at Miles Grant Country Club: par ${h.par}, ${y.champ.yards} yards | MG GOLF`,
         description: `Hole ${n} at Miles Grant Country Club in Stuart, Florida: par ${h.par}, ${y.champ.yards} / ${y.mens.yards} / ${y.womens.yards} yards from the Blue / White / Red tees, handicap ${h.handicap}. 3D view and free GPS yardages.`,
-        ld: [crumbs([["Miles Grant Golf", "/"], ["Course guide", "/course/"], [`Hole ${n}`, `/holes/${n}/`]])],
+        ld: [crumbs([["MG GOLF", "/"], ["Course guide", "/course/"], [`Hole ${n}`, `/holes/${n}/`]])],
         body: `<h1>Hole ${n} at Miles Grant Country Club</h1>
 <p class="sub">Par ${h.par} · ${y.champ.yards} yards · Handicap ${h.handicap}</p>
 <img src="/holes/hole-${n}.jpg" width="800" height="1157" alt="3D view of hole ${n} at Miles Grant Country Club, from behind the tee looking to the green">
