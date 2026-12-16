@@ -105,7 +105,8 @@ extension AppModel {
             list.append(PhoneShot(from: from, to: here, yards: yards))
             phoneShots[currentHole] = list
             let callout = onCourse ? ShotLog.record(yards: yards) : nil
-            if onCourse && ClubLog.enabled { clubPickIndex = list.count - 1 }
+            if onCourse && ClubLog.enabled { clubPickIndex = list.count - 1; clubPickSuggested = shotFromSuggested }
+            if list.count == 1, !ClubSuggest.asked, !Self.tournamentMode { askClubSuggest = true }
             shotFlash = ShotFlashInfo(shotNumber: list.count, yards: yards, toPin: toPin, callout: callout)
             if onCourse && yards <= 1000 && yards > longestToday {
                 longestToday = yards
@@ -114,19 +115,22 @@ extension AppModel {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             shotNotice = ("✓ Shot \(list.count): \(Dist.text(yards)) · \(Dist.text(toPin ?? 0)) to pin", .now)
             func said(_ y: Int) -> String { y < 1760 ? "\(y) yards" : String(format: "%.1f miles", Double(y) / 1760) }
-            speak("Shot \(list.count), \(said(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(said(toPin ?? 0)) from the pin.")
+            let next = clubSuggestion(at: here)
+            speak("Shot \(list.count), \(said(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(said(toPin ?? 0)) from the pin."
+                  + (next.map { " Suggested club: \($0.spokenName)." } ?? ""))
         } else {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             shotNotice = ("✓ Shot \((phoneShots[currentHole]?.count ?? 0) + 1) marked", .now)
         }
         shotFrom = here
+        shotFromSuggested = clubSuggestion(at: here)
         saveRound()
         refreshLiveActivity()
     }
 
     /// Club picked after a shot (club tracking): saved with the shot and in the club history.
     func setClub(_ club: Club?) {
-        defer { clubPickIndex = nil }
+        defer { clubPickIndex = nil; clubPickSuggested = nil }
         if club != nil { usageEvent("club_pick", hole: currentHole) }
         guard let i = clubPickIndex, var list = phoneShots[currentHole], list.indices.contains(i), let club else { return }
         list[i].club = club
@@ -394,6 +398,46 @@ enum ShotLog {
 /// Club tracking (owner, 2026-12-12): off by default, asked once, switch on the Me tab. Keeps each club's shot
 /// distances on this phone and suggests a club for the distance you have left.
 @MainActor
+/// Club suggestions on the phone, like the Watch (change list 10): the club in your bag nearest the plays-like
+/// distance. The distances are the ones in Club distances, except that a club you've tracked at least 3 times uses
+/// your real (median) distance instead. Off in Tournament mode and when switched off.
+enum ClubSuggest {
+    static let key = "clubSuggestOn"
+    static let askedKey = "clubSuggestAsked"
+    static var on: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+    static var asked: Bool { UserDefaults.standard.bool(forKey: askedKey) }
+    static var active: Bool { on && !AppModel.tournamentMode }
+
+    /// The bag with learned distances in place of typed ones.
+    static var bag: ClubDistances {
+        var c = WatchBridge.shared.clubs
+        for (club, yards) in ClubLog.typical { c.set(club, yards: yards, at: c.editedAt) }
+        return c
+    }
+
+    /// The suggested club for `playsLike` yards; nil when off, on the green or too far for any club... (no clubs).
+    static func club(forPlaysLike playsLike: Int) -> Club? {
+        guard active, playsLike >= 20 else { return nil }
+        return bag.suggestion(forPlaysLike: playsLike)
+    }
+}
+
+extension AppModel {
+    /// The suggested club from `spot` to today's pin, by plays-like distance when there is one.
+    func clubSuggestion(at spot: Coordinate) -> Club? {
+        guard ClubSuggest.active else { return nil }
+        let toPin = Int(Geo.yards(spot, hole.green).rounded())
+        guard toPin <= 700 else { return nil }
+        let pl = PlaysLike.compute(from: spot, to: hole.green, terrain: terrain, wind: wind)?.yards ?? toPin
+        return ClubSuggest.club(forPlaysLike: pl)
+    }
+
+    /// The suggestion shown by the To pin box: from where you stand on the course, otherwise from your tee.
+    var clubSuggestionHere: Club? {
+        clubSuggestion(at: location.isOnCourse ? (location.coordinate ?? hole.tee(tee).coordinate) : hole.tee(tee).coordinate)
+    }
+}
+
 enum ClubLog {
     static var enabled: Bool { UserDefaults.standard.bool(forKey: "clubTracking") }
     private static let key = "clubLog"

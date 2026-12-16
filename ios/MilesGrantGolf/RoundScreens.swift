@@ -137,6 +137,11 @@ struct MoreScreen: View {
                             tile("learn", "Learn", "Tips for each hole", "book.fill", .orange, .leading)
                             tile("access", "Accessibility", "Simple or Pro mode", "accessibility", .purple, .center)
                             tile("about", "About", "The app and the course", "info.circle.fill", .mint, .trailing)
+                            // Back to the opening screen, staying signed in (change list 10).
+                            Button { NotificationCenter.default.post(name: .mggShowOpening, object: nil) } label: {
+                                MGTile(title: "Opening screen", subtitle: "Back to the start", icon: "house.fill", tint: MG.gold, photo: .bottomTrailing)
+                            }
+                            .tapSound(.click)
                         }
                     }
                     .padding(14)
@@ -297,6 +302,9 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.9", changes: ["Club suggestions, like on the Watch: under To pin, said after Tap at ball, picked out when you choose a club. They learn your real distance for each club. Switch them in Settings or Me; off in Tournament mode.",
+                                       "Reset view on the 3D hole, and a steadier camera that can't wander off the hole.",
+                                       "Opening screen button in More and Me."]),
         Note(version: "0.8.1", changes: [
             "Signing in always opens Play.",
         ]),

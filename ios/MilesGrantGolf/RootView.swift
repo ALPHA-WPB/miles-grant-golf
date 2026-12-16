@@ -147,6 +147,9 @@ struct RootView: View {
                 if signedIn && seenHelp && !(model.playing && !model.paused) { showDaily = true }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .mggShowOpening)) { _ in
+            withAnimation(.easeInOut(duration: 0.35)) { showDaily = true }
+        }
         .alert("You have a paused round", isPresented: Binding(get: { model.askPausedRound && !showDaily }, set: { model.askPausedRound = $0 })) {
             Button("Continue this round") { model.resumeRound(); tab = .play; playPage = .hole }
             Button("Start a new round") { Task { await model.discardPausedRound(); tab = .play; playPage = .hole } }
