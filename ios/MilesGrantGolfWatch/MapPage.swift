@@ -20,17 +20,20 @@ struct MapPage: View {
         let pin = model.hole.green
         let golfer = model.here.flatMap { Course.isOnCourse($0) ? $0 : nil }
         let shots = model.shots.map(\.location)
-        VStack(spacing: 4) {
+        // Every style fills the whole screen, edge to edge (owner, 2026-12-16: Satellite and 3D were a small window).
+        // Only small floating pieces sit on top: the distances at the top, Back and the style switch at the bottom,
+        // all inside the screen's curved corners.
+        ZStack {
             if let geo {
                 let cam = WatchMapCamera(geometry: geo, golfer: golfer, pin: pin)
                 let view = cam.view(crown: crown, golfer: golfer)
                 let target = tapTarget ?? (crown > 0.02 ? cam.target(crown: crown) : nil)
                 let d = target.map { WatchMapCamera.distances(golfer: golfer ?? geo.spine.first, target: $0, pin: pin) }
-                ZStack(alignment: .top) {
-                    mapBody(geo: geo, center: view.center, span: view.spanYards, heading: view.heading,
-                            golfer: golfer, pin: pin, target: target, shots: shots)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    if let d {
+                mapBody(geo: geo, center: view.center, span: view.spanYards, heading: view.heading,
+                        golfer: golfer, pin: pin, target: target, shots: shots)
+                    .ignoresSafeArea()
+                if let d {
+                    VStack {
                         HStack(spacing: 6) {
                             if let t = d.toTarget { FitText("→\(WatchDistance(yards: Double(t)).short)", size: 18, weight: .bold, color: .white) }
                             FitText("⚑\(WatchDistance(yards: Double(d.toPin)).short)", size: 18, weight: .bold, color: WatchTheme.gold)
@@ -39,22 +42,30 @@ struct MapPage: View {
                         .padding(.top, 2)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(d.toTarget.map { "\($0) yards to target, " } ?? "")\(d.toPin) from target to pin")
+                        Spacer()
                     }
+                    .scenePadding(.horizontal)
                 }
-                .frame(maxHeight: .infinity)
             } else {
                 Text("No map for this hole").font(.body.weight(.semibold)).foregroundStyle(.white).glassPanel()
-                    .frame(maxHeight: .infinity)
             }
-            HStack(spacing: 5) {
-                BackButton { model.page = .main }
-                NavButton(title: model.mapStyle.next.label, systemImage: model.mapStyle.next.systemImage, stacked: false) {
-                    model.mapStyle = model.mapStyle.next
+            VStack {
+                Spacer()
+                HStack(spacing: 8) {
+                    MapFloatingButton(title: "Back", systemImage: "chevron.backward") { model.page = .main }
+                    MapFloatingButton(title: model.mapStyle.next.label, systemImage: model.mapStyle.next.systemImage) {
+                        model.mapStyle = model.mapStyle.next
+                        model.touch()
+                    }
+                    .accessibilityLabel("Show \(model.mapStyle.next.label)")
                 }
-                .accessibilityLabel("Show \(model.mapStyle.next.label)")
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
+            .scenePadding(.horizontal)
+            .padding(.horizontal, 6)
+            .padding(.bottom, WatchTheme.bottomGap)
+            .ignoresSafeArea(.container, edges: .bottom)
         }
-        .scenePadding(.horizontal)
         .focusable()
         .focused($focused)
         .digitalCrownRotation($crown, from: 0, through: 1, by: 0.01, sensitivity: .low, isContinuous: false,
@@ -104,6 +115,33 @@ struct MapPage: View {
                 }
             }
         }
+    }
+}
+
+/// A small floating button over a full-screen map: icon + word on dark glass, at least 44 pt tall.
+struct MapFloatingButton: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    Image(systemName: systemImage).foregroundStyle(WatchTheme.gold)
+                    Text(title).fixedSize()
+                }
+                Text(title).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .font(.system(.footnote, design: .rounded).weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
+            .modifier(GlassShape(shape: Capsule()))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 

@@ -412,6 +412,21 @@ public struct ShotTracker: Sendable {
     @discardableResult
     public mutating func apply(picks: [ClubPick]) -> Bool { log.apply(picks: picks) }
 
+    /// A better fix for a shot's spot came in just after the tap (SpotRefiner): move the shot there. Distances are
+    /// worked out from the locations, so the shot before it is re-measured too.
+    @discardableResult
+    public mutating func relocate(shotId: String, to location: Coordinate) -> Bool {
+        for (h, list) in log.holes {
+            guard let i = list.firstIndex(where: { $0.id == shotId }) else { continue }
+            var l = list
+            l[i].location = location
+            store(l, hole: h)
+            recompute(h)
+            return true
+        }
+        return false
+    }
+
     /// Remove a shot (a false detection).
     public mutating func delete(shotId: String) {
         for (h, list) in log.holes where list.contains(where: { $0.id == shotId }) {

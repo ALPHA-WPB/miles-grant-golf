@@ -10,6 +10,8 @@ enum WatchTheme {
     static func color(_ c: RGB) -> Color { Color(red: c.r, green: c.g, blue: c.b) }
 
     static let gold = color(WatchPalette.gold)
+    /// Weak GPS signal.
+    static let amber = Color(red: 1.0, green: 0.70, blue: 0.0)
     static let front = color(WatchPalette.front)
     static let middle = Color.white
     static let back = color(WatchPalette.back)

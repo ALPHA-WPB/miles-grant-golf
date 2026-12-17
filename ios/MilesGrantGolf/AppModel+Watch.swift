@@ -12,6 +12,11 @@ extension AppModel {
         let w = watch
         w.link = sync
         sync.onWatchSync = { m in WatchBridge.shared.receive(m) }
+        // The Watch asks for this when its own GPS is poor at "Tap before swing" / "Tap at ball".
+        sync.currentLocation = { [weak self] in
+            guard let l = self?.location, let c = l.coordinate, let a = l.accuracyMeters, let t = l.fixTime else { return nil }
+            return SpotSample(coordinate: c, accuracy: a, time: t)
+        }
         w.onRoundStarted = { [weak self] hole in
             guard let self, !self.playing else { return }
             Task { await self.startRound(type: hole >= 10 ? .back9 : .all18, startingHole: hole) }

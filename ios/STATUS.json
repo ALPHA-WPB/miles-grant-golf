@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T17:45:00Z",
+  "updated": "2026-12-16T05:00:00Z",
   "branch": "main",
   "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
   "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
@@ -119,9 +119,9 @@
     }
   },
   "tests": {
-    "passed": 218,
+    "passed": 228,
     "failed": 0,
-    "at": "2026-12-14T17:20:00Z"
+    "at": "2026-12-16T04:20:00Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -131,6 +131,10 @@
   "testflight": "Build 202612141736 (0.6) uploaded 2026-12-14, VALID and in beta testing (internal group): iPhone 0.6 + Watch hole picker and British voice",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
+    {
+      "at": "2026-12-16T05:00:00Z",
+      "text": "Watch list 4: full-screen Satellite/3D/2D maps, instant Tap before swing with mark-then-refine and iPhone location fallback, weak-GPS amber icon + one-time warning."
+    },
     {
       "at": "2026-12-14T17:45:00Z",
       "text": "Watch: hole picker (tap Hole N · Par N for all 18 holes), one British male voice for every spoken line (MGGKit VoicePick), grass behind full-screen lists. TestFlight 202612141736 VALID, in beta testing (internal)."
@@ -337,7 +341,10 @@
     "Bottom of the screen on the Ultra: grass to the very edge, the Scorecard and Map buttons fully visible, nothing in the curved corners.",
     "Pop-ups readable at a glance in sun; ticker speed comfortable at Medium.",
     "Hole picker: tap 'Hole N · Par N' at the top, pick another hole, check the iPhone follows; leave the list alone 8 s and it closes.",
-    "Voice: the same British male voice for every spoken line, never a woman's voice."
+    "Voice: the same British male voice for every spoken line, never a woman's voice.",
+    "Tap before swing under trees or right after opening the app: the button flips at once; the shot distance should still be right (it improves over the next few seconds).",
+    "Weak-GPS: under heavy trees the small icon in the distance box turns amber with one wrist tap and 'Weak GPS, wait a moment', once, and goes grey again in the open.",
+    "Maps: 2D, Satellite and 3D fill the whole screen; Back and the style button float at the bottom."
   ],
   "watch3DMemory": {
     "device": "Apple Watch SE 3 (40mm) simulator, watchOS 27.2",
@@ -525,5 +532,14 @@
       "Grass now also shows behind the full-screen lists (hole picker, permission explainers); before, they had a plain dark background."
     ],
     "checkOnWatch": "Listen to a shot callout and the round-start line: it should be a British man's voice every time (Daniel by default). If it is a woman's or an American voice, the watch has no British male voice installed: on the iPhone open the Watch app > Accessibility > Spoken Content (or Siri voice) and add an English (United Kingdom) male voice, then reopen Miles Grant on the watch."
+  },
+  "watchFixes2026-12-16": {
+    "from": "Owner's recode 2026-12-16 04:01 UTC (Watch list 4)",
+    "done": [
+      "Satellite, 3D and the drawn map fill the whole screen edge to edge; only the distances (top) and two small floating buttons, Back and the style switch (bottom), sit on top, inside the curved corners. Checked on all 7 sizes.",
+      "Tap before swing / Tap at ball act at once: the button flips and the wrist ticks immediately, never 'Waiting for GPS'. The spot is the best reading available at the tap (any age or accuracy), quietly improved by better fixes within 5 s and about 10 m (MGGKit SpotRefiner, tested); the shot's distance on screen updates without speaking again.",
+      "If the Watch has no fix or a poor one (worse than 15 m), it asks the iPhone over WatchConnectivity for its location (2 s limit) and keeps the better reading; works alone when the phone is away. Only if there is no reading at all after 10 s does it say No GPS yet.",
+      "Weak-GPS warning: a small location icon in the distance box turns amber while accuracy is worse than 15 yd (or no fix for 10 s); one wrist tap and 'Weak GPS, wait a moment' once per weak spell, only on the main screen before Tap before swing; clears under 12 yd; a new warning only after 30 s of good signal (MGGKit WeakGPSWarning, tested)."
+    ]
   }
 }
