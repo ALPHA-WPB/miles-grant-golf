@@ -10,6 +10,8 @@ final class PhoneSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     var onWatchShots: (@MainActor (WatchShots) -> Void)?
     /// The Watch's whole synced state (rounds, holes, cards, shots, settings): see WatchBridge.
     var onWatchSync: (@MainActor (WatchSync) -> Void)?
+    /// The phone's latest location, for the Watch's "Tap before swing" when the Watch's own GPS is poor.
+    var currentLocation: (@MainActor () -> SpotSample?)?
     private var pending: SyncState?
     private var pendingV2: (WatchSync, Bool)?
 
@@ -60,6 +62,14 @@ final class PhoneSync: NSObject, WCSessionDelegate, @unchecked Sendable {
     func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) { receive(context) }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { receive(message) }
+
+    /// Messages that want an answer: the Watch asking where the phone is (PhoneLocationMessage).
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any],
+                 replyHandler: @escaping ([String: Any]) -> Void) {
+        guard PhoneLocationMessage.isRequest(message) else { receive(message); replyHandler([:]); return }
+        nonisolated(unsafe) let reply = replyHandler
+        Task { @MainActor in reply(PhoneLocationMessage.reply(self.currentLocation?())) }
+    }
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { receive(userInfo) }
 
     private func receive(_ dict: [String: Any]) {

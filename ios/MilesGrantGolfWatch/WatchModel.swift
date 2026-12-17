@@ -56,6 +56,7 @@ final class WatchModel {
     var shotInFlight = false
     /// The full-screen list of 18 holes (tap "Hole N · Par N" on the main screen).
     var holePickerOpen = false
+    private var refineTask: Task<Void, Never>?
     /// The last At ball callout's sound check grade, shown under the result (beta).
     var lastStrike: StrikeGrade?
     var mapStyle: WatchMapStyle = .drawing
@@ -76,6 +77,7 @@ final class WatchModel {
     /// Kept outside `#if` because the @Observable macro does not handle conditional stored properties.
     var forcedScreen: MainScreen?
     var demoHere: Coordinate?
+    var demoWeakGPS = false
 
     struct CardDraft: Equatable {
         var hole: Int
@@ -223,8 +225,30 @@ final class WatchModel {
     // MARK: GPS -> main screen
 
     private var lastGoodFix: LocationTracker.Fix?
+    /// The newest fix of any accuracy (a rough spot at a tap beats none).
+    private var lastFix: LocationTracker.Fix?
+    /// Weak-signal warning before "Tap before swing" (amber icon, one wrist tap per weak spell).
+    var weakGPS = WeakGPSWarning()
+    var gpsIsWeak: Bool {
+        #if DEBUG
+        if demoWeakGPS { return true }
+        #endif
+        return weakGPS.isWeak
+    }
+    /// Whether a weak-signal warning may go off now: the main screen is up and the golfer is about to tap before the
+    /// swing.
+    var weakGPSArmed: Bool { page == .main && cardHole == nil && !shotInFlight && !holePickerOpen }
+
+    func handleWeakGPS(_ e: WeakGPSWarning.Event?) {
+        guard e == .warn else { return }
+        WKInterfaceDevice.current().play(.retry)
+        show(Toast(text: "Weak GPS, wait a moment", detail: "You can still tap; the spot is fixed as the signal improves",
+                   kind: .info, until: .now.addingTimeInterval(3)))
+    }
 
     private func handle(_ fix: LocationTracker.Fix) {
+        lastFix = fix
+        handleWeakGPS(weakGPS.update(accuracy: fix.accuracy, at: fix.time, armed: weakGPSArmed))
         guard FixQuality.isUsable(accuracy: fix.accuracy) else { return }
         lastGoodFix = fix
         let events = play.update(location: fix.coordinate, speed: fix.speed, activityMoving: activity.moving, at: fix.time)
@@ -367,25 +391,44 @@ final class WatchModel {
     func ballHereTapped() async {
         voice.noteInteraction()
         touch()
-        guard let spot = await bestSpot() else {
+        // Act at once (owner, 2026-12-16): the button flips to the next step and the wrist ticks right away; the spot
+        // is the best reading available now, refined over the next few seconds. Never "Waiting for GPS".
+        let tappedAt = Date.now
+        let beforeSwing = !shotInFlight
+        shotInFlight = beforeSwing
+        atBallFlashing = false
+        WKInterfaceDevice.current().play(.click)
+        var refiner = SpotRefiner(tappedAt: tappedAt, candidates: [currentSample()])
+        // The Watch's own reading is missing or rough (worse than 15 m): ask the iPhone too, if it's near, and keep the
+        // better of the two. Without the phone this just carries on with the Watch's reading.
+        if refiner.isPoor, let phone = await link.askPhoneLocation() {
+            refiner = SpotRefiner(tappedAt: tappedAt, candidates: [refiner.spot, phone])
+        }
+        // No reading at all yet (GPS just starting): wait for the first one, up to 10 s.
+        if refiner.spot == nil {
+            let deadline = tappedAt.addingTimeInterval(10)
+            while refiner.spot == nil, Date.now < deadline {
+                try? await Task.sleep(for: .milliseconds(250))
+                if let f = lastFix, f.time >= tappedAt { _ = refiner.offer(Self.sampleOf(f)) }
+            }
+        }
+        guard let spot = refiner.spot?.coordinate else {
             WKInterfaceDevice.current().play(.failure)
-            show(Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3)))
+            show(Toast(text: "No GPS yet", detail: "This tap wasn't measured; try again in the open", kind: .info,
+                       until: .now.addingTimeInterval(4)))
             return
         }
         // Works before a round has started: the first tap (on the first tee) starts it.
         if !roundActive { await startRound(hole: play.hole, auto: false) }
-        let beforeSwing = !shotInFlight
-        let outcome = tracker.feed(mark: .now, location: spot)
-        atBallFlashing = false
-        shotInFlight = beforeSwing
+        let outcome = tracker.feed(mark: tappedAt, location: spot)
         let n: Int = switch outcome {
         case .added(let k), .replaced(let k), .swungMarked(let k): k
         case .ignored: shots.count
         }
+        if n >= 1, shots.count >= n { refine(shotId: shots[n - 1].id, refiner) }
         // "Tap before swing" at the ball just measured (the usual case): nothing new to show, just get ready.
         let repeatAtSameBall: Bool = if case .replaced = outcome { true } else { false }
         if beforeSwing && repeatAtSameBall {
-            WKInterfaceDevice.current().play(.click)
             show(Toast(text: "Shot \(n): swing away", detail: "Then tap at your ball", kind: .info,
                        until: .now.addingTimeInterval(3)))
             shotsChanged()
@@ -394,21 +437,61 @@ final class WatchModel {
         // The shot that ended at this ball is the one before the shot marked here.
         guard n >= 2, shots.count >= n else {
             play.shotStarted(at: spot)
-            WKInterfaceDevice.current().play(.click)
             show(Toast(text: "Shot \(max(1, n)): swing away", detail: "Then tap at your ball", kind: .info,
                        until: .now.addingTimeInterval(3)))
             shotsChanged()
             return
         }
+        showCallout(ballShot: n, spot: spot, speak: true)
+        shotsChanged()
+    }
+
+    /// The result of the shot that ended at shot `n`'s spot (on screen, and spoken when `speak`).
+    private func showCallout(ballShot n: Int, spot: Coordinate, speak: Bool) {
+        guard n >= 2, shots.count >= n else { return }
         let previous = shots[n - 2]
         let pl = PlaysLike.compute(from: spot, to: hole.green, terrain: terrain[play.hole]?.hole, wind: wind)
         let callout = ShotCallout.make(shotNumber: n - 1, from: previous.location, ball: spot, hole: hole,
                                        playsLike: pl?.yards, clubs: clubs, strike: previous.strike)
         lastStrike = previous.strike
         play.atBall(callout, at: spot, now: .now)
-        WKInterfaceDevice.current().play(.success)
-        voice.speak(callout.spoken, settings: settings)
-        shotsChanged()
+        if speak {
+            WKInterfaceDevice.current().play(.success)
+            voice.speak(callout.spoken, settings: settings)
+        }
+    }
+
+    /// For 5 s after a tap: better nearby fixes quietly move the shot's spot (and update the shot shown, unspoken).
+    private func refine(shotId: String, _ start: SpotRefiner) {
+        refineTask?.cancel()
+        refineTask = Task { [weak self] in
+            var r = start
+            var seen = Date.distantPast
+            while !Task.isCancelled, Date.now.timeIntervalSince(r.tappedAt) <= SpotRefiner.windowSeconds {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, let f = self.lastFix, f.time > seen else { continue }
+                seen = f.time
+                guard r.offer(Self.sampleOf(f)), let c = r.spot?.coordinate, self.tracker.relocate(shotId: shotId, to: c)
+                else { continue }
+                if let n = self.shots.firstIndex(where: { $0.id == shotId }).map({ $0 + 1 }), case .atBall = self.play.screen,
+                   n == self.shots.count {
+                    self.showCallout(ballShot: n, spot: c, speak: false)
+                }
+                self.shotsChanged()
+            }
+        }
+    }
+
+    /// The Watch's newest fix as a reading (or the demo spot).
+    private func currentSample() -> SpotSample? {
+        #if DEBUG
+        if let demoHere { return SpotSample(coordinate: demoHere, accuracy: 4, time: .now) }
+        #endif
+        return lastFix.map(Self.sampleOf)
+    }
+
+    nonisolated static func sampleOf(_ f: LocationTracker.Fix) -> SpotSample {
+        SpotSample(coordinate: f.coordinate, accuracy: f.accuracy, time: f.time)
     }
 
     /// Ultra Action button during a round (MarkShotIntent): the same as Ball here.

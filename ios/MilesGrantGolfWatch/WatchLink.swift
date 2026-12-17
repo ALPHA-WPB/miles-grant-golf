@@ -35,6 +35,30 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
         if s.isReachable { s.sendMessage(dict, replyHandler: nil, errorHandler: nil) }
     }
 
+    /// The iPhone's current location (it answers from its own GPS), or nil if the phone is away or slow (2 s).
+    func askPhoneLocation() async -> SpotSample? {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable
+        else { return nil }
+        return await withCheckedContinuation { (k: CheckedContinuation<SpotSample?, Never>) in
+            let once = Once(k)
+            WCSession.default.sendMessage(PhoneLocationMessage.request, replyHandler: { reply in
+                once.resume(PhoneLocationMessage.sample(from: reply))
+            }, errorHandler: { _ in once.resume(nil) })
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { once.resume(nil) }
+        }
+    }
+
+    /// Resumes a continuation exactly once (reply, error or timeout, whichever comes first).
+    private final class Once: @unchecked Sendable {
+        private var k: CheckedContinuation<SpotSample?, Never>?
+        private let lock = NSLock()
+        init(_ k: CheckedContinuation<SpotSample?, Never>) { self.k = k }
+        func resume(_ v: SpotSample?) {
+            lock.lock(); let c = k; k = nil; lock.unlock()
+            c?.resume(returning: v)
+        }
+    }
+
     // MARK: WCSessionDelegate
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

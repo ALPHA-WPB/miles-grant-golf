@@ -113,6 +113,8 @@ extension WatchModel {
 
         // `-watchInFlight YES`: the shot button's second step ("TAP AT BALL").
         shotInFlight = d.bool(forKey: "watchInFlight")
+        // `-watchWeakGPS YES`: the amber weak-signal icon (add `-watchToast weakgps` for its message).
+        demoWeakGPS = d.bool(forKey: "watchWeakGPS")
 
         let miles = d.double(forKey: "watchLightning")
         if miles > 0 {
@@ -126,6 +128,9 @@ extension WatchModel {
             toast = Toast(text: "Chip?", detail: "Shot 3", kind: .pending(tr.shots.last?.id ?? ""), until: .now.addingTimeInterval(3600))
         case "round"?:
             toast = Toast(text: "Round started", detail: "Hole 1", kind: .roundStarted, until: .now.addingTimeInterval(3600))
+        case "weakgps"?:
+            toast = Toast(text: "Weak GPS, wait a moment", detail: "You can still tap; the spot is fixed as the signal improves",
+                          kind: .info, until: .now.addingTimeInterval(3600))
         case "gps"?:
             toast = Toast(text: "Waiting for GPS", detail: nil, kind: .info, until: .now.addingTimeInterval(3600))
         case "ready"?:

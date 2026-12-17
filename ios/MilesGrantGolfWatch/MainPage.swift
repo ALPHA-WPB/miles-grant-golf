@@ -87,9 +87,22 @@ struct PinDistance: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) { GPSSignalIcon(weak: model.gpsIsWeak) }
         .glassPanel(radius: 16, padding: 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(away ? "Not on the course. \(d!.spoken) to the pin" : d.map { "\($0.spoken) to the pin" } ?? "No location yet")
+        .accessibilityLabel((model.gpsIsWeak ? "Weak GPS. " : "") + (away ? "Not on the course. \(d!.spoken) to the pin" : d.map { "\($0.spoken) to the pin" } ?? "No location yet"))
+    }
+}
+
+/// The GPS signal: a small grey icon when it's good, amber when it's weak (accuracy worse than about 15 yd).
+struct GPSSignalIcon: View {
+    let weak: Bool
+    var body: some View {
+        Image(systemName: weak ? "location.slash.fill" : "location.fill")
+            .font(.system(size: weak ? 13 : 10, weight: .bold))
+            .foregroundStyle(weak ? WatchTheme.amber : Color.white.opacity(0.45))
+            .padding(2)
+            .accessibilityLabel(weak ? "Weak GPS" : "GPS good")
     }
 }
 

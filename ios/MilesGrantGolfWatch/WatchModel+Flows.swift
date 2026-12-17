@@ -23,6 +23,8 @@ extension WatchModel {
     func autoReturnLoop() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
+            // No fixes for a while counts as a weak signal too.
+            handleWeakGPS(weakGPS.tick(at: .now, armed: weakGPSArmed))
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "watchDemo") { continue }   // screenshots hold still
             #endif
