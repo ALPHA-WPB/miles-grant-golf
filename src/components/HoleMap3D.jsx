@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getOption } from "../lib/prefs";
 import { createPortal } from "react-dom";
 import HoleLoader from "./HoleLoader";
 import maplibregl from "maplibre-gl";
@@ -1012,7 +1013,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
 
       // One tee-to-green fly-over the first time each hole opens
       const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (final && !still && !flown.has(hole.number)) {
+      if (final && !still && getOption("autoFly") && getOption("appMode") !== "simple" && !flown.has(hole.number)) {
         flown.add(hole.number);
         runFly();
       } else reveal();

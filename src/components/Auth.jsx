@@ -168,7 +168,9 @@ function EmailSignIn({ onBack, onDone, playDriver }) {
   );
 }
 
-export default function Auth({ onGuest, onShowInstructions }) {
+// `revisit`: the opening screen shown again from More or Me (iPhone app's daily opening screen): who you are,
+// Continue, and Sign out (or Sign in for a guest) instead of the sign-in buttons.
+export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs, onContinue, onGuestSignIn }) {
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState(false);
   const [contact, setContact] = useState(false);
@@ -233,7 +235,19 @@ export default function Auth({ onGuest, onShowInstructions }) {
         <h1 className="mg-logo" aria-label="MG GOLF">MG <span>GOLF</span></h1>
       </div>
       <section className="mg-access" aria-label="Account access">
-        {email ? (
+        {revisit ? (
+          <div className="mg-actions">
+            <p style={{ textAlign: 'center', color: '#f0ead6', font: '700 17px Inter,sans-serif', margin: '0 0 4px' }}>
+              {signedInAs ? `Signed in as ${signedInAs.full_name?.trim() || signedInAs.email}` : 'Playing as a guest'}
+              {signedInAs?.full_name?.trim() && !signedInAs.email?.endsWith('privaterelay.appleid.com') &&
+                <span style={{ display: 'block', font: '500 14px Inter,sans-serif', color: 'rgba(240,234,214,0.75)' }}>{signedInAs.email}</span>}
+            </p>
+            <button className="mg-google" type="button" onClick={() => { playDriver(); onContinue(); }}>Continue</button>
+            <button className="mg-second" type="button" onClick={() => signedInAs ? authService.signOut() : onGuestSignIn()}>
+              {signedInAs ? 'Sign out' : 'Sign in'}
+            </button>
+          </div>
+        ) : email ? (
           <EmailSignIn onBack={() => setEmail(false)} playDriver={playDriver} onDone={() => window.location.replace('/')} />
         ) : (
           <div className="mg-actions">
