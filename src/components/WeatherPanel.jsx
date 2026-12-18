@@ -28,7 +28,7 @@ const hourLabel = (iso) => {
   return `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 };
 
-export default function WeatherPanel({ onClose }) {
+export default function WeatherPanel({ onClose, page }) {
   const [data, setData] = useState(cache?.data ?? null);
   const [failed, setFailed] = useState(false);
   const bolt = useLightning();
@@ -43,10 +43,11 @@ export default function WeatherPanel({ onClose }) {
   }, []);
 
   useEffect(() => {
+    if (page) return;
     const onKey = e => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, page]);
 
   // the next 6 whole hours after now
   let hours = [];
@@ -66,8 +67,9 @@ export default function WeatherPanel({ onClose }) {
 
   const cell = { textAlign: "center", fontFamily: "'Inter',sans-serif" };
   return (
-    <div onClick={onClose} role="dialog" aria-label="Hourly weather"
-      style={{ position: "fixed", inset: 0, zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: 14,
+    <div onClick={page ? undefined : onClose} role={page ? "region" : "dialog"} aria-label="Hourly weather"
+      style={page ? { display: "flex", justifyContent: "center" }
+        : { position: "fixed", inset: 0, zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: 14,
         background: "rgba(4,14,8,0.55)", backdropFilter: "blur(7px)", WebkitBackdropFilter: "blur(7px)", animation: "wxIn 0.18s ease-out" }}>
       <style>{"@keyframes wxIn{from{opacity:0}to{opacity:1}}"}</style>
       <div onClick={e => e.stopPropagation()}
@@ -75,7 +77,7 @@ export default function WeatherPanel({ onClose }) {
           padding: "14px 12px 12px", color: "#f0ead6", boxShadow: "0 10px 40px rgba(0,0,0,0.6)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
           <span style={{ font: "800 13px Inter,sans-serif", letterSpacing: "0.08em", color: "#d4af37" }}>NEXT 6 HOURS · MILES GRANT</span>
-          <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: "rgba(240,234,214,0.7)", fontSize: 22, cursor: "pointer", padding: "0 4px", lineHeight: 1 }}>×</button>
+          {!page && <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: "rgba(240,234,214,0.7)", fontSize: 22, cursor: "pointer", padding: "0 4px", lineHeight: 1 }}>×</button>}
         </div>
 
         {c && (
@@ -131,7 +133,7 @@ export default function WeatherPanel({ onClose }) {
         )}
 
         <div style={{ ...cell, marginTop: 10, font: "500 10px Inter,sans-serif", color: "rgba(200,216,204,0.5)" }}>
-          Wind in mph (arrow shows where it blows, g = gusts) · 💧 chance of rain · Lightning from NOAA's GOES satellite · Tap anywhere to close
+          Wind in mph (arrow shows where it blows, g = gusts) · 💧 chance of rain · Lightning from NOAA's GOES satellite{page ? "" : " · Tap anywhere to close"}
         </div>
       </div>
     </div>

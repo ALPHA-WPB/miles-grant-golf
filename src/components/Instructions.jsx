@@ -21,7 +21,7 @@ const SECTIONS = [
   },
   {
     title: "📋 Score & your tee",
-    body: "Tap Keep score to track a round. Pick Blue, White or Red tees on the Me tab. A free account saves your rounds and puts you on the leaderboard; guests' rounds aren't saved.",
+    body: "Tap Keep score to track a round. Pick Blue, White or Red tees in Me > Settings. A free account saves your rounds and puts you on the leaderboard; guests' rounds aren't saved.",
   },
 ];
 

@@ -13,15 +13,16 @@ import WeatherPanel from "./components/WeatherPanel";
 import LightningBanner from "./components/LightningBanner";
 import PinSetter from "./components/PinSetter";
 import HoleLoader from "./components/HoleLoader";
-import About from "./components/About";
 import { APP_VERSION } from "./lib/version";
 import { readCachedPins, applyPins, fetchPins, flushPending, pinAge } from "./lib/pins";
 import LocationGate from "./components/LocationGate";
 import GpsBanner from "./components/GpsBanner";
-import Leaderboard from "./components/Leaderboard";
-import RoundHistory from "./components/RoundHistory";
-import Profile from "./components/Profile";
-import AdminUsers, { isAdmin } from "./components/AdminUsers";
+import { isAdmin } from "./components/AdminUsers";
+import TabBar from "./components/menus/TabBar";
+import { MoreScreen, MeScreen } from "./components/menus/Screens";
+import WeatherScreen from "./components/menus/WeatherScreen";
+import { useOption, getOption } from "./lib/prefs";
+import { api } from "./lib/api";
 import { loadCourse3d } from "./lib/course3d";
 import { COURSE_PLACES, placeBadgeHtml } from "./lib/places";
 const HoleMap3D = lazy(() => import("./components/HoleMap3D"));
@@ -775,42 +776,6 @@ const css = `
   @keyframes shot-flash-pop { 0% { opacity: 0; transform: scale(0.75); } 8% { opacity: 1; transform: scale(1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.92); } }
 `;
 
-function GuestUpsell({ feature, onExitGuest }) {
-  return (
-    <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"2rem", background:"#0a1c12", textAlign:"center", gap:14}}>
-      <p style={{fontSize:34}}>🔒</p>
-      <p style={{fontFamily:"'Playfair Display',serif", fontSize:20, color:"#c9a84c"}}>{feature} needs an account</p>
-      <p style={{fontSize:13, color:"#7a9e84", maxWidth:280, lineHeight:1.5}}>
-        Create a free account to unlock {feature.toLowerCase()}. Your current round keeps playing normally either way — nothing you've scored is lost.
-      </p>
-      <button onClick={onExitGuest}
-        style={{padding:"12px 24px", borderRadius:12, border:"none", background:"linear-gradient(135deg,#c9a84c,#b8952f)", color:"#0f2818", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>
-        Create Account
-      </button>
-    </div>
-  );
-}
-
-// Bottom bar: Play, Score (on the hole screen), More (this round, history, leaders), Me
-function TabBar({ active, onSelect, onGame, onScore, scoring }) {
-  const tabs = [
-    { key: "hole", icon: "⛳", label: "Play", action: onGame },
-    ...(onScore ? [{ key: "score", icon: "📋", label: scoring ? "Scorecard" : "Keep score", action: onScore }] : []),
-    { key: "more", icon: "☰", label: "More", action: () => onSelect("more") },
-    { key: "profile", icon: "👤", label: "Me", action: () => onSelect("profile") },
-  ];
-  return (
-    <div className="tab-bar">
-      {tabs.map(t => (
-        <button key={t.key} className={`tab ${active === t.key ? "active" : ""}`} onClick={t.action}>
-          <span className="tab-icon" aria-hidden="true">{t.icon}</span>
-          <span>{t.label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // If the phone reloads the page mid-round (iOS drops a tab that uses too much memory), pick up where the player
 // was: same hole, scores, shots and signed-in round, instead of the "which hole are you starting on" screen.
 // 3D crash guard. Phone browsers kill a page that uses too much memory, and the round-resume above then reopens
@@ -834,6 +799,23 @@ let crashNote = null;
   } catch { /* private mode */ }
 })();
 const RESUME_KEY = "mg_resume_v1", GPS_OK_KEY = "mg_gps_ok";
+// A friend's invite link (https://www.milesgrant.golf/?friend=<code>, from /api/invite/<code>) is kept until the app
+// is signed in, then opens More > Friends with the code ready to add.
+const INVITE_KEY = "mgg_pending_friend";
+(() => {
+  try {
+    const u = new URL(window.location.href), code = u.searchParams.get("friend");
+    if (code && /^[A-Za-z0-9_.-]{20,40}$/.test(code)) {
+      localStorage.setItem(INVITE_KEY, code);
+      u.searchParams.delete("friend");
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    }
+  } catch { /* private mode */ }
+})();
+const pendingInvite = (() => { try { return !!localStorage.getItem(INVITE_KEY); } catch { return false; } })();
+function takePendingInvite() {
+  try { const c = localStorage.getItem(INVITE_KEY); localStorage.removeItem(INVITE_KEY); return c; } catch { return null; }
+}
 function readResume(uid) {
   try {
     const r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
@@ -842,11 +824,11 @@ function readResume(uid) {
   return null;
 }
 
-function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowInstructions }) {
+function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions, onOpening }) {
   const resumeRef = useRef(undefined);
   if (resumeRef.current === undefined) resumeRef.current = readResume(user?.id || "guest");
   const resume = resumeRef.current;
-  const [tab, setTab]               = useState(null); // null | history | leaderboard | friends | profile
+  const [tab, setTab]               = useState(() => pendingInvite && !isGuest ? "more" : null); // null | more | weather | profile
   const [round, setRound]           = useState(resume?.round ?? null); // { round, roundPlayer } from Supabase, or null for guests
   const [screen, setScreen]         = useState(resume ? "hole" : "start");
   // White is the default tee; a different choice is remembered (new key so every phone starts on White once)
@@ -917,7 +899,12 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
       try { lock?.release(); } catch { /* already released */ }
     };
   }, []);
-  const [moreSection, setMoreSection] = useState(null);   // More page: round | history | leaders
+  const [moreSection, setMoreSection] = useState(() => pendingInvite && !isGuest ? "friends" : null);   // More page tiles
+  const [meSection, setMeSection] = useState(null);       // Me page tiles: history | friends | code | handicap | settings | admin
+  const [inviteCode] = useState(() => (isGuest ? null : takePendingInvite()));
+  const [appMode] = useOption("appMode");
+  const [tournament] = useOption("tournamentMode");
+  const simple = appMode === "simple";
   const dockRef = useRef(null);
   const topRef  = useRef(null);
   useEffect(() => {
@@ -998,7 +985,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
     try { localStorage.setItem('mgg_map_style', mapMode); } catch { /* private mode */ }
     if (mapMode === '3d' && !course3d) loadCourse3d().then(setCourse3d).catch(() => { setMapMode('2d'); toast.error('3D view needs a connection the first time'); });
   }, [mapMode, course3d]);
-  const live3d = screen === "hole" && mapMode === "3d";
+  const live3d = screen === "hole" && mapMode === "3d" && !simple;
   useEffect(() => {
     if (!live3d) return;
     const set = () => { try { if (document.visibilityState === "visible") localStorage.setItem(LIVE_KEY, JSON.stringify({ t: Date.now() })); } catch { /* private mode */ } };
@@ -1220,105 +1207,91 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
     }
   }, [gps, screen, holeIdx, holeComplete, holePrompt, roundStart, roundEnd, scoring]);
 
-  if (tab === "more" || tab === "history" || tab === "leaderboard") {
-    // This round (shot log, finish), round history and leaderboard together
-    const inRound = screen === "hole";
+  // Bottom bar, the same on every screen (iPhone app): Keep score / Scorecard, Weather, Play, More, Me.
+  const goPlay = () => { setTab(null); if (screen !== "start" && screen !== "hole") setScreen("hole"); };
+  const goScore = () => {
+    if (scoring) { setTab(null); setScreen("scorecard"); }
+    else { startScoring(); setTab(null); if (screen !== "start") setScreen("hole"); }
+  };
+  const tabBar = (active, extra) => (
+    <TabBar active={active} scoring={scoring} onScore={goScore} onPlay={goPlay}
+      onWeather={() => setTab("weather")}
+      onMore={() => { if (tab === "more") setMoreSection(null); setTab("more"); }}
+      onMe={() => { if (tab === "profile") setMeSection(null); setTab("profile"); }} {...extra} />
+  );
+  const menuCtx = {
+    user, signedIn: !isGuest && !!user?.id, isAdmin: isAdmin(user), holes: HOLES, inRound: screen !== "start", joinCode: round?.round?.join_code,
+    tee: playerTee, onTee: t => setTee(t), onExitGuest, onShowInstructions, onOpening, onUser: u => onUserUpdate?.(u),
+    initialCode: inviteCode,
+    onJoinRound: async code => {
+      const r = await api("/api/rounds/join", { method: "POST", body: { joinCode: code, teeSelection: TEE_NAMES[playerTee] || "White" } });
+      setScores(Array(HOLES.length).fill(0));
+      setSkipped(Array(HOLES.length).fill(false));
+      setShots(Array(HOLES.length).fill(null).map(() => []));
+      setShotFrom(null);
+      setHoleComplete(false);
+      setRound(r);
+      setScoring(true);
+      setTab(null); setMoreSection(null); setMeSection(null);
+      toast.success("You're in. One scorecard for everyone.");
+    },
+  };
+
+  if (tab === "weather") return (
+    <div className="app" style={{display:"flex", flexDirection:"column"}}>
+      <style>{css}</style>
+      <WeatherScreen onRadarOnMap={() => { setRadarOn(true); goPlay(); }} />
+      {tabBar("weather")}
+    </div>
+  );
+
+  if (tab === "more") {
+    // This round (shot log, finish), history, leaders, friends, learn, accessibility, about, opening screen
     const thisHoleShots = shots[holeIdx] || [];
-    const section = tab === "history" ? "history" : tab === "leaderboard" ? "leaders" : (moreSection || (inRound ? "round" : "history"));
-    const pick = (k) => { setMoreSection(k); setTab("more"); };
     const holeNow = HOLES[holeIdx];
+    const thisRound = (
+      <>
+        <div className="mm-card" style={{padding:"12px"}}>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6}}>
+            <p style={{fontSize:15, fontWeight:800, color:"#c8d8cc", textTransform:"uppercase", letterSpacing:"0.06em"}}>Shots · Hole {holeNow.number}</p>
+            {thisHoleShots.length > 0 && <button onClick={clearShots} style={{fontSize:15, color:"#c8d8cc", background:"transparent", border:"none", padding:"6px 4px", cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>Clear</button>}
+          </div>
+          {thisHoleShots.length === 0 ? (
+            <p style={{fontSize:15, color:"#7a9e84"}}>No shots marked on this hole yet.</p>
+          ) : (
+            <div style={{display:"flex", flexDirection:"column", gap:6}}>
+              {thisHoleShots.map((s, i) => {
+                const toPin = Math.round(haversineYards(s.to.lat, s.to.lng, holeNow.green.lat, holeNow.green.lng));
+                return (
+                  <div key={i} style={{background:"#0e2819", borderRadius:10, padding:"10px 12px", fontSize:18}}>
+                    <span style={{color:"#c8d8cc"}}>Shot {i+1}: </span>
+                    <span style={{fontWeight:800, color:PLAYER_COLOR}}>{fmtShort(s.yards)}</span>
+                    <span style={{color:"#c8d8cc"}}> · {fmtShort(toPin)} to pin</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {scoring && (
+          <button className="mm-big" onClick={() => { setTab(null); setMoreSection(null); setScreen("complete"); }}>🏁 Finish round</button>
+        )}
+      </>
+    );
     return (
       <div className="app" style={{display:"flex", flexDirection:"column"}}>
         <style>{css}</style>
-        <div className="seg-tabs" role="tablist">
-          {inRound && <button className={section === "round" ? "on" : ""} onClick={() => pick("round")}>This round</button>}
-          <button className={section === "history" ? "on" : ""} onClick={() => pick("history")}>History</button>
-          <button className={section === "leaders" ? "on" : ""} onClick={() => pick("leaders")}>Leaders</button>
-          <button className={section === "about" ? "on" : ""} onClick={() => pick("about")}>About</button>
-        </div>
-        <div style={{flex:1, minHeight:0, overflowY:"auto", display:"flex", flexDirection:"column"}}>
-          {section === "round" && (
-            <div style={{padding:"6px 12px 16px", display:"flex", flexDirection:"column", gap:10}}>
-              <div className="glass-card" style={{padding:"10px 12px"}}>
-                <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6}}>
-                  <p style={{fontSize:15, fontWeight:700, color:"#c8d8cc", textTransform:"uppercase", letterSpacing:"0.08em"}}>Shots · Hole {holeNow.number}</p>
-                  {thisHoleShots.length > 0 && <button onClick={clearShots} style={{fontSize:15, color:"#c8d8cc", background:"transparent", border:"none", padding:"6px 4px", cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>Clear</button>}
-                </div>
-                {thisHoleShots.length === 0 ? (
-                  <p style={{fontSize:15, color:"#7a9e84"}}>No shots marked on this hole yet.</p>
-                ) : (
-                  <div style={{display:"flex", flexDirection:"column", gap:6}}>
-                    {thisHoleShots.map((s, i) => {
-                      const toPin = Math.round(haversineYards(s.to.lat, s.to.lng, holeNow.green.lat, holeNow.green.lng));
-                      return (
-                        <div key={i} style={{background:"#0f2818", border:"0.5px solid #2d5a3d", borderRadius:10, padding:"10px 12px", fontSize:18}}>
-                          <span style={{color:"#c8d8cc"}}>Shot {i+1}: </span>
-                          <span style={{fontWeight:800, color:PLAYER_COLOR}}>{fmtShort(s.yards)}</span>
-                          <span style={{color:"#c8d8cc"}}> · {fmtShort(toPin)} to pin</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              <button onClick={() => { setTab(null); setScreen("complete"); }}
-                style={{width:"100%", padding:"13px", borderRadius:12, border:"1px solid #2d5a3d", background:"transparent",
-                  color:"#c8d8cc", fontSize:17, fontWeight:700, cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>
-                🏁 Finish round
-              </button>
-            </div>
-          )}
-          {section === "history" && (isGuest ? <GuestUpsell feature="Round history" onExitGuest={onExitGuest} /> : <RoundHistory />)}
-          {section === "leaders" && <Leaderboard />}
-          {section === "about" && <About />}
-        </div>
-        <TabBar active="more" onSelect={setTab} onGame={() => setTab(null)} />
+        <MoreScreen ctx={{ ...menuCtx, thisRound }} section={moreSection === "round" && screen === "start" ? null : moreSection} onSection={setMoreSection} />
+        {tabBar("more")}
       </div>
     );
   }
-  if (tab === "admin" && isAdmin(user)) return (
-    <div className="app" style={{display:"flex", flexDirection:"column"}}>
-      <style>{css}</style>
-      <AdminUsers onClose={() => setTab("profile")} />
-      <TabBar active="profile" onSelect={setTab} onGame={() => setTab(null)} />
-    </div>
-  );
-  const teeSetting = (
-    <div style={{background:"#0a1c12", padding:"1rem 1rem 0"}}>
-      <p style={{fontSize:16, fontWeight:800, color:"#f0ead6", marginBottom:8}}>Your tee</p>
-      <div style={{display:"flex", gap:8}}>
-        {[["champ","Blue","#1e3a5f","#60a5fa"],["mens","White","#3a3a3a","#f0f0f0"],["womens","Red","#5a1a1a","#f87171"]].map(([k,l,bg,fg]) => (
-          <button key={k} onClick={() => setTee(k)}
-            style={{flex:1, padding:"14px 0", borderRadius:12, fontSize:18, fontWeight:800, cursor:"pointer", fontFamily:"'Inter',sans-serif",
-              background: playerTee===k ? bg : "rgba(255,255,255,0.04)", color: playerTee===k ? fg : "#c8d8cc",
-              border: playerTee===k ? `2px solid ${fg}` : "1px solid #2d5a3d"}}>
-            {l}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 
   if (tab === "profile") return (
     <div className="app" style={{display:"flex", flexDirection:"column"}}>
       <style>{css}</style>
-      {teeSetting}
-      {isGuest ? (
-        <div style={{flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"2rem", background:"#0a1c12", textAlign:"center", gap:14}}>
-          <p style={{fontSize:34}}>⛳</p>
-          <p style={{fontFamily:"'Playfair Display',serif", fontSize:20, color:"#c9a84c"}}>Playing as Guest</p>
-          <p style={{fontSize:13, color:"#7a9e84", maxWidth:280, lineHeight:1.5}}>
-            Guest: play free — nothing is saved. Your round is erased when you close the app. Create a free account any time to save your rounds and join the club leaderboard.
-          </p>
-          <button onClick={onExitGuest}
-            style={{padding:"12px 24px", borderRadius:12, border:"none", background:"linear-gradient(135deg,#c9a84c,#b8952f)", color:"#0f2818", fontWeight:700, fontSize:14, cursor:"pointer", fontFamily:"'Inter',sans-serif"}}>
-            Create Account
-          </button>
-        </div>
-      ) : (
-        <Profile user={user} profile={profile} onAdmin={isAdmin(user) ? () => setTab("admin") : null} />
-      )}
-      <TabBar active={tab} onSelect={setTab} onGame={() => setTab(null)} />
+      <MeScreen ctx={menuCtx} section={meSection === "admin" && !isAdmin(user) ? null : meSection} onSection={setMeSection} />
+      {tabBar("profile")}
     </div>
   );
 
@@ -1371,7 +1344,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
             ))}
           </div>
         </div>
-        <TabBar active="hole" onSelect={setTab} onGame={() => {}} />
+        {tabBar("hole")}
       </div>
     );
   }
@@ -1406,7 +1379,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
   }
 
   function speak(text) {
-    if (!window.speechSynthesis) return;
+    if (!window.speechSynthesis || !(simple || getOption("voice"))) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95; u.pitch = 1;
@@ -1711,7 +1684,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
             Save &amp; finish round
           </button>
         </div>
-        <TabBar active={null} onSelect={setTab} onGame={() => setScreen("hole")} />
+        {tabBar(null)}
       </div>
     );
   }
@@ -1767,16 +1740,17 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
             </div>
           ))}
         </div>
-        <TabBar active={null} onSelect={setTab} onGame={() => setScreen("hole")} />
+        {tabBar(null)}
       </div>
     );
   }
 
   // ── Scorecard screen ──────────────────────────────────────────
   if (screen === "scorecard") return (
-    <div className="app" style={{overflowY:"auto"}}>
+    <div className="app">
       <style>{css}</style>
-      <div style={{padding:"1rem 1rem 5rem", maxWidth:420, margin:"0 auto"}}>
+      <div style={{flex:1, minHeight:0, overflowY:"auto"}}>
+      <div style={{padding:"max(env(safe-area-inset-top),1rem) 1rem 2rem", maxWidth:420, margin:"0 auto"}}>
         <div style={{textAlign:"center", padding:"1.2rem 0 1rem"}}>
           <h2 style={{fontFamily:"'Playfair Display',serif", fontSize:22, color:"#c9a84c"}}>Scorecard</h2>
           <p style={{fontSize:15, color:"#7a9e84"}}>MG GOLF · 18 Holes · Par {totalPar()}</p>
@@ -1843,13 +1817,14 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
           End Round
         </button>
       </div>
-      <TabBar active={null} onSelect={setTab} onGame={() => setScreen("hole")} />
+      </div>
+      {tabBar("score")}
     </div>
   );
 
   // ── Hole screen ───────────────────────────────────────────────
   return (
-    <div className="app">
+    <div className={`app${simple ? " simple-mode" : ""}`}>
       <style>{css}</style>
       {shotFlashOverlay}
       {holePromptSheet}
@@ -1867,7 +1842,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
               onMapTap: handleMapTap, onMapMove: handleMapMove, onMapMoveEnd: handleMapMoveEnd,
               pad: { top: topH + 16, bottom: dockH + 20, left: 24, right: 24 },
             };
-            return mapMode === '3d' && course3d?.holes?.includes(hole.number)
+            return mapMode === '3d' && !simple && course3d?.holes?.includes(hole.number)
               ? <Suspense key={'3d' + hole.number + '-' + pinsV + (lowGfx ? 'L' : 'H')} fallback={<div style={{ position: 'absolute', inset: 0, background: '#0b2215' }}><HoleLoader hole={hole} tee={playerTee} progress={0.06} label="Loading the 3D course…" /></div>}>
                   <HoleMap3D {...mapProps} wind={wind} lowGfx={lowGfx} formatShort={fmtShort} playerColor={PLAYER_COLOR}
                     onLoadError={() => { setMapMode('2d'); toast.error('3D view needs a connection for each new hole'); }} />
@@ -1915,7 +1890,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
                 <span style={{ fontSize: 11, color: '#c8d8cc', fontWeight: 700 }}>B {dtb ?? '—'}</span>
               </div>
             )}
-            {playsLike != null && (
+            {playsLike != null && !tournament && (
               <p style={{ marginTop: 3, fontSize: 11, fontWeight: 800, color: '#fbbf24', whiteSpace: 'nowrap' }}>
                 ≈ plays {playsLike}
               </p>
@@ -1995,8 +1970,8 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
             <span className="slim-l">Radar</span>
             <span style={{ fontSize: 15, lineHeight: 1.15 }}>{radarOn ? '🌧️' : '📡'}</span>
           </button>
-          {/* Map style: satellite photo or the illustrated 3D course, then the 3D detail level */}
-          {(() => {
+          {/* Map style: satellite photo or the illustrated 3D course, then the 3D detail level (Pro only) */}
+          {!simple && (() => {
             const has3d = !course3d || course3d.holes?.includes(hole.number);
             const showing3d = mapMode === '3d' && has3d;
             const choose = (next) => {
@@ -2147,8 +2122,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
           )}
           </div>
           )}
-          <TabBar active="hole" onSelect={setTab} onGame={() => {}} scoring={scoring}
-            onScore={() => { if (scoring) toggleScorecard(); else startScoring(); }} />
+          {tabBar("hole")}
         </div>
 
         {/* Full-screen scorecard overlay — top level of play stage, above everything */}
@@ -2207,18 +2181,16 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
 }
 
 const GUEST_USER = { id: null, email: "" };
-const GUEST_PROFILE = { full_name: "Guest" };
 
 export default function App() {
   const [user, setUser]       = useState(undefined); // undefined = checking session, null = signed out
-  const [profile, setProfile] = useState(null);
   const [guest, setGuest]     = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
+  const [opening, setOpening] = useState(false);   // the opening screen again, from More or Me (stays signed in)
 
   useEffect(() => {
     authService.getCurrentUser().then(u => {
       setUser(u);
-      setProfile(u);
       if (u) maybeShowInstructions();
     });
   }, []);
@@ -2233,12 +2205,19 @@ export default function App() {
 
   const instructionsOverlay = showInstructions && <Instructions onClose={closeInstructions} />;
   const openInstructions = () => setShowInstructions(true);
+  const openingOverlay = opening && (
+    <div style={{ position: "fixed", inset: 0, zIndex: 6000, overflowY: "auto" }}>
+      <Auth revisit signedInAs={user || null} onContinue={() => setOpening(false)} onShowInstructions={openInstructions}
+        onGuestSignIn={() => { setOpening(false); setGuest(false); }} />
+    </div>
+  );
 
   if (guest) {
     return (
       <>
-        <MainApp user={GUEST_USER} profile={GUEST_PROFILE} isGuest onExitGuest={() => setGuest(false)} onShowInstructions={openInstructions} />
+        <MainApp user={GUEST_USER} isGuest onExitGuest={() => setGuest(false)} onShowInstructions={openInstructions} onOpening={() => setOpening(true)} />
         <LightningBanner />
+        {openingOverlay}
         {instructionsOverlay}
       </>
     );
@@ -2253,8 +2232,9 @@ export default function App() {
 
   if (user) return (
     <>
-      <MainApp user={user} profile={profile} onProfileUpdate={setProfile} onShowInstructions={openInstructions} />
+      <MainApp user={user} onUserUpdate={u => setUser(prev => ({ ...prev, ...u }))} onShowInstructions={openInstructions} onOpening={() => setOpening(true)} />
       <LightningBanner />
+      {openingOverlay}
       {instructionsOverlay}
       {!user.player_type && !showInstructions && <PlayerTypePrompt onDone={t => setUser(u => ({ ...u, player_type: t }))} />}
     </>
