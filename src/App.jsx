@@ -589,7 +589,7 @@ function HoleMap({ hole, tee, gps, holeShots, pad, recenterTick, approachMode, r
         remove();
         radarLayerRef.current = L.tileLayer(
           `https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`,
-          { opacity: 0.6, maxZoom: 21, maxNativeZoom: 12 }
+          { opacity: 0.6, maxZoom: 21, maxNativeZoom: 7 }   // RainViewer serves zoom 7 at most since 2026
         ).addTo(map);
       } catch { /* offline or API down — leave map as is */ }
     };
@@ -848,6 +848,8 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   const [recenterTick, setRecenterTick] = useState(0);
   const [mapFocused, setMapFocused]     = useState(false);
   const mapFocusedRef = useRef(false);
+  const [flyHide, setFlyHide] = useState(false);   // a 3D fly-through is playing: only the map shows
+  const hideUi = mapFocused || flyHide;
   const focusTimerRef = useRef(null);
   useEffect(() => { mapFocusedRef.current = mapFocused; }, [mapFocused]);
 
@@ -1844,7 +1846,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
             };
             return mapMode === '3d' && !simple && course3d?.holes?.includes(hole.number)
               ? <Suspense key={'3d' + hole.number + '-' + pinsV + (lowGfx ? 'L' : 'H')} fallback={<div style={{ position: 'absolute', inset: 0, background: '#0b2215' }}><HoleLoader hole={hole} tee={playerTee} progress={0.06} label="Loading the 3D course…" /></div>}>
-                  <HoleMap3D {...mapProps} wind={wind} lowGfx={lowGfx} formatShort={fmtShort} playerColor={PLAYER_COLOR}
+                  <HoleMap3D {...mapProps} wind={wind} lowGfx={lowGfx} flyUser={user?.id || 'guest'} onFlyChange={setFlyHide} formatShort={fmtShort} playerColor={PLAYER_COLOR}
                     onLoadError={() => { setMapMode('2d'); toast.error('3D view needs a connection for each new hole'); }} />
                 </Suspense>
               : <HoleMap {...mapProps} key={hole.number + '-' + pinsV} />;
@@ -1852,7 +1854,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
         </div>
 
         {/* Top: hole bar with prev / next arrows */}
-        <div className="play-top" ref={topRef} style={{ opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
+        <div className="play-top" ref={topRef} style={{ opacity: hideUi ? 0 : 1, pointerEvents: hideUi ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
           <div className="hole-bar ps-glass">
             <button className={`ps-arrow${arrowTick === 0 && holeIdx !== roundStart ? " lit" : ""}`} onClick={() => { playTap("click"); prevHole(); }} disabled={holeIdx===roundStart} aria-label="Previous hole"><Glyph name="left" size={20} /></button>
             <button className="hole-bar-mid" onClick={() => { playTap("click"); setShowPicker(true); }} aria-label="Change hole">
@@ -1875,7 +1877,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
         </div>
 
         {/* Left: the two most important numbers */}
-        <div className="side-boxes" style={{ top: topH + 8, bottom: dockH + 8, opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
+        <div className="side-boxes" style={{ top: topH + 8, bottom: dockH + 8, opacity: hideUi ? 0 : 1, pointerEvents: hideUi ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
           <div className="side-box">
             <p className="side-box-label">⛳ To pin</p>
             <p className="side-box-num big">{fmtPinNum(dtg)}</p>
@@ -1934,7 +1936,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
         {(() => {
           const has3d = !course3d || course3d.holes?.includes(hole.number);
           const showing3d = mapMode === '3d' && has3d;
-          const fade = { opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' };
+          const fade = { opacity: hideUi ? 0 : 1, pointerEvents: hideUi ? 'none' : 'auto', transition: 'opacity 0.35s ease' };
           const askCompass = async () => {
             if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && compassPermission !== 'granted') {
               try {
@@ -1987,7 +1989,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
           <button
             onClick={markShot}
             disabled={!gps}
-            style={{ bottom: dockH + 12 }}
+            style={{ bottom: dockH + 12, opacity: hideUi ? 0 : 1, pointerEvents: hideUi ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}
             aria-label={shotFrom ? "Tap at your ball" : "Tap before swing"}
             className={`swing-btn ${!gps ? "swing-nogps" : shotFrom ? "swing-active" : "swing-idle"}`}>
             {!gps && <span className="swing-ball"><GolfBall size={86} logo={false} /></span>}
@@ -1997,7 +1999,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
         )}
 
         {/* Bottom: slim score bar + tabs */}
-        <div className="play-dock" ref={dockRef} style={{ opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
+        <div className="play-dock" ref={dockRef} style={{ opacity: hideUi ? 0 : 1, pointerEvents: hideUi ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
           {(scoring || holeComplete) && (
           <div className="dock-panel">
           {/* Next Hole / Round Complete button (after hole completion) */}
