@@ -13,6 +13,8 @@ struct MainPage: View {
         Group {
             if model.screen == .green {
                 GreenScreen()
+            } else if case .atBall(let c) = model.screen {
+                ShotResultScreen(callout: c)
             } else {
                 PlayScreen()
             }
@@ -180,6 +182,58 @@ struct GolfBallDimples: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// "Tap at ball": the shot's result over the whole screen (owner, 2026-12-19). The distance of the shot just hit in
+/// huge numbers, then to the pin (and plays-like), front and back, and the club for the next shot. It is also spoken.
+/// Done (or 25 s) goes back to the main screen, where the button says "TAP BEFORE SWING" again.
+struct ShotResultScreen: View {
+    @Environment(WatchModel.self) private var model
+    let callout: ShotCallout
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                VStack(spacing: 0) {
+                    Text(callout.isDrive ? "Drive" : "Shot \(callout.shotNumber)")
+                        .font(.system(.headline, design: .rounded).weight(.heavy))
+                        .foregroundStyle(WatchTheme.gold)
+                    FitText(callout.shotYards.map { WatchDistance(yards: Double($0)).value } ?? "–", size: 64, weight: .heavy,
+                            minScale: 0.4)
+                    Text(callout.shotYards.map { WatchDistance(yards: Double($0)).isMiles ? "MILES" : "YARDS" } ?? "")
+                        .font(.system(size: 13, weight: .heavy, design: .rounded))
+                        .foregroundStyle(WatchTheme.gold)
+                }
+                .frame(maxWidth: .infinity)
+                .glassPanel(radius: 18, padding: 8)
+                HStack(spacing: 6) {
+                    FitText("⚑ \(WatchDistance(yards: Double(callout.toPin)).short)", size: 22, weight: .bold, color: .white)
+                    if callout.playsLike != callout.toPin {
+                        FitText("plays \(WatchDistance(yards: Double(callout.playsLike)).short)", size: 16, weight: .bold,
+                                color: WatchTheme.gold)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .glassCapsule(h: 8, v: 4)
+                FrontBackRow(front: callout.front, middle: nil, back: callout.back)
+                    .frame(maxWidth: .infinity)
+                    .glassCapsule(h: 8, v: 4)
+                if let c = callout.club {
+                    Text("Next: \(c.label)")
+                        .font(.system(.body, design: .rounded).weight(.heavy))
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(WatchTheme.gold, in: Capsule())
+                }
+                BottomButton(title: "Done", systemImage: "checkmark") { model.closeShotResult() }
+            }
+            .scenePadding(.horizontal)
+        }
+        .pageToolbar(model.holeTitle)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(callout.spoken)
     }
 }
 

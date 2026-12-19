@@ -420,40 +420,36 @@ final class WatchModel {
         }
         // Works before a round has started: the first tap (on the first tee) starts it.
         if !roundActive { await startRound(hole: play.hole, auto: false) }
-        let outcome = tracker.feed(mark: tappedAt, location: spot)
+        // The two steps are told apart by the button's state, never by distance or time: "Tap at ball" always ends the
+        // shot and shows its result full screen (owner's bug report 2026-12-19: a short shot showed "swing away").
+        let outcome = beforeSwing ? tracker.feed(beforeSwing: tappedAt, location: spot)
+                                  : tracker.feed(atBall: tappedAt, location: spot)
         let n: Int = switch outcome {
         case .added(let k), .replaced(let k), .swungMarked(let k): k
         case .ignored: shots.count
         }
         if n >= 1, shots.count >= n { refine(shotId: shots[n - 1].id, refiner) }
-        // "Tap before swing" at the ball just measured (the usual case): nothing new to show, just get ready.
-        let repeatAtSameBall: Bool = if case .replaced = outcome { true } else { false }
-        if beforeSwing && repeatAtSameBall {
-            show(Toast(text: "Shot \(n): swing away", detail: "Then tap at your ball", kind: .info,
-                       until: .now.addingTimeInterval(3)))
-            shotsChanged()
-            return
-        }
-        // The shot that ended at this ball is the one before the shot marked here.
-        guard n >= 2, shots.count >= n else {
+        if beforeSwing {
             play.shotStarted(at: spot)
             show(Toast(text: "Shot \(max(1, n)): swing away", detail: "Then tap at your ball", kind: .info,
                        until: .now.addingTimeInterval(3)))
             shotsChanged()
             return
         }
+        toast = nil
         showCallout(ballShot: n, spot: spot, speak: true)
         shotsChanged()
     }
 
     /// The result of the shot that ended at shot `n`'s spot (on screen, and spoken when `speak`).
     private func showCallout(ballShot n: Int, spot: Coordinate, speak: Bool) {
-        guard n >= 2, shots.count >= n else { return }
-        let previous = shots[n - 2]
+        // Normally from the "Tap before swing" spot; with no start on this hole, from the tee.
+        let previous = n >= 2 && shots.count >= n ? shots[n - 2] : nil
+        let from = previous?.location ?? hole.tee(tee).coordinate
         let pl = PlaysLike.compute(from: spot, to: hole.green, terrain: terrain[play.hole]?.hole, wind: wind)
-        let callout = ShotCallout.make(shotNumber: n - 1, from: previous.location, ball: spot, hole: hole,
-                                       playsLike: pl?.yards, clubs: clubs, strike: previous.strike)
-        lastStrike = previous.strike
+        let callout = ShotCallout.make(shotNumber: max(1, n - 1), from: from, ball: spot, hole: hole,
+                                       playsLike: pl?.yards, clubs: clubs, strike: previous?.strike)
+        lastStrike = previous?.strike
         play.atBall(callout, at: spot, now: .now)
         if speak {
             WKInterfaceDevice.current().play(.success)
@@ -492,6 +488,13 @@ final class WatchModel {
 
     nonisolated static func sampleOf(_ f: LocationTracker.Fix) -> SpotSample {
         SpotSample(coordinate: f.coordinate, accuracy: f.accuracy, time: f.time)
+    }
+
+    /// Done on the full-screen shot result.
+    func closeShotResult() {
+        play.dismissAtBall()
+        touch()
+        voice.noteInteraction()
     }
 
     /// Ultra Action button during a round (MarkShotIntent): the same as Ball here.

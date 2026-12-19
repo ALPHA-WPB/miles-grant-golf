@@ -231,6 +231,11 @@ public struct PlayStateMachine: Sendable {
         if case .atBall = screen { screen = .moving }
     }
 
+    /// The full-screen shot result's Done: back to the main screen (the spot stays the next shot's start).
+    public mutating func dismissAtBall() {
+        if case .atBall = screen { screen = .moving }
+    }
+
     /// At ball tapped: show the result. The spot becomes the next shot's start.
     public mutating func atBall(_ callout: ShotCallout, at c: Coordinate, now: Date) {
         screen = .atBall(callout)
