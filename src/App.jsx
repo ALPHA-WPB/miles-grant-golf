@@ -21,7 +21,11 @@ import { isAdmin } from "./components/AdminUsers";
 import TabBar from "./components/menus/TabBar";
 import { MoreScreen, MeScreen } from "./components/menus/Screens";
 import WeatherScreen from "./components/menus/WeatherScreen";
-import { useOption, getOption } from "./lib/prefs";
+import { useOption, getOption, setOption } from "./lib/prefs";
+import PlayStrip, { RecenterButton, RadarSheet, GreenSlopeCard, Glyph } from "./components/PlayStrip";
+import { useArrowTick } from "./lib/arrowTick";
+import { loadSlope } from "./lib/greenSlope";
+import { playTap } from "./lib/sounds";
 import { api } from "./lib/api";
 import { loadCourse3d } from "./lib/course3d";
 import { COURSE_PLACES, placeBadgeHtml } from "./lib/places";
@@ -824,6 +828,9 @@ function readResume(uid) {
   return null;
 }
 
+// The old Gfx button's choice moves into the Settings switch once.
+try { if (localStorage.getItem('mgg_gfx') === 'low' && localStorage.getItem('mgg_opt_lowGfx') == null) setOption("lowGfx", true); } catch { /* private mode */ }
+
 function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions, onOpening }) {
   const resumeRef = useRef(undefined);
   if (resumeRef.current === undefined) resumeRef.current = readResume(user?.id || "guest");
@@ -922,10 +929,6 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   const [roundEnd, setRoundEnd]     = useState(resume?.roundEnd ?? 18);
   const [holeIdx, setHoleIdx]       = useState(resume?.holeIdx ?? 0);
   const [holeComplete, setHoleComplete] = useState(false);
-  const [showScorecard, setShowScorecard] = useState(false);
-  const [scorecardCountdown, setScorecardCountdown] = useState(10);
-  const scorecardTimerRef = useRef(null);
-  const scorecardIntervalRef = useRef(null);
   const [scores, setScores]         = useState(() => resume?.scores?.length === HOLES.length ? resume.scores : Array(HOLES.length).fill(0));
   const [skipped, setSkipped]       = useState(() => resume?.skipped?.length === HOLES.length ? resume.skipped : Array(HOLES.length).fill(false));
   const [pickupConfirm, setPickupConfirm] = useState(false);
@@ -977,8 +980,26 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   // Rain radar overlay: manual toggle, plus one automatic switch-on when rain is close
   const [radarOn, setRadarOn] = useState(false);
   // Map style: the illustrated 3D course by default; a switch to satellite is remembered per device
-  const [lowGfx, setLowGfx] = useState(() => { try { return localStorage.getItem('mgg_gfx') === 'low'; } catch { return false; } });
-  useEffect(() => { try { localStorage.setItem('mgg_gfx', lowGfx ? 'low' : 'high'); } catch { /* private mode */ } }, [lowGfx]);
+  // 3D detail level: now a switch in Me > Settings (the iPhone has no Gfx button on Play).
+  const [lowGfx] = useOption("lowGfx");
+  const [soundOn, setSoundOn] = useOption("sound");
+  const [showRadar, setShowRadar] = useState(false);
+  // Green slope (iPhone's Slope button): on by tap, and by itself within 40 yds of the pin until closed on that hole.
+  const [slopeOn, setSlopeOn] = useState(false);
+  const [slopeHiddenHole, setSlopeHiddenHole] = useState(null);
+  const [slopeMaps, setSlopeMaps] = useState({});
+  const arrowTick = useArrowTick();
+  const slopeHoleN = HOLES[holeIdx]?.number;
+  const pinYds = gps && HOLES[holeIdx] ? haversineYards(gps.lat, gps.lng, HOLES[holeIdx].green.lat, HOLES[holeIdx].green.lng) : null;
+  const slopeShown = screen === "hole" && slopeHiddenHole !== slopeHoleN && (slopeOn || (pinYds != null && pinYds <= 40));
+  useEffect(() => {
+    if (!slopeShown || slopeHoleN == null || slopeMaps[slopeHoleN] !== undefined) return;
+    let dead = false;
+    loadSlope(slopeHoleN)
+      .then(m => { if (!dead) setSlopeMaps(v => ({ ...v, [slopeHoleN]: m })); })
+      .catch(() => { if (!dead) { toast("Green slope needs a connection the first time on each hole"); setSlopeOn(false); setSlopeHiddenHole(slopeHoleN); } });
+    return () => { dead = true; };
+  }, [slopeShown, slopeHoleN, slopeMaps]);
   const [mapMode, setMapMode] = useState(() => { try { return localStorage.getItem('mgg_map_style') === '2d' ? '2d' : '3d'; } catch { return '3d'; } });
   const [course3d, setCourse3d] = useState(null);
   useEffect(() => {
@@ -1011,13 +1032,13 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   // Wind + temp from Open-Meteo every 15 min (free, no key needed)
   useEffect(() => {
     const fetchWind = () => {
-      fetch("https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179&current=wind_speed_10m,wind_direction_10m,temperature_2m&wind_speed_unit=mph&temperature_unit=fahrenheit&forecast_days=1")
+      fetch("https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179&current=wind_speed_10m,wind_direction_10m,temperature_2m,apparent_temperature&wind_speed_unit=mph&temperature_unit=fahrenheit&forecast_days=1")
         .then(r => r.json())
         .then(d => {
           const c = d?.current;
           if (c) {
             setWind({ speed: Math.round(c.wind_speed_10m), dir: c.wind_direction_10m });
-            setWeather(prev => ({ rainMins: prev?.rainMins ?? null, tempF: Math.round(c.temperature_2m) }));
+            setWeather(prev => ({ rainMins: prev?.rainMins ?? null, tempF: Math.round(c.temperature_2m), feelsF: Math.round(c.apparent_temperature ?? c.temperature_2m) }));
           }
         })
         .catch(() => {});
@@ -1056,7 +1077,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
               }
             }
           }
-          setWeather(prev => ({ tempF: prev?.tempF ?? null, rainMins }));
+          setWeather(prev => ({ tempF: prev?.tempF ?? null, feelsF: prev?.feelsF ?? null, rainMins }));
         })
         .catch(() => {});
     };
@@ -1379,7 +1400,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   }
 
   function speak(text) {
-    if (!window.speechSynthesis || !(simple || getOption("voice"))) return;
+    if (!window.speechSynthesis || !getOption("sound") || !(simple || getOption("voice"))) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95; u.pitch = 1;
@@ -1508,27 +1529,6 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   function setTee(t) {
     setPlayerTee(t);
     try { localStorage.setItem("mg_tee2", t); } catch { /* ignore */ }
-  }
-
-  function toggleScorecard() {
-    if (showScorecard) {
-      clearTimeout(scorecardTimerRef.current);
-      clearInterval(scorecardIntervalRef.current);
-      setShowScorecard(false);
-      return;
-    }
-    setScorecardCountdown(10);
-    setShowScorecard(true);
-    scorecardIntervalRef.current = setInterval(() => {
-      setScorecardCountdown(c => {
-        if (c <= 1) { clearInterval(scorecardIntervalRef.current); return 0; }
-        return c - 1;
-      });
-    }, 1000);
-    scorecardTimerRef.current = setTimeout(() => {
-      clearInterval(scorecardIntervalRef.current);
-      setShowScorecard(false);
-    }, 10000);
   }
 
   async function startScoring() {
@@ -1853,13 +1853,13 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
 
         {/* Top: hole bar with prev / next arrows */}
         <div className="play-top" ref={topRef} style={{ opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
-          <div className="hole-bar">
-            <button className="hole-bar-arrow" onClick={prevHole} disabled={holeIdx===roundStart} aria-label="Previous hole">‹</button>
-            <button className="hole-bar-mid" onClick={() => setShowPicker(true)} aria-label="Change hole">
+          <div className="hole-bar ps-glass">
+            <button className={`ps-arrow${arrowTick === 0 && holeIdx !== roundStart ? " lit" : ""}`} onClick={() => { playTap("click"); prevHole(); }} disabled={holeIdx===roundStart} aria-label="Previous hole"><Glyph name="left" size={20} /></button>
+            <button className="hole-bar-mid" onClick={() => { playTap("click"); setShowPicker(true); }} aria-label="Change hole">
               <div className="hole-bar-title">Hole {hole.number} <span style={{fontSize:17, color:"#f0ead6"}}>· Par {hole.par}</span></div>
               <div className="hole-bar-sub">{hole.tees?.[playerTee]?.yards ? `${hole.tees[playerTee].yards} yds · ` : ""}Change ▾</div>
             </button>
-            <button className="hole-bar-arrow" onClick={nextHole} disabled={holeIdx===roundEnd-1} aria-label="Next hole">›</button>
+            <button className={`ps-arrow${arrowTick === 1 && holeIdx !== roundEnd-1 ? " lit" : ""}`} onClick={() => { playTap("click"); nextHole(); }} disabled={holeIdx===roundEnd-1} aria-label="Next hole"><Glyph name="right" size={20} /></button>
           </div>
           {offCourse && (
             <button className="offcourse-pill" onClick={() => setShowPicker(true)}>
@@ -1873,9 +1873,6 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
             </div>
           )}
         </div>
-        {onShowInstructions && (
-          <button className="help-pill play-help" onClick={onShowInstructions} aria-label="How this app works" style={{ opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}><span className="q">?</span>Help</button>
-        )}
 
         {/* Left: the two most important numbers */}
         <div className="side-boxes" style={{ top: topH + 8, bottom: dockH + 8, opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
@@ -1933,83 +1930,59 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
             }} />
         )}
 
-        {/* Right edge: one slim strip of buttons, all always visible: temp, wind, rain, radar, SAT, 3D, GFX, scorecard */}
-        <div className="edge-strip" style={{ top: topH + 8, bottom: dockH + 170, opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }}>
-          {weather && (
-            <button className="slim" aria-label="Show the hourly forecast" onClick={() => setShowWeather(true)}>
-              <span className="slim-l">Temp</span>
-              <span className="slim-v">{weather.tempF}°</span>
-            </button>
-          )}
-          {wind && (
-            <button className="slim" aria-label={`Wind ${wind.speed} miles per hour. Tap to line the arrow up with your phone's compass`}
-              onClick={async () => {
-                if (typeof DeviceOrientationEvent !== 'undefined' &&
-                    typeof DeviceOrientationEvent.requestPermission === 'function' &&
-                    compassPermission !== 'granted') {
-                  try {
-                    const result = await DeviceOrientationEvent.requestPermission();
-                    setCompassPermission(result === 'granted' ? 'granted' : 'denied');
-                  } catch { setCompassPermission('denied'); }
-                }
-              }}>
-              <span className="slim-l"><span style={{ display: 'inline-block', fontSize: 12, transform: `rotate(${compass != null ? wind.dir - compass : wind.dir}deg)`, transition: 'transform 0.3s ease', lineHeight: 1 }}>↑</span> mph</span>
-              <span className="slim-v">{wind.speed}</span>
-            </button>
-          )}
-          {weather && (
-            <button className="slim" aria-label="Show the hourly forecast" onClick={() => setShowWeather(true)}>
-              <span className="slim-l">Rain</span>
-              {weather.rainMins === null ? <span className="slim-v" style={{ fontSize: 13, color: '#c8d8cc' }}>48h+</span>
-                : weather.rainMins === 0 ? <span className="slim-v" style={{ color: '#f87171', fontSize: 13 }}>Now</span>
-                : weather.rainMins < 60 ? <span className="slim-v" style={{ color: '#fbbf24' }}>{weather.rainMins}<small>m</small></span>
-                : <span className="slim-v" style={{ color: '#c8d8cc' }}>{Math.round(weather.rainMins / 60)}<small>h</small></span>}
-            </button>
-          )}
-          <button className={`slim ${radarOn ? 'on' : ''}`} onClick={() => setRadarOn(v => !v)} aria-pressed={radarOn} aria-label="Rain radar on the map">
-            <span className="slim-l">Radar</span>
-            <span style={{ fontSize: 15, lineHeight: 1.15 }}>{radarOn ? '🌧️' : '📡'}</span>
-          </button>
-          {/* Map style: satellite photo or the illustrated 3D course, then the 3D detail level (Pro only) */}
-          {!simple && (() => {
-            const has3d = !course3d || course3d.holes?.includes(hole.number);
-            const showing3d = mapMode === '3d' && has3d;
-            const choose = (next) => {
-              if (next === mapMode) return;
-              setMapMode(next);
-              if (next === '3d' && course3d && !course3d.holes?.includes(hole.number))
-                toast(`3D graphics are ready for holes ${course3d.holes.join(', ')} so far`);
-            };
-            return (
-              <>
-                <button className={`slim ${!showing3d ? 'on' : ''}`} onClick={() => choose('2d')} aria-pressed={!showing3d} aria-label="Satellite photo map">
-                  <span style={{ fontSize: 14, lineHeight: 1 }}>🛰️</span>
-                  <span className="slim-l">Sat</span>
-                </button>
-                <button className={`slim ${showing3d ? 'on' : ''}`} onClick={() => choose('3d')} aria-pressed={showing3d} aria-label="3D course map">
-                  <span style={{ fontSize: 14, lineHeight: 1 }}>⛳</span>
-                  <span className="slim-l">{mapMode === '3d' && !has3d ? '3D soon' : '3D'}</span>
-                </button>
-                {showing3d && (
-                  <button className="slim" onClick={() => setLowGfx(v => !v)} aria-label={`3D graphics detail: ${lowGfx ? 'Low' : 'High'}. Tap to change`}>
-                    <span className="slim-l" style={{ color: '#c9a84c' }}>Gfx</span>
-                    <span className="slim-v" style={{ fontSize: 11, color: '#f0ead6' }}>{lowGfx ? 'LOW' : 'HIGH'}</span>
-                  </button>
-                )}
-              </>
-            );
-          })()}
-          {scoring && (
-            <button className="slim" onClick={toggleScorecard} aria-label="Show the scorecard">
-              <span style={{ fontSize: 15, lineHeight: 1.1 }}>🏌️</span>
-              <span className="slim-l">Card</span>
-            </button>
-          )}
-        </div>
+        {/* Right edge: the iPhone's button strip: Help, Feels, Wind, Rain, Radar, 3D/Sat, Sound, Slope */}
+        {(() => {
+          const has3d = !course3d || course3d.holes?.includes(hole.number);
+          const showing3d = mapMode === '3d' && has3d;
+          const fade = { opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' };
+          const askCompass = async () => {
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function' && compassPermission !== 'granted') {
+              try {
+                const result = await DeviceOrientationEvent.requestPermission();
+                setCompassPermission(result === 'granted' ? 'granted' : 'denied');
+              } catch { setCompassPermission('denied'); }
+            }
+          };
+          const slopeMap = slopeMaps[hole.number];
+          const facingFrom = dtg != null ? gps : holeTee(hole, playerTee);
+          return (
+            <>
+              <PlayStrip style={{ top: topH + 8, bottom: dockH + 128, ...fade }}
+                onHelp={onShowInstructions}
+                weather={weather} wind={wind} heading={compass}
+                onForecast={() => { askCompass(); setShowWeather(true); }}
+                onRadar={() => setShowRadar(true)}
+                showMapToggle={!simple} is3D={showing3d}
+                onToggleMap={() => {
+                  const next = showing3d ? '2d' : '3d';
+                  setRadarOn(false);
+                  setMapMode(next);
+                  if (next === '3d' && course3d && !course3d.holes?.includes(hole.number)) toast(`3D graphics are ready for holes ${course3d.holes.join(', ')} so far`);
+                }}
+                soundOn={soundOn} onToggleSound={() => { if (soundOn) window.speechSynthesis?.cancel(); setSoundOn(!soundOn); }}
+                slopeShown={slopeShown} onToggleSlope={() => {
+                  if (slopeShown) { setSlopeOn(false); setSlopeHiddenHole(hole.number); } else { setSlopeOn(true); setSlopeHiddenHole(null); }
+                }} />
+              {slopeShown && slopeMap && facingFrom && (
+                <GreenSlopeCard map={slopeMap} facing={calcBearing(facingFrom.lat, facingFrom.lng, hole.green.lat, hole.green.lng)}
+                  style={{ top: topH + 8, left: 'calc(min(24vw, 96px) + 16px)', right: 70, maxWidth: 300, ...fade }}
+                  onClose={() => { setSlopeOn(false); setSlopeHiddenHole(hole.number); }} />
+              )}
+              {slopeShown && slopeMap === null && (
+                <div className="ps-slope" style={{ top: topH + 8, left: 'calc(min(24vw, 96px) + 16px)', right: 70, maxWidth: 300, ...fade }}>
+                  <div className="ps-slope-head"><span>Green slope</span>
+                    <button type="button" onClick={() => { setSlopeOn(false); setSlopeHiddenHole(hole.number); }} aria-label="Close green slope">✕</button></div>
+                  <p className="ps-slope-note" style={{ fontSize: 12, color: '#c8d8cc' }}>No slope data for this green yet.</p>
+                </div>
+              )}
+              {!showing3d && <RecenterButton style={{ bottom: dockH + 12, ...fade }} onClick={() => setRecenterTick(n => n + 1)} />}
+            </>
+          );
+        })()}
+        {showRadar && <RadarSheet onClose={() => setShowRadar(false)} radarOnMap={radarOn} onRadarOnMap={setRadarOn} />}
 
 
-        {/* Right: recenter + swing button */}
-        <button className="recenter-btn" style={{ bottom: dockH + 120, opacity: mapFocused ? 0 : 1, pointerEvents: mapFocused ? 'none' : 'auto', transition: 'opacity 0.35s ease' }} onClick={() => setRecenterTick(n => n + 1)} aria-label="Recenter map">⌖</button>
+        {/* Right: swing button */}
         {!holeComplete && (
           <button
             onClick={markShot}
@@ -2125,56 +2098,6 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
           {tabBar("hole")}
         </div>
 
-        {/* Full-screen scorecard overlay — top level of play stage, above everything */}
-        {scoring && showScorecard && (() => {
-          const dismissSC = () => {
-            clearTimeout(scorecardTimerRef.current);
-            clearInterval(scorecardIntervalRef.current);
-            setShowScorecard(false);
-          };
-          const start = roundStart, end = roundEnd;
-          const holesPlayed = HOLES.slice(start, end);
-          const totalPar = holesPlayed.reduce((s, h) => s + h.par, 0);
-          const totalStrokes = scores.slice(start, end).reduce((s, v, i) => s + (skipped[start + i] ? 0 : (v || 0)), 0);
-          const totalDiff = totalStrokes ? totalStrokes - totalPar : null;
-          return (
-            <div onClick={dismissSC} style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 10 }}>
-              <div onClick={e => e.stopPropagation()} style={{ background: 'rgba(6,16,10,0.97)', border: '2px solid #d4af37', borderRadius: 18, padding: '16px 12px 14px', width: '100%', maxHeight: 'calc(100% - 20px)', display: 'flex', flexDirection: 'column', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', boxShadow: '0 8px 40px rgba(0,0,0,0.8)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingBottom: 8, borderBottom: '1px solid rgba(212,175,55,0.25)' }}>
-                  <span style={{ fontSize: 15, fontWeight: 800, color: '#d4af37', letterSpacing: '0.07em' }}>SCORECARD</span>
-                  {totalStrokes > 0 && (
-                    <span style={{ fontSize: 15, fontWeight: 700, color: totalDiff < 0 ? '#4ade80' : totalDiff > 0 ? '#f87171' : '#f0ead6' }}>
-                      {totalStrokes} ({totalDiff > 0 ? '+' : ''}{totalDiff ?? 'E'})
-                    </span>
-                  )}
-                  <button onClick={dismissSC} style={{ background: 'none', border: 'none', color: 'rgba(200,216,204,0.5)', fontSize: 20, cursor: 'pointer', padding: '0 4px' }}>×</button>
-                </div>
-                <div style={{ overflowY: 'auto', flex: 1 }}>
-                  {holesPlayed.map((h, i) => {
-                    const hi = start + i;
-                    const s = scores[hi];
-                    const skip = skipped[hi];
-                    const diff = s && !skip ? s - h.par : null;
-                    const active = hi === holeIdx;
-                    return (
-                      <div key={h.number} style={{ display: 'grid', gridTemplateColumns: '28px 1fr 40px 40px', alignItems: 'center', padding: '7px 4px', borderRadius: 8, background: active ? 'rgba(212,175,55,0.1)' : 'transparent', borderBottom: i < holesPlayed.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-                        <span style={{ fontSize: 13, color: active ? '#d4af37' : 'rgba(200,216,204,0.45)', fontWeight: active ? 800 : 500 }}>{h.number}</span>
-                        <span style={{ fontSize: 11, color: 'rgba(200,216,204,0.35)' }}>Par {h.par}</span>
-                        <span style={{ fontSize: 17, fontWeight: 800, color: skip ? '#4a6a54' : s ? '#f0ead6' : 'rgba(200,216,204,0.2)', textAlign: 'center' }}>{skip ? '—' : s || '·'}</span>
-                        <span style={{ fontSize: 13, fontWeight: 700, textAlign: 'center', color: diff == null ? 'transparent' : diff < 0 ? '#4ade80' : diff === 0 ? 'rgba(200,216,204,0.5)' : diff === 1 ? '#fbbf24' : '#f87171' }}>
-                          {diff == null ? '' : diff === 0 ? 'E' : diff > 0 ? `+${diff}` : diff}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div style={{ paddingTop: 10, borderTop: '1px solid rgba(212,175,55,0.2)', textAlign: 'center', fontSize: 11, color: 'rgba(200,216,204,0.4)', fontStyle: 'italic' }}>
-                  Tap anywhere to dismiss · closes in {scorecardCountdown}s
-                </div>
-              </div>
-            </div>
-          );
-        })()}
       </div>
     </div>
   );

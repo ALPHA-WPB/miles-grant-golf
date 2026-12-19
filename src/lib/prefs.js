@@ -3,7 +3,8 @@
 // that reads an option when any screen changes it.
 import { useSyncExternalStore } from "react";
 
-const DEFAULTS = { appMode: "pro", tournamentMode: false, handicapIndex: null, autoFly: true, voice: true };
+// sound: the Play screen's Sound button (voice and button sounds), like the iPhone's. lowGfx: lighter 3D graphics.
+const DEFAULTS = { appMode: "pro", tournamentMode: false, handicapIndex: null, autoFly: true, voice: true, sound: true, lowGfx: false };
 const KEY = k => `mgg_opt_${k}`;
 const listeners = new Set();
 

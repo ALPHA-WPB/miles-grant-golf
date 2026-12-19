@@ -10,7 +10,7 @@ const tileXY = (lat, lng, z) => {
   return [(lng + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
 };
 
-function RadarLoop() {
+export function RadarLoop() {
   const [frames, setFrames] = useState(null);
   const [i, setI] = useState(0);
   const [failed, setFailed] = useState(false);
