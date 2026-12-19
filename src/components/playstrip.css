@@ -1,0 +1,47 @@
+/* Play screen buttons in the iPhone app's style (Theme.swift MGPanel): frosted glass, a thin light edge, gold glass
+   with black text when a button is on. Class names start with "ps-". */
+.ps-strip { position: absolute; right: 8px; z-index: 500; width: 54px; display: flex; flex-direction: column; gap: 4px; align-items: center; overflow: hidden; }
+.ps-btn, .ps-recenter, .ps-slope, .hole-bar.ps-glass {
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border: 0.75px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+.ps-btn { width: 54px; height: 38px; flex: 0 0 auto; padding: 0; border-radius: 12px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; color: #f0ead6; cursor: pointer; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, opacity 0.1s ease; }
+.ps-btn:active, .ps-recenter:active { transform: scale(0.94); opacity: 0.8; }
+.ps-btn.on { background: rgba(212, 175, 55, 0.95); border-color: rgba(212, 175, 55, 1); }
+.ps-label { text-shadow: 0 1px 2px rgba(0,0,0,0.5); font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #c8d8cc; line-height: 1.05; white-space: nowrap; }
+.ps-value { font-size: 16px; font-weight: 800; color: #f0ead6; line-height: 1.05; white-space: nowrap; }
+.ps-btn.on .ps-label, .ps-btn.on .ps-value { color: #000; }
+.ps-temp { height: 44px; border-radius: 13px; gap: 0; }
+.ps-temp.hot { border-width: 1.5px; }
+.ps-temp.hot .ps-temp-v { animation: ps-hot 1.8s ease-in-out infinite; }
+.ps-hydrate { font-size: 6.5px; font-weight: 800; color: #f0ead6; white-space: nowrap; line-height: 1.1; }
+@keyframes ps-hot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.ps-recenter { position: absolute; left: 10px; z-index: 1000; width: 52px; height: 52px; border-radius: 26px; border: 1.5px solid #d4af37; display: flex;
+  align-items: center; justify-content: center; cursor: pointer; padding: 0; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease, opacity 0.1s ease; }
+
+/* Hole bar arrows: SF-style chevrons that flash in turn (inverse colours). */
+.hole-bar.ps-glass { border: 1.5px solid #d4af37; padding: 4px; align-items: center; }
+.ps-arrow { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.5); background: transparent; color: #f0ead6;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background 0.5s ease, color 0.5s ease;
+  -webkit-tap-highlight-color: transparent; }
+.ps-arrow.lit { background: #f0ead6; color: #0a1c12; }
+.ps-arrow:disabled { color: rgba(122, 158, 132, 0.5); border-color: rgba(212, 175, 55, 0.15); cursor: default; background: transparent; }
+.hole-bar.ps-glass .hole-bar-mid { border: none; }
+
+/* Green slope card */
+.ps-slope { position: absolute; z-index: 900; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(0, 0, 0, 0.45); }
+.ps-slope-head { display: flex; align-items: center; justify-content: space-between; font: 800 10px 'Inter', sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: #d4af37; }
+.ps-slope-head button { background: none; border: none; color: #c8d8cc; font: 700 13px 'Inter', sans-serif; cursor: pointer; padding: 2px 4px; }
+.ps-slope-key { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; font: 700 9px 'Inter', sans-serif; color: #c8d8cc; }
+.ps-slope-key span { display: inline-flex; align-items: center; gap: 2px; }
+.ps-slope-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.ps-slope-note { margin: 0; text-align: center; font: 400 9px 'Inter', sans-serif; color: #7a9e84; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-temp.hot .ps-temp-v { animation: none; }
+  .ps-arrow { transition: none; }
+}

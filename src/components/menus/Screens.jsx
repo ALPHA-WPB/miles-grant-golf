@@ -184,6 +184,7 @@ function Settings({ back, onBack, tee, onTee }) {
   const [index, setIndex] = useOption("handicapIndex");
   const [autoFly, setAutoFly] = useOption("autoFly");
   const [voice, setVoice] = useOption("voice");
+  const [lowGfx, setLowGfx] = useOption("lowGfx");
   const [tournament, setTournament] = useOption("tournamentMode");
   const [text, setText] = useState(index == null ? "" : showIndex(index));
   const save = () => {
@@ -214,6 +215,7 @@ function Settings({ back, onBack, tee, onTee }) {
       <Card>
         <Toggle label="Play fly-through when a hole opens" checked={autoFly} onChange={setAutoFly} note="Once per visit on each hole. The FLY button plays it any time." />
         <Toggle label="Voice" checked={voice} onChange={setVoice} note="Says how far each measured shot went and what's left to the pin." />
+        <Toggle label="Lighter 3D graphics" checked={lowGfx} onChange={setLowGfx} note="Simpler 3D course for older phones. Uses less memory." />
         <Toggle label="Tournament mode" checked={tournament} onChange={setTournament} note={TOURNAMENT_INFO} />
       </Card>
       <p className="mm-note mm-muted" style={{ textAlign: "center" }}>{DISCLAIMER}</p>
