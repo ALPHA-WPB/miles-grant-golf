@@ -430,7 +430,7 @@ final class Hole3DController {
     private var lastMove = Date()
 
     /// "View from here": stand at the measured spot 2 m up looking at the flag. Drag a finger to look around (the
-    /// owner had the phone-turning look-around taken out: list 4 item 4). Goes back to the whole hole 6 s after the
+    /// owner had the phone-turning look-around taken out: list 4 item 4). Goes back to the whole hole 5 s after the
     /// last touch.
     func lookFrom(_ spot: Coordinate, green: Coordinate) {
         flyTask?.cancel(); flying = false
@@ -449,12 +449,12 @@ final class Hole3DController {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, self.viewing else { return }
-                if !self.gliding, self.touching == 0, Date().timeIntervalSince(max(self.lastMove, self.lastTouch)) > 6 { self.endView(); return }
+                if !self.gliding, self.touching == 0, Date().timeIntervalSince(max(self.lastMove, self.lastTouch)) > 5 { self.endView(); return }
             }
         }
     }
 
-    /// Leaves "View from here" (✕, a new measure, or 6 s without a touch): back to the whole hole.
+    /// Leaves "View from here" (Close view, a new measure, or 5 s without a touch): back to the whole hole.
     func endView(goBack: Bool = true) {
         viewTask?.cancel()
         guard viewing else { return }

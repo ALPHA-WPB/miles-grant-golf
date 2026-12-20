@@ -20,6 +20,8 @@ final class AppModel {
     var fullScreenSlope = false
     /// The fly-through plays on a clean screen: Play hides every panel and the tab bar (owner, change list 8).
     var fullScreenFly = false
+    /// View from here fills the screen (change list 11): the tab bar hides too.
+    var fullScreenView = false
     let widgets = WidgetBridge()
     /// Anonymous usage waiting to be sent (see AppModel+Usage.swift).
     @ObservationIgnored var usage = UsageLog()
@@ -353,7 +355,8 @@ final class AppModel {
         scores[hole] = strokes
         UserDefaults.standard.set(Date(), forKey: Self.lastScoreKey)
         if user == nil, isNew { Task { await guestPing("hole", hole: hole) } }
-        if user == nil, playing, scores.count >= 4, !UserDefaults.standard.bool(forKey: "savePromptShown") {
+        // Guests only, and there are none from 1.0 (change list 11): never while signed in, even before the account loads.
+        if user == nil, !api.isSignedIn, playing, scores.count >= 4, !UserDefaults.standard.bool(forKey: "savePromptShown") {
             UserDefaults.standard.set(true, forKey: "savePromptShown")
             askSaveRound = true
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 import MGGKit
 
-/// The app's frame, laid out like the website: sign-in (or guest) first, the "How it works" guide once, then the
+/// The app's frame, laid out like the website: sign-in first, the "How it works" guide once, then the
 /// Play screen with the tab bar along the bottom: Play, Keep score / Scorecard, Weather, More, Me.
 struct RootView: View {
     @Environment(AppModel.self) private var model
@@ -27,11 +27,13 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.user == nil && !guest && !model.api.isSignedIn {
-                AuthScreen(onGuest: { guest = true }, onHelp: { showHelp = true })
+            // 1.0 (owner, change list 11): no guest play; everyone signs in with Apple, Google or email. A guest from
+            // an older build lands here to sign in (their phone-only rounds stay on the phone).
+            if model.user == nil && !model.api.isSignedIn {
+                AuthScreen(onHelp: { showHelp = true })
                     // Whatever tab was open before signing out (often Me), the app comes back on Play after any
-                    // sign-in or Guest (owner, 2026-12-15: a real sign-in on 0.8 still landed on Me).
-                    .onAppear { tab = .play; playPage = .hole }
+                    // sign-in (owner, 2026-12-15: a real sign-in on 0.8 still landed on Me).
+                    .onAppear { tab = .play; playPage = .hole; guest = false }
             } else if !seenHelp {
                 HelpScreen { seenHelp = true }
             } else if showDaily {
@@ -41,7 +43,7 @@ struct RootView: View {
                 VStack(spacing: 0) {
                     content.frame(maxHeight: .infinity)
                     // Out of the way while slope mode fills the screen (owner, 2026-12-14): the green goes edge to edge.
-                    if !model.fullScreenSlope && !model.fullScreenFly { tabBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                    if !model.fullScreenSlope && !model.fullScreenFly && !model.fullScreenView { tabBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
                 .background(GrassBackground(scrim: 0.6).ignoresSafeArea())
                 .overlayPreferenceValue(TourTargetKey.self) { anchors in
@@ -143,7 +145,7 @@ struct RootView: View {
             // played (a paused one is fine).
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
-                let signedIn = model.user != nil || guest || model.api.isSignedIn
+                let signedIn = model.user != nil || model.api.isSignedIn
                 if signedIn && seenHelp && !(model.playing && !model.paused) { showDaily = true }
             }
         }

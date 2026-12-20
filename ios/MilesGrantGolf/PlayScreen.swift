@@ -64,7 +64,10 @@ struct PlayScreen: View {
     /// "Don't show again", ticked on the stop-flyby overlay; it takes effect when the flight ends or is stopped.
     @State private var dontShowFly = false
     /// Either full-screen view: hide every panel and button on Play.
-    private var cleanScreen: Bool { slopeFullScreen || flyFullScreen }
+    private var cleanScreen: Bool { slopeFullScreen || flyFullScreen || viewFullScreen }
+    /// View from here plays on a clean screen too (owner, change list 11): only a "Close view" button; 5 s without a
+    /// touch goes back to the normal screen with every icon and distance.
+    private var viewFullScreen: Bool { is3D && view3D.viewing }
     /// The hole is built and the slope colours can go on it (the 10 s clock and the full screen wait for this).
     private var slopeReady: Bool {
         slopeMaps[model.currentHole] != nil && view3D.scene != nil && view3D.loadedHole == model.currentHole
@@ -100,6 +103,26 @@ struct PlayScreen: View {
 
             // Slope mode fills the screen (owner, 2026-12-14): only the green and its colours, and one big button out.
             // It still ends by itself after 10 s without a touch.
+            if viewFullScreen && !slopeFullScreen {
+                VStack {
+                    Spacer()
+                    Button {
+                        view3D.endView()
+                    } label: {
+                        Label("Close view", systemImage: "xmark.circle.fill")
+                            .font(.system(size: 22, weight: .heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 28).frame(height: 64)
+                            .background(MG.gold, in: Capsule())
+                            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                            .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+                    }
+                    .tapSound(.click)
+                    .accessibilityHint("Goes back to the whole hole")
+                    .padding(.bottom, 28)
+                }
+                .transition(.opacity)
+                .zIndex(4)
+            }
             if slopeFullScreen {
                 VStack {
                     Spacer()
@@ -190,6 +213,7 @@ struct PlayScreen: View {
         .onChange(of: "\(model.currentHole)-\(is3D)", initial: true) { _, _ in
             if is3D { view3D.planAutoFly(hole: model.currentHole, user: FlyPolicy.user(model.user), reduceMotion: reduceMotion) }
         }
+        .onChange(of: viewFullScreen) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenView = on } }
         .onChange(of: slopeFullScreen, initial: true) { _, on in
             // Entering slope mode closes any measure or View from here first (0.9.1 fix: they trapped the screen).
             if on { view3D.endView(goBack: false); view3D.rangefinder = nil }
@@ -200,7 +224,7 @@ struct PlayScreen: View {
             // Ticked when the flight ends or is stopped: no more automatic fly-throughs for this user.
             if !on && dontShowFly { FlyPolicy.setOn(false, user: FlyPolicy.user(model.user)); dontShowFly = false }
         }
-        .onDisappear { model.fullScreenSlope = false; model.fullScreenFly = false }
+        .onDisappear { model.fullScreenSlope = false; model.fullScreenFly = false; model.fullScreenView = false }
         .task(id: "\(slopeOn3D)-\(slopeShown)-\(model.currentHole)-\(slopeReady)") {
             // Slope mode turns itself off after 10 s with no touch on the 3D view (owner, list 4), so nobody gets
             // stuck in it. Touching the green keeps it on.
@@ -319,7 +343,7 @@ struct PlayScreen: View {
                     HoleLoadingView(hole: hole, tee: model.tee, openTop: topBottom + 6, openBottom: dockTop - 6,
                                     flyNext: view3D.autoFlyPending)
                 }
-                if showPerformance && view3D.scene != nil && !view3D.flying {
+                if showPerformance && view3D.scene != nil && !view3D.flying && !view3D.viewing {
                     // Me > Admin > Show performance: just above the bottom bar, between the corner buttons.
                     VStack {
                         Spacer()

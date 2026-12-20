@@ -3,7 +3,7 @@ import AuthenticationServices
 import MGGKit
 
 /// The opening screen (owner's design, 2026-12-12): the living course scene behind a stacked "MG / GOLF" logo,
-/// Continue with Google / Apple / as a guest, a Sound pill, a driver "ping" on open, the fountain and birds, and a ball
+/// Continue with Google / Apple / email, a Sound pill, a driver "ping" on open, the fountain and birds, and a ball
 /// rattling into the cup on a sign-in tap (owner, list 4 item 2).
 struct AuthScreen: View {
     @Environment(AppModel.self) private var model
@@ -14,7 +14,6 @@ struct AuthScreen: View {
     @State private var showEmail = false
     @State private var appeared = false
     @State private var askSignIn = false
-    var onGuest: () -> Void
     var onHelp: () -> Void
 
     var body: some View {
@@ -28,7 +27,9 @@ struct AuthScreen: View {
                 HStack(alignment: .top) {
                     // Top left: the QR code (owner, 2026-12-14). Signed out it explains that the code comes with an account.
                     GolfCodeButton { askSignIn = true }
-                    Spacer()
+                    Spacer(minLength: 8)
+                    OpeningWeather()
+                    Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 8) {
                         pill("Help", icon: "questionmark.circle.fill", action: onHelp)
                         pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
@@ -54,13 +55,9 @@ struct AuthScreen: View {
                         .buttonStyle(OpeningButtonStyle(gold: true))
                     Button { signIn("apple") } label: { Label("Continue with Apple", systemImage: "apple.logo") }
                         .buttonStyle(OpeningButtonStyle(gold: true))
-                    HStack(spacing: 9) {
-                        Button { OpeningSound.play("cup_rattle"); showEmail = true } label: { Label("Email", systemImage: "envelope.fill") }
-                            .buttonStyle(OpeningButtonStyle(gold: false))
-                        Button { OpeningSound.play("cup_rattle"); onGuest() } label: { Text("Guest") }
-                            .buttonStyle(OpeningButtonStyle(gold: false))
-                            .accessibilityLabel("Continue as guest")
-                    }
+                    // No guest button from 1.0 (owner, change list 11): Apple, Google or email.
+                    Button { OpeningSound.play("cup_rattle"); showEmail = true } label: { Label("Continue with email", systemImage: "envelope.fill") }
+                        .buttonStyle(OpeningButtonStyle(gold: false))
                     if let bio = PasswordVault.biometryName, PasswordVault.savedEmail != nil {
                         Button { Task { await faceID() } } label: {
                             Label("Sign in with \(bio)", systemImage: bio == "Touch ID" ? "touchid" : "faceid")
@@ -163,7 +160,7 @@ struct HelpScreen: View {
         ("🏌️ Measure a shot", "Tap the gold ball before you swing, then again at your ball. You'll see and hear how far it went and what's left."),
         ("🧭 Next hole", "Walk onto the next tee and the app asks \"Moving to Hole 6?\" Tap Yes. Or tap Change under the hole number."),
         ("⚡ Weather & lightning", "Tap Temp, Wind or Rain for the forecast; Radar shows rain on the map. If lightning strikes within 20 miles, a yellow banner warns you and shows when it's all clear."),
-        ("📋 Score & your tee", "Tap Keep score to track a round. Pick Blue, White or Red tees on the Me tab. A free account saves your rounds and puts you on the leaderboard; guests' rounds stay on the phone."),
+        ("📋 Score & your tee", "Tap Keep score to track a round. Pick Blue, White or Red tees on the Me tab. Your free account saves your rounds and puts you on the leaderboard."),
     ]
 
     var body: some View {
@@ -219,7 +216,9 @@ struct DailyOpeningScreen: View {
                 HStack(alignment: .top) {
                     // Top left: the QR code (owner, 2026-12-14). It opens the big golf code with Scan a friend's code.
                     GolfCodeButton { showCode = true }
-                    Spacer()
+                    Spacer(minLength: 8)
+                    OpeningWeather()
+                    Spacer(minLength: 8)
                     Button {
                         soundOn.toggle()
                         if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
@@ -267,9 +266,10 @@ struct DailyOpeningScreen: View {
                     Button { OpeningSound.play("cup_rattle"); onContinue() } label: { Label(model.resumableRound == nil ? "Continue" : "Continue to the app", systemImage: "arrow.right.circle.fill") }
                         .buttonStyle(OpeningButtonStyle(gold: model.resumableRound == nil))
                     Button {
-                        if model.user != nil { Task { await model.signOut() } } else { guest = false }
+                        Task { await model.signOut() }
+                        guest = false
                         onContinue()
-                    } label: { Text(model.user != nil ? "Sign out" : "Sign in") }
+                    } label: { Text("Sign out") }
                         .font(.system(size: 15, weight: .bold)).foregroundStyle(MG.gold)
                 }
                 .padding(14)
@@ -293,7 +293,7 @@ struct DailyOpeningScreen: View {
             let name = u.full_name?.trimmingCharacters(in: .whitespaces)
             return "Signed in as \(name?.isEmpty == false ? name! : u.email)"
         }
-        return "Playing as a guest"
+        return "Signed in"
     }
 
     /// Apple's Hide My Email addresses mean nothing to the golfer.
@@ -314,5 +314,81 @@ struct GolfCodeButton: View {
         .tapSound(.click)
         .accessibilityLabel("My golf code")
         .accessibilityHint("Shows your QR code big, with Scan a friend's code underneath")
+    }
+}
+
+/// Weather at the top of the opening screens, between the QR code and Help (owner, change list 11; the website's
+/// opening screen shows the same): temperature and conditions, hours until the next rain and since the last.
+/// Open-Meteo (free, no key, the Weather tab's source): the last 7 days and the next 3, hour by hour. Rain = 0.01 in
+/// or more in an hour; rain is "expected" in an hour with that much forecast or a 50%+ chance.
+struct OpeningWeather: View {
+    struct Now: Equatable {
+        var tempF: Int, code: Int, isDay: Bool
+        var raining: Bool, next: Int?, last: Int?, pastHours: Int, aheadHours: Int
+    }
+    @State private var now: Now?
+
+    static let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179"
+        + "&current=temperature_2m,weather_code,is_day,precipitation&hourly=precipitation,precipitation_probability"
+        + "&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&past_days=7&forecast_days=3")!
+
+    static func decode(_ data: Data) -> Now? {
+        struct Raw: Decodable {
+            struct C: Decodable { var time: String; var temperature_2m: Double; var weather_code: Int?; var is_day: Int?; var precipitation: Double? }
+            struct H: Decodable { var time: [String]; var precipitation: [Double?]; var precipitation_probability: [Int?] }
+            var current: C; var hourly: H
+        }
+        guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
+        let key = String(r.current.time.prefix(13)), h = r.hourly
+        guard let i0 = h.time.firstIndex(where: { $0.prefix(13) == key }) else { return nil }
+        var next: Int?, last: Int?
+        for i in (i0 + 1)..<h.time.count where (h.precipitation[i] ?? 0) >= 0.01 || (h.precipitation_probability[i] ?? 0) >= 50 {
+            next = i - i0; break
+        }
+        for i in stride(from: i0 - 1, through: 0, by: -1) where (h.precipitation[i] ?? 0) >= 0.01 {
+            last = i0 - i; break
+        }
+        return Now(tempF: Int(r.current.temperature_2m.rounded()), code: r.current.weather_code ?? 3, isDay: (r.current.is_day ?? 1) == 1,
+                   raining: (r.current.precipitation ?? 0) >= 0.01, next: next, last: last, pastHours: i0, aheadHours: h.time.count - 1 - i0)
+    }
+
+    private static func hrs(_ n: Int) -> String { "\(n) hr\(n == 1 ? "" : "s")" }
+    static func nextText(_ n: Now) -> String {
+        n.raining ? "Raining now" : n.next.map { "Rain in \(hrs($0))" } ?? "No rain next \(n.aheadHours) hrs"
+    }
+    static func lastText(_ n: Now) -> String? {
+        n.raining ? nil : n.last.map { "Last rain \(hrs($0)) ago" } ?? "No rain last \(n.pastHours)+ hrs"
+    }
+
+    var body: some View {
+        Group {
+            if let n = now {
+                HStack(spacing: 7) {
+                    Image(systemName: CourseWeather.icon(code: n.code, day: n.isDay)).symbolRenderingMode(.multicolor)
+                        .font(.system(size: 20))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(n.tempF)° \(CourseWeather.words(code: n.code))").font(.system(size: 13, weight: .heavy))
+                        Text(Self.nextText(n)).font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.cream)
+                        if let l = Self.lastText(n) {
+                            Text(l).font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.cream)
+                        }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .foregroundStyle(.white)
+                .padding(.leading, 9).padding(.trailing, 12).padding(.vertical, 5)
+                .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.3), lineWidth: 0.5))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(n.tempF) degrees, \(CourseWeather.words(code: n.code)). \(Self.nextText(n)). \(Self.lastText(n) ?? "")")
+                .transition(.opacity)
+            } else {
+                Color.clear.frame(width: 1, height: 1)
+            }
+        }
+        .task {
+            guard now == nil, let (data, _) = try? await URLSession.shared.data(from: Self.url) else { return }
+            withAnimation(.easeOut(duration: 0.4)) { now = Self.decode(data) }
+        }
     }
 }
