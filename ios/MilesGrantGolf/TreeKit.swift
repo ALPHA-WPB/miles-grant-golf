@@ -653,8 +653,8 @@ enum TreeKit {
             for (k, m) in fronds { add(m, TreeTextures.foliage(TreeTextures.fronds[k]!)) }
             add(fans, TreeTextures.foliage(TreeTextures.fan))
             for (k, m) in sprigs { add(m, TreeTextures.foliage(TreeTextures.sprigs[k]!)) }
-            add(palmBark, TreeTextures.solid(TreeTextures.palmBark, sway: false))
-            add(bark, TreeTextures.solid(TreeTextures.bark, sway: true))
+            add(palmBark, TreeTextures.solid(TreeTextures.palmBark, normal: TreeTextures.palmBarkNormal, sway: false))
+            add(bark, TreeTextures.solid(TreeTextures.bark, normal: TreeTextures.barkNormal, sway: true))
             add(solid, TreeTextures.solid(nil, sway: true))
             add(masses, TreeTextures.solid(nil, sway: true))
             return (parent, tris)

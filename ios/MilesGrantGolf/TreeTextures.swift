@@ -172,19 +172,56 @@ enum TreeTextures {
     nonisolated(unsafe) static let bark: UIImage = barkImage(width: 64, height: 256, rings: 0, warm: true)
 
     static func barkImage(width W: Int, height H: Int, rings: Int, warm: Bool) -> UIImage {
+        let v = barkRelief(width: W, height: H, rings: rings, warm: warm)
         var px = [UInt8](repeating: 255, count: W * H * 4)
         for j in 0..<H {
             for i in 0..<W {
-                let k = (j * W + i) * 4
+                let k = (j * W + i) * 4, s = v[j * W + i] + (hash3(Double(i), Double(j), 47) - 0.5) * 16
+                px[k] = UInt8(max(0, min(255, 196 + s))); px[k + 1] = UInt8(max(0, min(255, 190 + s * 0.97)))
+                px[k + 2] = UInt8(max(0, min(255, 180 + s * 0.92)))
+            }
+        }
+        return rgbImage(px, W, H)
+    }
+
+    /// The bark's ridges, fissures and rings as a height field (the same numbers that shade its colour, without the
+    /// pixel grain), so the colour and the relief line up. Tiles both ways.
+    static func barkRelief(width W: Int, height H: Int, rings: Int, warm: Bool) -> [Double] {
+        var out = [Double](repeating: 0, count: W * H)
+        for j in 0..<H {
+            for i in 0..<W {
                 let ridge = valueNoise(Double(i) / Double(W) * 16, Double(j) / Double(H) * 4, 16, 4, 41) * 0.6
                     + valueNoise(Double(i) / Double(W) * 32, Double(j) / Double(H) * 12, 32, 12, 43) * 0.4
                 let fis: Double = abs(ridge - 0.5) < (warm ? 0.08 : 0.05) ? -1 : 0
                 let band = rings > 0 ? sin(Double(j) / Double(H) * .pi * 2 * Double(rings) + ridge * 5) * 0.5 : 0
-                let v = (ridge - 0.5) * (warm ? 70 : 46) + band * 16 + fis * 40 + (hash3(Double(i), Double(j), 47) - 0.5) * 16
-                px[k] = UInt8(max(0, min(255, 196 + v))); px[k + 1] = UInt8(max(0, min(255, 190 + v * 0.97)))
-                px[k + 2] = UInt8(max(0, min(255, 180 + v * 0.92)))
+                out[j * W + i] = (ridge - 0.5) * (warm ? 70 : 46) + band * 16 + fis * 40
             }
         }
+        return out
+    }
+
+    /// Tangent-space normal map from the bark's relief, so trunks catch the sun on their ridges and go dark in the
+    /// fissures instead of looking painted on (graphics loop item 5). `depth` scales how deep the relief reads.
+    static func barkNormalImage(width W: Int, height H: Int, rings: Int, warm: Bool, depth: Double) -> UIImage {
+        let h = barkRelief(width: W, height: H, rings: rings, warm: warm)
+        func at(_ i: Int, _ j: Int) -> Double { h[((j + H) % H) * W + (i + W) % W] }
+        var px = [UInt8](repeating: 255, count: W * H * 4)
+        for j in 0..<H {
+            for i in 0..<W {
+                // Height units are colour steps (about +-60); depth turns a step across one pixel into a slope.
+                let dx = (at(i + 1, j) - at(i - 1, j)) * 0.5 * depth, dy = (at(i, j + 1) - at(i, j - 1)) * 0.5 * depth
+                let n = simd_normalize(SIMD3<Double>(-dx, dy, 1))   // image rows run down, texture v runs up
+                let k = (j * W + i) * 4
+                px[k] = UInt8((n.x * 0.5 + 0.5) * 255); px[k + 1] = UInt8((n.y * 0.5 + 0.5) * 255); px[k + 2] = UInt8((n.z * 0.5 + 0.5) * 255)
+            }
+        }
+        return rgbImage(px, W, H)
+    }
+
+    nonisolated(unsafe) static let palmBarkNormal: UIImage = barkNormalImage(width: 64, height: 512, rings: 38, warm: false, depth: 0.035)
+    nonisolated(unsafe) static let barkNormal: UIImage = barkNormalImage(width: 64, height: 256, rings: 0, warm: true, depth: 0.03)
+
+    static func rgbImage(_ px: [UInt8], _ W: Int, _ H: Int) -> UIImage {
         let provider = CGDataProvider(data: Data(px) as CFData)!
         let img = CGImage(width: W, height: H, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: W * 4, space: CGColorSpaceCreateDeviceRGB(),
                           bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil,
@@ -314,13 +351,19 @@ enum TreeTextures {
     }
 
     /// Bark and other solid tree parts, tinted by vertex colour; crowns' inner masses sway with their leaves.
-    static func solid(_ image: UIImage?, sway: Bool) -> SCNMaterial {
+    static func solid(_ image: UIImage?, normal: UIImage? = nil, sway: Bool) -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .lambert
         m.diffuse.contents = image ?? UIColor.white
         m.diffuse.wrapS = .repeat
         m.diffuse.wrapT = .repeat
         m.diffuse.mipFilter = .linear
+        if let normal {
+            m.normal.contents = normal
+            m.normal.wrapS = .repeat
+            m.normal.wrapT = .repeat
+            m.normal.mipFilter = .linear
+        }
         if sway {
             m.shaderModifiers = [.geometry: swayShader]
             m.setValue(NSNumber(value: Float(0)), forKey: "windAmp")
