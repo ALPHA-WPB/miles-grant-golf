@@ -302,6 +302,9 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "0.9.1", changes: [
+            "Distances over 999 yards now shown and spoken in miles (one decimal), on the iPhone, Watch, Live Activity and watch face. Up to 999 it's whole yards.",
+        ]),
         Note(version: "0.9", changes: ["Club suggestions, like on the Watch: under To pin, said after Tap at ball, picked out when you choose a club. They learn your real distance for each club. Switch them in Settings or Me; off in Tournament mode.",
                                        "Reset view on the 3D hole, and a steadier camera that can't wander off the hole.",
                                        "Opening screen button in More and Me."]),
