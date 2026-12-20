@@ -327,7 +327,7 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
               </svg>
             </button>
             <button className="mg-second" type="button" onClick={() => setEmail(true)} disabled={loading}>Continue with email</button>
-            <button className="mg-second" type="button" onClick={() => { playDriver(); onGuest(); }} disabled={loading}>Continue as guest</button>
+            {/* Guest play removed before the App Store launch (owner, 2026-12-20): an account is needed. */}
           </div>
         )}
         <LegalFooter style={{ marginTop: 12, fontSize: 11, color: '#ede6d5' }} />
