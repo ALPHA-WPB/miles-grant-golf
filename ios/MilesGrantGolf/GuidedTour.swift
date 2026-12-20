@@ -164,7 +164,7 @@ final class TourVoice {
     private let synth = AVSpeechSynthesizer()
     func say(_ text: String) {
         synth.stopSpeaking(at: .immediate)
-        guard UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true else { return }
+        guard UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true, OpeningSound.onScreen else { return }
         let u = AVSpeechUtterance(string: text)
         u.voice = VoiceChoice.voice
         u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92

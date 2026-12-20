@@ -124,6 +124,7 @@ extension AppModel {
         shotFrom = here
         shotFromSuggested = clubSuggestion(at: here)
         saveRound()
+        liveActivity.noteUse()
         refreshLiveActivity()
     }
 
@@ -346,7 +347,8 @@ final class Speech: NSObject, AVSpeechSynthesizerDelegate {
     var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
     func stop() { synth.stopSpeaking(at: .immediate) }
     func say(_ text: String) {
-        guard enabled else { return }
+        // Only while the app is open on screen (owner, 2026-12-20): nothing is spoken in the background or locked.
+        guard enabled, OpeningSound.onScreen else { return }
         synth.stopSpeaking(at: .immediate)
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])

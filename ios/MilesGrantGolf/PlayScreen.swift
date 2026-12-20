@@ -105,6 +105,7 @@ struct PlayScreen: View {
                     Spacer()
                     Button {
                         slopeOn = false; slopeHiddenHole = model.currentHole
+                        view3D.endView(goBack: false); view3D.rangefinder = nil
                         view3D.holeView(duration: 1.2)
                     } label: {
                         Label("Exit green slope", systemImage: "xmark.circle.fill")
@@ -189,7 +190,11 @@ struct PlayScreen: View {
         .onChange(of: "\(model.currentHole)-\(is3D)", initial: true) { _, _ in
             if is3D { view3D.planAutoFly(hole: model.currentHole, user: FlyPolicy.user(model.user), reduceMotion: reduceMotion) }
         }
-        .onChange(of: slopeFullScreen, initial: true) { _, on in withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenSlope = on } }
+        .onChange(of: slopeFullScreen, initial: true) { _, on in
+            // Entering slope mode closes any measure or View from here first (0.9.1 fix: they trapped the screen).
+            if on { view3D.endView(goBack: false); view3D.rangefinder = nil }
+            withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenSlope = on }
+        }
         .onChange(of: flyFullScreen, initial: true) { _, on in
             withAnimation(.easeInOut(duration: 0.3)) { model.fullScreenFly = on }
             // Ticked when the flight ends or is stopped: no more automatic fly-throughs for this user.
@@ -296,6 +301,9 @@ struct PlayScreen: View {
                                     onTap: { p in
                                         // Like the website: a touch during the fly-over skips to the whole hole.
                                         if view3D.flying { view3D.skipFly(); return }
+                                        // Slope mode (0.9.1 fix): a tap on the green measures nothing and never opens
+                                        // View from here, so the Exit button always stays and always works.
+                                        if slopeFullScreen { return }
                                         if view3D.gliding || view3D.viewing { return }
                                         if measure3D(at: p, hole: hole) { return }
                                         if view3D.rangefinder != nil { view3D.rangefinder = nil } else { tapMap() }

@@ -51,6 +51,8 @@ struct MilesGrantGolfApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 // With server push on, the app's own lightning notifications only fire while it's open.
                 model.lightningNotifier.appIsActive = phase == .active
+                // No sound unless the app is open on screen (owner, 2026-12-20).
+                OpeningSound.setOnScreen(phase == .active)
                 // The Lock Screen card's 15-minute clock (owner, 2026-12-14); it comes back when the app is used again.
                 if phase != .inactive {
                     model.liveActivity.setAppActive(phase == .active)

@@ -13,20 +13,30 @@ final class LiveActivityController {
     private var lastSent: Date?
     /// The golfer swiped it away (or the system ended it) this round.
     private var dismissed = false
-    /// Owner, 2026-12-14: the Lock Screen card goes 15 minutes after the app was last used or closed, and comes
+    /// Owner, 2026-12-14 (15 min), 2026-12-20 (10 min): the Lock Screen card, and background GPS with its blue
+    /// indicator by the clock, go 10 minutes after the app was last used, closed or a shot was marked, and come
     /// back when the app is used again.
-    static let idleLimit: TimeInterval = 15 * 60
+    static let idleLimit: TimeInterval = 10 * 60
     private(set) var lastUsed = Date.now
     private var appActive = true
-    /// Ended for 15 minutes without use (not swiped away): it may come back when the app is opened.
+    /// Ended for 10 minutes without use (not swiped away): it may come back when the app is opened.
     private var endedIdle = false
+
+    /// No app use and no shot for `idleLimit` while the app is in the background.
+    var isIdle: Bool { !appActive && Date.now.timeIntervalSince(lastUsed) >= Self.idleLimit }
+
+    /// A round action (a shot marked, also from the Lock Screen) counts as use: the 10 minutes start again.
+    func noteUse() {
+        lastUsed = .now
+        endedIdle = false
+    }
 
     /// The app came to the front (true) or went to the background or closed (false).
     func setAppActive(_ active: Bool) {
         appActive = active
         lastUsed = .now
         if active { endedIdle = false; return }
-        // Closing the app restarts the 15 minutes on the card itself.
+        // Closing the app restarts the 10 minutes on the card itself.
         if let activity, let state = lastState {
             let content = ActivityContent(state: state, staleDate: lastUsed.addingTimeInterval(Self.idleLimit))
             let id = activity.id
@@ -38,7 +48,7 @@ final class LiveActivityController {
     /// If the golfer swipes the activity away, it stays away until the next round.
     func show(_ state: RoundActivityAttributes.ContentState, label: String) {
         if appActive { lastUsed = .now }
-        // 15 minutes without the app (background GPS keeps calling in): take the card off the Lock Screen.
+        // 10 minutes without the app (background GPS keeps calling in): take the card off the Lock Screen.
         if !appActive, Date.now.timeIntervalSince(lastUsed) >= Self.idleLimit {
             if !endedIdle { endIdle() }
             return
@@ -94,7 +104,7 @@ final class LiveActivityController {
         for id in running.map(\.id) {
             Task.detached { await Self.running(id)?.end(nil, dismissalPolicy: .immediate) }
         }
-        log.info("Live Activity ended after 15 minutes without the app")
+        log.info("Live Activity ended after 10 minutes without the app")
     }
 
     /// Looks the activity up again off the main actor (`Activity` isn't Sendable, so it isn't passed across).

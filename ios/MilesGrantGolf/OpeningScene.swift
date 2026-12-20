@@ -193,6 +193,27 @@ enum OpeningSound {
     private static var players: [String: AVAudioPlayer] = [:]
     private static var loop: AVAudioPlayer?
     static var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
+    /// The app is open on screen (scenePhase .active). Owner, 2026-12-20: no sound at all otherwise, including the
+    /// opening screen's fountain and birds after the screen dims, locks or the app goes to the background.
+    private(set) static var onScreen = UIApplication.shared.applicationState == .active
+    /// The fountain was asked for (the opening screen is showing); it resumes when the app is back on screen.
+    private static var loopWanted = false
+
+    /// Called from the app's scenePhase: off the screen, every sound stops at once and none can start.
+    static func setOnScreen(_ on: Bool) {
+        onScreen = on
+        if on {
+            if loopWanted && enabled { session(); loop?.play() }
+        } else {
+            loop?.pause()
+            for p in players.values where p.isPlaying { p.stop() }
+            Speech.shared.stop()
+            TourVoice.shared.stop()
+        }
+        #if DEBUG
+        NSLog("MGGSOUND onScreen %d fountain %d", on ? 1 : 0, (loop?.isPlaying ?? false) ? 1 : 0)
+        #endif
+    }
 
     private static func player(_ name: String) -> AVAudioPlayer? {
         if let p = players[name] { return p }
@@ -209,7 +230,7 @@ enum OpeningSound {
     }
 
     static func play(_ name: String, volume: Float = 1) {
-        guard enabled, let p = player(name) else { return }
+        guard enabled, onScreen, let p = player(name) else { return }
         session()
         p.volume = volume
         p.currentTime = 0
@@ -218,15 +239,17 @@ enum OpeningSound {
 
     /// The fountain under the opening picture, looping quietly until stopLoop().
     static func startLoop(_ name: String, volume: Float) {
+        loopWanted = true
         guard enabled, let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return }
-        session()
         if loop == nil { loop = try? AVAudioPlayer(contentsOf: url) }
         loop?.numberOfLoops = -1
         loop?.volume = volume
+        guard onScreen else { return }
+        session()
         loop?.play()
     }
 
-    static func stopLoop() { loop?.stop() }
+    static func stopLoop() { loopWanted = false; loop?.stop() }
 
     /// Opening-screen birds: a short chirp after 12 s, then 15 s, 12 s… cycling birds A, B, C. Cancel the task to stop.
     static func birds() async {
