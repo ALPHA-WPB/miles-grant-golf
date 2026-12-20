@@ -10,7 +10,7 @@ const URL = "https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-8
 
 let cache = null;   // { at, data } — reuse for 10 minutes
 
-const ICONS = (code, day) => {
+export const ICONS = (code, day) => {
   if (code === 0) return day ? "☀️" : "🌙";
   if (code <= 2) return day ? "🌤️" : "☁️";
   if (code === 3) return "☁️";
@@ -21,7 +21,7 @@ const ICONS = (code, day) => {
   if (code >= 51) return "🌦️";
   return "☁️";
 };
-const WORDS = (code) => code === 0 ? "Clear" : code <= 2 ? "Partly cloudy" : code === 3 ? "Cloudy" : code === 45 || code === 48 ? "Fog"
+export const WORDS = (code) => code === 0 ? "Clear" : code <= 2 ? "Partly cloudy" : code === 3 ? "Cloudy" : code === 45 || code === 48 ? "Fog"
   : code >= 95 ? "Thunderstorms" : code >= 80 ? "Showers" : code >= 61 ? "Rain" : code >= 51 ? "Drizzle" : "Cloudy";
 const hourLabel = (iso) => {
   const h = Number(iso.slice(11, 13));

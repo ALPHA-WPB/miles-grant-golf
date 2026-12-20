@@ -25,7 +25,7 @@ import { useOption, getOption, setOption } from "./lib/prefs";
 import PlayStrip, { RecenterButton, RadarSheet, GreenSlopeCard, Glyph } from "./components/PlayStrip";
 import { useArrowTick } from "./lib/arrowTick";
 import { loadSlope } from "./lib/greenSlope";
-import { playTap } from "./lib/sounds";
+import { playTap, pageActive } from "./lib/sounds";
 import { api } from "./lib/api";
 import { loadCourse3d } from "./lib/course3d";
 import { COURSE_PLACES, placeBadgeHtml } from "./lib/places";
@@ -851,7 +851,8 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   const [mapFocused, setMapFocused]     = useState(false);
   const mapFocusedRef = useRef(false);
   const [flyHide, setFlyHide] = useState(false);   // a 3D fly-through is playing: only the map shows
-  const hideUi = mapFocused || flyHide;
+  const [lookHide, setLookHide] = useState(false); // 3D "View from here": only the map and its Close view button show
+  const hideUi = mapFocused || flyHide || lookHide;
   const focusTimerRef = useRef(null);
   useEffect(() => { mapFocusedRef.current = mapFocused; }, [mapFocused]);
 
@@ -1404,7 +1405,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
   }
 
   function speak(text) {
-    if (!window.speechSynthesis || !getOption("sound") || !(simple || getOption("voice"))) return;
+    if (!window.speechSynthesis || !pageActive() || !getOption("sound") || !(simple || getOption("voice"))) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 0.95; u.pitch = 1;
@@ -1848,7 +1849,7 @@ function MainApp({ user, isGuest, onUserUpdate, onExitGuest, onShowInstructions,
             };
             return mapMode === '3d' && !simple && course3d?.holes?.includes(hole.number)
               ? <Suspense key={'3d' + hole.number + '-' + pinsV + (lowGfx ? 'L' : 'H')} fallback={<div style={{ position: 'absolute', inset: 0, background: '#0b2215' }}><HoleLoader hole={hole} tee={playerTee} progress={0.06} label="Loading the 3D course…" /></div>}>
-                  <HoleMap3D {...mapProps} wind={wind} lowGfx={lowGfx} flyUser={user?.id || 'guest'} onFlyChange={setFlyHide} formatShort={fmtShort} playerColor={PLAYER_COLOR}
+                  <HoleMap3D {...mapProps} wind={wind} lowGfx={lowGfx} flyUser={user?.id || 'guest'} onFlyChange={setFlyHide} onLookChange={setLookHide} formatShort={fmtShort} playerColor={PLAYER_COLOR}
                     onLoadError={() => { setMapMode('2d'); toast.error('3D view needs a connection for each new hole'); }} />
                 </Suspense>
               : <HoleMap {...mapProps} key={hole.number + '-' + pinsV} />;

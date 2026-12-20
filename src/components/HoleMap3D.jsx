@@ -24,6 +24,7 @@ const ANGLES = [
   { key: "top", label: "TOP", pitch: 0 },
 ];
 const FLY_EYE = 9;           // fly-through camera height: about 30 ft
+const LOOK_IDLE_MS = 5000;   // "View from here" goes back to the whole hole after 5 s with no touch
 const STAND_EYE = 2;         // "look from a spot" camera height: standing eye level
 const BADGE_ZOOM = 17.0;     // hole-number badges never show when zoomed in closer than this
 const FLAG_ROOM = 56;        // the flag stands above the green, so leave space at the top
@@ -413,7 +414,7 @@ export default function HoleMap3D(props) {
 }
 
 function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, approachMode, radarOn,
-  onMapTap, onMapMove, onMapMoveEnd, formatShort, playerColor, wind, lowGfx, flyUser = "guest", onFlyChange }) {
+  onMapTap, onMapMove, onMapMoveEnd, formatShort, playerColor, wind, lowGfx, flyUser = "guest", onFlyChange, onLookChange }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
@@ -440,6 +441,24 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
   const dontShowRef = useRef(false);
   const onFlyRef = useRef(onFlyChange);
   useEffect(() => { onFlyRef.current = onFlyChange; });
+  // "View from here": the Play screen hides every other button while the camera stands at the spot, leaving only
+  // Close view; 5 seconds with no touch (counted once the camera has arrived) goes back to the whole hole.
+  const onLookRef = useRef(onLookChange);
+  useEffect(() => { onLookRef.current = onLookChange; });
+  const lookingRef = useRef(false);
+  useEffect(() => {
+    lookingRef.current = looking;
+    onLookRef.current?.(looking);
+    if (!looking) return;
+    let timer = 0;
+    const arm = ms => { clearTimeout(timer); timer = setTimeout(() => ctlRef.current.reset?.(), ms); };
+    const touched = () => arm(LOOK_IDLE_MS);
+    arm(LOOK_IDLE_MS + 1800);                       // the camera takes 1.8 s to get there
+    const evs = ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"];
+    evs.forEach(ev => window.addEventListener(ev, touched, { passive: true, capture: true }));
+    return () => { clearTimeout(timer); evs.forEach(ev => window.removeEventListener(ev, touched, { capture: true })); };
+  }, [looking]);
+  useEffect(() => () => onLookRef.current?.(false), []);
   useEffect(() => { dontShowRef.current = dontShowFly; }, [dontShowFly]);
   // loading page: progress 0..1 and what's happening, until the map is ready to show
   const [load, setLoad] = useState({ p: 0.12, label: "Loading the 3D course…", done: false });
@@ -737,6 +756,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     const lookFrom = pt => {
       stopFly(false);
       walk = null;
+      clearMeasure();                         // the distance label goes too: only the view and Close view stay
       map.setCenterClampedToGround?.(false);
       const cam = map.calculateCameraOptionsFromTo(new maplibregl.LngLat(pt.lng, pt.lat), ground(pt.lng, pt.lat) + STAND_EYE,
         new maplibregl.LngLat(hole.green.lng, hole.green.lat), pinAlt);
@@ -1153,7 +1173,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     canvasBox.addEventListener("touchcancel", lpCancel, { passive: true });
     map.on("contextmenu", e => { if (Date.now() - lastMeasure > 900) measureAt(e.lngLat); });
 
-    if (onMapTap) map.on("click", () => { if (Date.now() - lastMeasure > 700 && Date.now() - skippedAt > 700 && Date.now() - lookedAt > 400) onMapTap(); });
+    if (onMapTap) map.on("click", () => { if (!lookingRef.current && Date.now() - lastMeasure > 700 && Date.now() - skippedAt > 700 && Date.now() - lookedAt > 400) onMapTap(); });
     if (onMapMove) map.on("movestart", e => { if (e.originalEvent) onMapMove(); });
     if (onMapMoveEnd) map.on("moveend", e => { if (e.originalEvent) onMapMoveEnd(); });
 
@@ -1307,14 +1327,15 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     </div>
   ) : (
     <>
-      {looking && (
-        <button onClick={() => ctlRef.current.reset?.()}
-          style={{ position: "absolute", top: pad.top + 6, left: "50%", transform: "translateX(-50%)", zIndex: 1001,
-            background: "#c9a84c", color: "#0b1a10", border: "2px solid #0b1a10", borderRadius: 18, padding: "7px 14px",
-            font: "800 13px Inter, sans-serif", boxShadow: "0 3px 12px rgba(0,0,0,0.5)", cursor: "pointer", whiteSpace: "nowrap" }}>
-          ↩ Back to hole view
+      {looking ? (
+        <button type="button" onClick={() => { playTap("click"); ctlRef.current.reset?.(); }} aria-label="Close view"
+          style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 14px)", left: "50%", transform: "translateX(-50%)", zIndex: 3000,
+            display: "flex", alignItems: "center", gap: 8, minHeight: 50, padding: "0 24px", borderRadius: 999, border: "1.5px solid #fff",
+            background: "#d4af37", color: "#000", font: "800 18px Inter, sans-serif", boxShadow: "0 3px 8px rgba(0,0,0,0.4)", cursor: "pointer", whiteSpace: "nowrap" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          Close view
         </button>
-      )}
+      ) : (
       <div role="group" aria-label="3D view" style={{ position: "absolute", left: 10, bottom: pad.bottom - 12, zIndex: 1001, display: "flex", flexDirection: "column", gap: 8 }}>
         <button type="button" onClick={() => { playTap("click"); setAngleIdx(i => (i + 1) % ANGLES.length); }} style={square} aria-label={`Camera angle ${ANGLES[angleIdx].label}. Tap to change`}>
           <span style={{ ...lbl, color: "#c8d8cc" }}>Angle</span>
@@ -1329,6 +1350,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
           <span style={lbl}>Reset</span>
         </button>
       </div>
+      )}
     </>
   );
 
