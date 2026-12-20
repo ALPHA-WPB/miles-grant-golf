@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T02:30:00Z",
+  "updated": "2026-12-20T02:40:00Z",
   "branch": "main",
   "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
   "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
@@ -131,6 +131,10 @@
   "testflight": "Build 202612141736 (0.6) uploaded 2026-12-14, VALID and in beta testing (internal group): iPhone 0.6 + Watch hole picker and British voice",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
+    {
+      "at": "2026-12-20T02:40:00Z",
+      "text": "TestFlight 202612200202 VALID and in internal testing: Watch list 4 (full-screen maps, instant Tap before swing, weak-GPS warning) + Tap at ball full-screen result + club selection off."
+    },
     {
       "at": "2026-12-20T02:30:00Z",
       "text": "Watch: Tap at ball always shows the full-screen shot result; club selection off on Watch and iPhone (FeatureFlags.clubSelection)."
@@ -545,7 +549,8 @@
       "Tap before swing / Tap at ball act at once: the button flips and the wrist ticks immediately, never 'Waiting for GPS'. The spot is the best reading available at the tap (any age or accuracy), quietly improved by better fixes within 5 s and about 10 m (MGGKit SpotRefiner, tested); the shot's distance on screen updates without speaking again.",
       "If the Watch has no fix or a poor one (worse than 15 m), it asks the iPhone over WatchConnectivity for its location (2 s limit) and keeps the better reading; works alone when the phone is away. Only if there is no reading at all after 10 s does it say No GPS yet.",
       "Weak-GPS warning: a small location icon in the distance box turns amber while accuracy is worse than 15 yd (or no fix for 10 s); one wrist tap and 'Weak GPS, wait a moment' once per weak spell, only on the main screen before Tap before swing; clears under 12 yd; a new warning only after 30 s of good signal (MGGKit WeakGPSWarning, tested)."
-    ]
+    ],
+    "testflight": "202612200202 (VALID, in internal testing)"
   },
   "watchFixes2026-12-19": {
     "from": "Owner's on-course report 2026-12-19 03:25 UTC and 'disable club selection' 2026-12-20 01:50 UTC (card: Both)",
@@ -553,6 +558,7 @@
       "Tap at ball always ends the shot and shows the result over the whole screen: shot distance in huge numbers, to the pin (and plays-like), front/back, Done; spoken. Before, a short shot (within 15 yd and 45 s) was taken for a repeat tap and only said 'swing away'.",
       "Tap before swing at the ball just measured is the same shot however long the wait (no extra zero-yard shot). The two steps are told apart by the button's state only (ShotTracker feed(beforeSwing:) / feed(atBall:), TwoTapFlowTests).",
       "Club selection off for now, behind one switch: MGGKit FeatureFlags.clubSelection = false. Watch: no 'Next: club' pill and no club in the voice. iPhone: no club picker after a shot (even if Club tracking was on), no 'Track your clubs?' question, Club tracking switch hidden on Me. Shots save with no club. The iPhone's read-only club suggestion is unchanged. Set the flag to true to bring it all back."
-    ]
+    ],
+    "testflight": "202612200202 (VALID, in internal testing)"
   }
 }
