@@ -29,6 +29,10 @@ Pictures: `docs/claude/course-audit/` (satellite | 0.7.3 | 0.7.4 for each fix) a
 
 ## Still open
 
-- 19 small enclosed areas with no course/lawn surface (largest about 7,200 m² east of hole 18). Most look like parking
-  lots or yards where the photo is the right thing to show; each needs a look before filling.
+- Enclosed areas with no surface: re-checked 2026-12-20 with `ios/tools/find_ground_pockets.py` (2 m raster, at least
+  150 m²): 6 left. Each was checked against the Esri satellite photo:
+  - 7,400 m² behind hole 9's green / east of 18 (27.14821, -80.17204): condo parking lots, carports and the trees
+    between them. The photo is right here. Left as is.
+  - 296 + 160 m² on hole 18 (27.14901, -80.17334): house yards on the lake shore. The photo is right. Left as is.
+  - 784 m² on 6, 348 m² on 14, 156 m² on 2: condo and house yards. Left as is.
 - Waste area on 6, shelter and drive on 11, white rock beds (5, 6, 9, 12).
