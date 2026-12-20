@@ -337,7 +337,7 @@ public struct ShotCallout: Equatable, Sendable {
         var s = "\(title). \(toPin) to the pin"
         if playsLike != toPin { s += ", plays \(playsLike)" }
         s += ". Front \(front), back \(back)."
-        if let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
+        if FeatureFlags.clubSelection, let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
         return s
     }
 }

@@ -219,7 +219,7 @@ struct ShotResultScreen: View {
                 FrontBackRow(front: callout.front, middle: nil, back: callout.back)
                     .frame(maxWidth: .infinity)
                     .glassCapsule(h: 8, v: 4)
-                if let c = callout.club {
+                if FeatureFlags.clubSelection, let c = callout.club {
                     Text("Next: \(c.label)")
                         .font(.system(.body, design: .rounded).weight(.heavy))
                         .lineLimit(1).minimumScaleFactor(0.6)
@@ -245,7 +245,7 @@ struct ShotResult: View {
     var body: some View {
         HStack(spacing: 6) {
             FitText(callout.shortTitle, size: 18, weight: .bold, color: WatchTheme.gold)
-            if let c = callout.club {
+            if FeatureFlags.clubSelection, let c = callout.club {
                 Text(c.label)
                     .font(.system(.body, design: .rounded).weight(.heavy))
                     .lineLimit(1).minimumScaleFactor(0.6)
