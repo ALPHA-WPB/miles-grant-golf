@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { authService } from '../services/authService';
 import { api } from '../lib/api';
 import './openingScene.js';
+import { ICONS, WORDS } from './WeatherPanel';
+import { pageActive, onPageHidden } from '../lib/sounds';
 
 // MG GOLF opening screen (same design as the iPhone app): course photo with the pond, fountain, ripples,
 // birds and drifting clouds; cup sound on open, driver sound on sign-in; Sound on/off pill.
@@ -20,7 +22,7 @@ const css = `
   .mg-back img { object-fit: cover; object-position: 64% center; }
   .mg-shade { background: linear-gradient(180deg, #161a12ab 0%, #14180f26 24%, #1a1b0e12 52%, #10190fc9 80%, #10180ff5 100%); }
   .mg-bar { padding: max(1.1rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right)) 0 max(1.1rem, env(safe-area-inset-left));
-    display: flex; justify-content: flex-end; gap: .5rem; }
+    display: flex; justify-content: flex-end; gap: .5rem; min-width: 0; }
   .mg-pill { background: #171c15b8; border: 1px solid #fff4df42; border-radius: 999px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     color: #fcf8ef; min-height: 2.8rem; padding: .35rem .9rem; font-size: .8rem; font-weight: 650; white-space: nowrap; }
   .mg-brand { display: grid; place-items: center; align-self: start; margin: clamp(2.2rem,9vh,6.85rem) 0 1.6rem; user-select: none; text-shadow: 0 3px 30px #17180f99; }
@@ -43,11 +45,66 @@ const css = `
   .mg-choice { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
   .mg-actions .mg-choice button { padding-inline: .5rem; background: #1d251ac9; color: #fcf8ef; border-color: #eae2cc66; }
   .mg-actions .mg-choice button[aria-pressed="true"] { background: #efd099; color: #1a1f14; border-color: #efd099; }
+  .mg-wx { margin-right: auto; flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; gap: .45rem; text-align: left;
+    border-radius: 1.1rem; padding: .3rem .8rem .3rem .55rem; line-height: 1.2; }
+  .mg-wx .ic { font-size: 1.3rem; line-height: 1; flex: none; }
+  .mg-wx .tx { min-width: 0; overflow: hidden; }
+  .mg-wx b, .mg-wx small { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .mg-wx b { font-size: .82rem; font-weight: 750; }
+  .mg-wx small { font-size: .68rem; font-weight: 600; color: #e6dcc3; white-space: normal; }
+  @media (max-width: 430px) { .mg-bar { gap: .35rem; padding-left: max(.7rem, env(safe-area-inset-left)); padding-right: max(.7rem, env(safe-area-inset-right)); }
+    .mg-bar .mg-pill { padding-inline: .65rem; } .mg-bar .mg-wx { padding-left: .45rem; gap: .35rem; } }
   .mg-ver { font-size: .7rem; color: #cfc8b6; margin-top: .35rem; }
   @media (hover:hover) { .mg-open button:hover { filter: brightness(1.1); } }
   @media (max-height:600px) { .mg-brand { margin: .8rem 0 .3rem; } .mg-logo { font-size: 3.6rem; } }
   @media (max-height:450px) { .mg-open { grid-template-rows: auto auto auto; } .mg-brand { margin: .2rem 0 .6rem; } .mg-logo { font-size: 2.6rem; } .mg-actions button, .mg-input { min-height: 2.4rem; } }
 `;
+
+// Weather at the top of the opening screen (as on the iPhone): now, hours until the next rain, hours since the last.
+// Open-Meteo (free, no key): the last 7 days and the next 3, hour by hour. Rain = 0.01 in or more in an hour; rain is
+// "expected" in an hour with that much forecast or a 50%+ chance.
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=27.147&longitude=-80.179'
+  + '&current=temperature_2m,weather_code,is_day,precipitation&hourly=precipitation,precipitation_probability'
+  + '&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FNew_York&past_days=7&forecast_days=3';
+function rainHours(d) {
+  const h = d?.hourly, nowKey = (d?.current?.time || '').slice(0, 13);
+  if (!h?.time || !nowKey) return null;
+  const now = h.time.findIndex(t => t.slice(0, 13) === nowKey);
+  if (now < 0) return null;
+  const raining = (d.current.precipitation ?? 0) >= 0.01;
+  let next = null, last = null;
+  for (let i = now + 1; i < h.time.length; i++) {
+    if ((h.precipitation[i] ?? 0) >= 0.01 || (h.precipitation_probability[i] ?? 0) >= 50) { next = i - now; break; }
+  }
+  for (let i = now - 1; i >= 0; i--) {
+    if ((h.precipitation[i] ?? 0) >= 0.01) { last = now - i; break; }
+  }
+  return { raining, next, last, pastHours: now, aheadHours: h.time.length - 1 - now };
+}
+function OpeningWeather() {
+  const [d, setD] = useState(null);
+  useEffect(() => {
+    let dead = false;
+    fetch(WX_URL).then(r => r.ok ? r.json() : null).then(j => { if (!dead && j?.current) setD(j); }).catch(() => {});
+    return () => { dead = true; };
+  }, []);
+  if (!d) return <span className="mg-wx" aria-hidden="true" />;
+  const c = d.current, r = rainHours(d);
+  const hrs = n => `${n} hr${n === 1 ? '' : 's'}`;
+  const nextTxt = !r ? '' : r.raining ? 'Raining now' : r.next != null ? `Rain in ${hrs(r.next)}` : `No rain next ${r.aheadHours} hrs`;
+  const lastTxt = !r || r.raining ? '' : r.last != null ? `Last rain ${hrs(r.last)} ago` : `No rain last ${r.pastHours}+ hrs`;
+  const line2 = [nextTxt, lastTxt].filter(Boolean).join('. ');
+  return (
+    <div className="mg-pill mg-wx" role="status" aria-label={`${Math.round(c.temperature_2m)} degrees, ${WORDS(c.weather_code)}. ${line2}`}>
+      <span className="ic" aria-hidden="true">{ICONS(c.weather_code, c.is_day === 1)}</span>
+      <span className="tx">
+        <b>{Math.round(c.temperature_2m)}° {WORDS(c.weather_code)}</b>
+        {nextTxt && <small>{nextTxt}</small>}
+        {lastTxt && <small>{lastTxt}</small>}
+      </span>
+    </div>
+  );
+}
 
 function soundPref() {
   try { return localStorage.getItem('mgg_sound') !== 'off'; } catch { return true; }
@@ -183,7 +240,7 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
 
   const playCup = () => {
     const c = clips.current;
-    if (!c || c.cupPlayed) return;
+    if (!c || c.cupPlayed || !pageActive()) return;   // never while the page is off screen
     c.cup.currentTime = 0;
     c.cup.play().then(() => { c.cupPlayed = true; setBlocked(false); }).catch(() => setBlocked(true));
   };
@@ -194,7 +251,9 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
     c.cup.preload = c.driver.preload = 'auto';
     clips.current = c;
     if (soundPref()) playCup();
-    return () => { c.cup.pause(); };
+    // Screen dimmed or locked, another app or tab: silence at once
+    const off = onPageHidden(() => { c.cup.pause(); c.driver.pause(); });
+    return () => { off(); c.cup.pause(); };
   }, []);
 
   function toggleSound() {
@@ -208,7 +267,7 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
 
   const playDriver = () => {
     const c = clips.current;
-    if (!sound || !c) return;
+    if (!sound || !c || !pageActive()) return;
     c.cup.pause();
     c.driver.currentTime = 0;
     c.driver.play().catch(() => {});
@@ -226,6 +285,7 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
         <div className="mg-shade" />
       </div>
       <header className="mg-bar">
+        <OpeningWeather />
         {onShowInstructions && <button type="button" className="mg-pill" onClick={onShowInstructions} aria-label="How this app works">? Help</button>}
         <button type="button" className="mg-pill" onClick={toggleSound} aria-pressed={sound && !blocked}>
           {!sound ? 'Sound off' : blocked ? 'Enable sound' : 'Sound on'}
