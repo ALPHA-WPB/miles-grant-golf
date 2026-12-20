@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getOption } from "../lib/prefs";
+import { getOption, setOption } from "../lib/prefs";
+import { playTap } from "../lib/sounds";
 import { createPortal } from "react-dom";
 import HoleLoader from "./HoleLoader";
 import maplibregl from "maplibre-gl";
@@ -132,7 +133,15 @@ function walkPath(tee, green, spine) {
   return { at, total };
 }
 const EMPTY = { type: "FeatureCollection", features: [] };
-const flown = new Set();     // holes whose tee-to-green fly-over already played this session
+// The automatic fly-through plays at most once a week on each hole for each person, like the iPhone app
+// (Hole3DView.swift FlyPolicy). Me > Settings, or "Don't show again" during a flight, turns it off.
+const FLY_WEEK = 7 * 24 * 3600 * 1000;
+const flyKey = (user, n) => `mgg_autofly_last_${user}_${n}`;
+function flyDue(user, n) {
+  if (!getOption("autoFly")) return false;
+  try { const last = Number(localStorage.getItem(flyKey(user, n))) || 0; return !last || Date.now() - last >= FLY_WEEK; } catch { return true; }
+}
+function flyPlayed(user, n) { try { localStorage.setItem(flyKey(user, n), String(Date.now())); } catch { /* private mode */ } }
 
 const yds2m = y => y / 1.09361;
 function haversineYards(lat1, lng1, lat2, lng2) {
@@ -386,11 +395,6 @@ function fitTilted(map, pts, bearing, pitch, padIn, maxZoom = 19.6) {
 }
 
 // Icons for the camera height/tilt buttons
-const iconProps = { width: 21, height: 21, viewBox: "0 0 18 18", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
-const ICON_UP = <svg {...iconProps}><path d="M2 15.5h14" /><path d="M9 12V3" /><path d="M5.5 6.5 9 3l3.5 3.5" /></svg>;
-const ICON_DOWN = <svg {...iconProps}><path d="M2 15.5h14" /><path d="M9 2.5v9" /><path d="M5.5 8 9 11.5 12.5 8" /></svg>;
-const ICON_LOOK_UP = <svg {...iconProps}><path d="M1.8 11c2-2.8 4.4-4.2 7.2-4.2s5.2 1.4 7.2 4.2c-2 2.8-4.4 4.2-7.2 4.2S3.8 13.8 1.8 11z" /><circle cx="9" cy="11" r="1.9" fill="currentColor" /><path d="M6.5 3.8 9 1.6l2.5 2.2" /></svg>;
-const ICON_LOOK_DOWN = <svg {...iconProps}><path d="M1.8 7c2-2.8 4.4-4.2 7.2-4.2s5.2 1.4 7.2 4.2c-2 2.8-4.4 4.2-7.2 4.2S3.8 9.8 1.8 7z" /><circle cx="9" cy="7" r="1.9" fill="currentColor" /><path d="M6.5 14.2 9 16.4l2.5-2.2" /></svg>;
 
 // Loads only this hole's part of the property (see tools/course3d/split.mjs), then draws it. Building the
 // whole property for every hole ran iPhones out of memory a couple of holes in.
@@ -409,7 +413,7 @@ export default function HoleMap3D(props) {
 }
 
 function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, approachMode, radarOn,
-  onMapTap, onMapMove, onMapMoveEnd, formatShort, playerColor, wind, lowGfx }) {
+  onMapTap, onMapMove, onMapMoveEnd, formatShort, playerColor, wind, lowGfx, flyUser = "guest", onFlyChange }) {
   const boxRef = useRef(null);
   const mapRef = useRef(null);
   const readyRef = useRef(false);
@@ -423,7 +427,6 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
   const markersRef = useRef(new Set());   // every marker on the map, for hiding ones behind the camera
   const track = m => { markersRef.current.add(m); return m; };
   const ctlRef = useRef({});            // camera actions created along with the map
-  const trackRef = useRef(null);
   const thumbRef = useRef(null);
   const needleRef = useRef(null);
   const [angleIdx, setAngleIdx] = useState(() => {
@@ -431,6 +434,13 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
   });
   const pitchRef = useRef(ANGLES[angleIdx].pitch);
   const [looking, setLooking] = useState(false);   // camera is at a "look from here" spot
+  // A fly-through is playing: every other button hides, leaving the map, "Tap to dismiss flyby" and "Don't show again"
+  const [flyingUI, setFlyingUI] = useState(false);
+  const [dontShowFly, setDontShowFly] = useState(false);
+  const dontShowRef = useRef(false);
+  const onFlyRef = useRef(onFlyChange);
+  useEffect(() => { onFlyRef.current = onFlyChange; });
+  useEffect(() => { dontShowRef.current = dontShowFly; }, [dontShowFly]);
   // loading page: progress 0..1 and what's happening, until the map is ready to show
   const [load, setLoad] = useState({ p: 0.12, label: "Loading the 3D course…", done: false });
   const moveRef = useRef({ f: 0, t: 0, h: 0, p: 0 });   // held controls: forward/back, turn, height, tilt
@@ -674,9 +684,15 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     };
     const setThumb = u => { if (thumbRef.current) thumbRef.current.style.bottom = `calc(${(u * 100).toFixed(1)}% - 11px)`; };
 
+    const flyUI = on => {
+      setFlyingUI(on);
+      onFlyRef.current?.(on);
+      if (!on && dontShowRef.current) { setOption("autoFly", false); setDontShowFly(false); dontShowRef.current = false; }
+    };
     const stopFly = (toOverview) => {
       if (!flying) return;
       flying = false;
+      flyUI(false);
       skippedAt = Date.now();
       clearTimeout(flyTimer);
       cancelAnimationFrame(raf);
@@ -689,6 +705,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
       clearTimeout(flyTimer); cancelAnimationFrame(raf); map.stop();
       setLooking(false);
       flying = true;
+      flyUI(true);
       map.setCenterClampedToGround?.(false);
       map.jumpTo(flyCam(0)); setThumb(0);
       // start once the opening view has loaded (or after 1.5 s), so tile loading doesn't stutter the flight
@@ -709,7 +726,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
             const cam = overviewCam();
             map.setCenterClampedToGround?.(true);
             if (cam) map.easeTo({ ...cam, duration: 2400 });
-            map.once("moveend", () => { flying = false; });
+            map.once("moveend", () => { if (flying) { flying = false; flyUI(false); } });
           }, 700);
         };
         raf = requestAnimationFrame(step);
@@ -1013,8 +1030,8 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
 
       // One tee-to-green fly-over the first time each hole opens
       const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      if (final && !still && getOption("autoFly") && getOption("appMode") !== "simple" && !flown.has(hole.number)) {
-        flown.add(hole.number);
+      if (final && !still && getOption("appMode") !== "simple" && flyDue(flyUser, hole.number)) {
+        flyPlayed(flyUser, hole.number);
         runFly();
       } else reveal();
     });
@@ -1143,7 +1160,9 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     window.addEventListener("resize", onResize);
 
     return () => {
+      if (flying) onFlyRef.current?.(false);
       flying = false;
+      setFlyingUI(false);
       clearTimeout(flyTimer);
       clearTimeout(revealTimer);
       cancelAnimationFrame(raf);
@@ -1233,7 +1252,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
         const path = frames.length ? frames[frames.length - 1].path : null;
         if (dead || !path || mapRef.current !== map) return;
         remove(map);
-        map.addSource("radar", { type: "raster", tileSize: 256, maxzoom: 12, tiles: [`https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`] });
+        map.addSource("radar", { type: "raster", tileSize: 256, maxzoom: 7, tiles: [`https://tilecache.rainviewer.com${path}/256/{z}/{x}/{y}/2/1_1.png`] });
         map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": 0.6 } }, "buildings");
       } catch { /* offline or API down */ }
     });
@@ -1259,28 +1278,33 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
-  const padDown = e => {
-    e.preventDefault();
-    try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* keep going without capture */ }
-    const d = e.currentTarget.dataset;
-    moveRef.current = { f: Number(d.f || 0), t: Number(d.t || 0), h: Number(d.h || 0), p: Number(d.p || 0) };
-    ctlRef.current.move?.();
-  };
-  const padUp = () => { moveRef.current = { f: 0, t: 0, h: 0, p: 0 }; };
-  const padEvents = { onPointerDown: padDown, onPointerUp: padUp, onPointerCancel: padUp, onLostPointerCapture: padUp, onContextMenu: e => e.preventDefault() };
-  // one slim button of the camera block
-  const cell = { width: 42, height: 40, borderRadius: 9, border: "1.5px solid #d4af37", background: "rgba(6,20,12,0.82)", color: "#f0ead6",
-    fontSize: 15, lineHeight: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 0,
-    cursor: "pointer", touchAction: "none", userSelect: "none", WebkitUserSelect: "none", boxShadow: "0 2px 8px rgba(0,0,0,0.5)" };
-
-  // Fly-through slider: drag from TEE (bottom) to the flag (top)
-  const dragging = useRef(false);
-  const slideTo = e => {
-    const r = trackRef.current?.getBoundingClientRect();
-    if (!r) return;
-    ctlRef.current.slide?.(Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)));
-  };
-  const controls = (
+  // The iPhone's 3D controls up the left edge (Hole3DView.swift Hole3DControls): ANGLE, FLY and RESET in glass squares.
+  // No arrow, height or tilt buttons: the map is moved with fingers (or the keyboard on a computer).
+  const square = { width: 50, height: 46, borderRadius: 12, border: "0.75px solid rgba(255,255,255,0.22)", background: "rgba(0,0,0,0.4)",
+    backdropFilter: "blur(18px) saturate(1.5)", WebkitBackdropFilter: "blur(18px) saturate(1.5)", boxShadow: "0 3px 8px rgba(0,0,0,0.25)",
+    color: "#f0ead6", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, padding: 0,
+    cursor: "pointer", userSelect: "none", WebkitUserSelect: "none", WebkitTapHighlightColor: "transparent" };
+  const lbl = { font: "800 8px Inter, sans-serif", letterSpacing: "0.06em", textTransform: "uppercase" };
+  const controls = flyingUI ? (
+    <div style={{ position: "absolute", top: "calc(env(safe-area-inset-top) + 10px)", left: 0, right: 0, zIndex: 3000, display: "flex", flexDirection: "column", alignItems: "center", gap: 8, pointerEvents: "none" }}>
+      <button type="button" onClick={() => { playTap("click"); ctlRef.current.stopFly?.(true); }} aria-label="Dismiss the flyby"
+        style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 10, minHeight: 58, padding: "0 28px", borderRadius: 999, border: "1.5px solid #fff",
+          background: "#d4af37", color: "#000", font: "800 20px Inter, sans-serif", boxShadow: "0 3px 8px rgba(0,0,0,0.4)", cursor: "pointer" }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" /></svg>
+        Tap to dismiss flyby
+      </button>
+      <button type="button" role="checkbox" aria-checked={dontShowFly} onClick={() => { playTap("click"); setDontShowFly(v => !v); }}
+        aria-label="Don't show the fly-through again"
+        style={{ pointerEvents: "auto", display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 18px", borderRadius: 999, border: "none",
+          background: "rgba(0,0,0,0.55)", color: "#fff", font: "700 17px Inter, sans-serif", cursor: "pointer" }}>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" fill={dontShowFly ? "#d4af37" : "none"} stroke={dontShowFly ? "#d4af37" : "#fff"} strokeWidth="2" />
+          {dontShowFly && <path d="M7.5 12.5l3 3 6-7" fill="none" stroke="#000" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />}
+        </svg>
+        Don't show again
+      </button>
+    </div>
+  ) : (
     <>
       {looking && (
         <button onClick={() => ctlRef.current.reset?.()}
@@ -1290,47 +1314,18 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
           ↩ Back to hole view
         </button>
       )}
-
-      {/* Camera buttons. Every one stays on screen (no menus: the players are seniors), but slim and packed along the
-          bottom-left edge so the middle of the map is clear: arrows laid out like a keyboard's, ANGLE and RESET in the
-          corners above them, camera height and tilt beside them. Hold an arrow, height or tilt button to keep going. */}
-      <div role="group" aria-label="Move and aim the view" style={{ position: "absolute", left: 8, bottom: pad.bottom - 12, zIndex: 1001, display: "grid", gridTemplateColumns: "repeat(5, 42px)", gap: 4 }}>
-        <button onClick={() => setAngleIdx(i => (i + 1) % ANGLES.length)} style={cell} aria-label={`Camera angle: ${ANGLES[angleIdx].label}. Tap to change`}>
-          <span style={{ font: "800 8px Inter, sans-serif", opacity: 0.85 }}>ANGLE</span>
-          <span style={{ font: `800 ${ANGLES[angleIdx].label.length > 4 ? 8 : 11}px Inter, sans-serif`, color: "#c9a84c", marginTop: 2 }}>{ANGLES[angleIdx].label}</span>
+      <div role="group" aria-label="3D view" style={{ position: "absolute", left: 10, bottom: pad.bottom - 12, zIndex: 1001, display: "flex", flexDirection: "column", gap: 8 }}>
+        <button type="button" onClick={() => { playTap("click"); setAngleIdx(i => (i + 1) % ANGLES.length); }} style={square} aria-label={`Camera angle ${ANGLES[angleIdx].label}. Tap to change`}>
+          <span style={{ ...lbl, color: "#c8d8cc" }}>Angle</span>
+          <span style={{ font: `800 ${ANGLES[angleIdx].label.length > 4 ? 9 : 13}px Inter, sans-serif`, color: "#c9a84c" }}>{ANGLES[angleIdx].label}</span>
         </button>
-        <button aria-label="Move forward" data-f="1" data-t="0" style={cell} {...padEvents}>▲</button>
-        <button onClick={() => ctlRef.current.reset?.()} style={cell} aria-label="Reset to the tee-to-green view">
-          <span ref={needleRef} style={{ display: "inline-block", fontSize: 13, lineHeight: 1, color: "#ef4444", transition: "transform 0.1s" }}>▲</span>
-          <span style={{ font: "800 8px Inter, sans-serif", marginTop: 2 }}>RESET</span>
+        <button type="button" onClick={() => { playTap("click"); ctlRef.current.replay?.(); }} style={square} aria-label="Replay the fly-over">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15c0 .8.9 1.3 1.6.8l11-7.5c.6-.4.6-1.2 0-1.6l-11-7.5C7.9 3.2 7 3.7 7 4.5z" fill="currentColor" /></svg>
+          <span style={lbl}>Fly</span>
         </button>
-        <button aria-label="Raise the camera" title="Raise the camera" data-h="1" data-p="0" style={cell} {...padEvents}>{ICON_UP}</button>
-        <button aria-label="Tilt the view up" title="Tilt the view up" data-h="0" data-p="1" style={cell} {...padEvents}>{ICON_LOOK_UP}</button>
-        <button aria-label="Turn left" data-f="0" data-t="-1" style={cell} {...padEvents}>◀</button>
-        <button aria-label="Move back" data-f="-1" data-t="0" style={cell} {...padEvents}>▼</button>
-        <button aria-label="Turn right" data-f="0" data-t="1" style={cell} {...padEvents}>▶</button>
-        <button aria-label="Lower the camera" title="Lower the camera" data-h="-1" data-p="0" style={cell} {...padEvents}>{ICON_DOWN}</button>
-        <button aria-label="Tilt the view down" title="Tilt the view down" data-h="0" data-p="-1" style={cell} {...padEvents}>{ICON_LOOK_DOWN}</button>
-      </div>
-
-      {/* Fly-through: a slim slider up the left edge (tee at the bottom, flag at the top) with the replay button under it */}
-      <div style={{ position: "absolute", left: 8, bottom: pad.bottom + 80, zIndex: 1001, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-        <div style={{ ...cell, height: "auto", padding: "4px 0", gap: 3, cursor: "default" }}>
-          <span style={{ fontSize: 12, lineHeight: 1 }} aria-hidden="true">⛳</span>
-          <div ref={trackRef} role="slider" aria-label="Fly along the hole" aria-valuemin={0} aria-valuemax={100}
-            onPointerDown={e => { dragging.current = true; e.currentTarget.setPointerCapture?.(e.pointerId); slideTo(e); }}
-            onPointerMove={e => { if (dragging.current) slideTo(e); }}
-            onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }}
-            style={{ position: "relative", width: 30, height: 84, marginBottom: 10, touchAction: "none", cursor: "ns-resize" }}>
-            <div style={{ position: "absolute", left: 13, top: 0, bottom: 0, width: 4, borderRadius: 2, background: "rgba(240,234,214,0.35)" }} />
-            <div ref={thumbRef} style={{ position: "absolute", left: 4, bottom: -11, width: 22, height: 22, borderRadius: "50%",
-              background: "#c9a84c", border: "2px solid #0b1a10", boxShadow: "0 1px 4px rgba(0,0,0,0.6)" }} />
-          </div>
-          <span style={{ font: "800 8px Inter, sans-serif", letterSpacing: 0.3 }}>TEE</span>
-        </div>
-        <button onClick={() => ctlRef.current.replay?.()} style={cell} aria-label="Replay the fly-over">
-          <span style={{ fontSize: 13, lineHeight: 1 }}>▶</span>
-          <span style={{ font: "800 8px Inter, sans-serif", marginTop: 2 }}>FLY</span>
+        <button type="button" onClick={() => { playTap("click"); ctlRef.current.reset?.(); }} style={square} aria-label="Reset view">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /></svg>
+          <span style={lbl}>Reset</span>
         </button>
       </div>
     </>
@@ -1338,7 +1333,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
 
   return (
     <div ref={rootRef} className="mgg3d" style={{ position: "absolute", inset: 0, "--dock": `${pad.bottom - 12}px` }}>
-      <style>{`.mgg3d .maplibregl-ctrl-bottom-left{bottom:calc(var(--dock) + 92px);left:50px} .mgg3d .maplibregl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,0.7)} .mgg3d .maplibregl-canvas{outline:none} .mgg-flag{animation:mggflag 1.6s ease-in-out infinite} @keyframes mggflag{0%,100%{transform:skewY(-4deg) scaleX(1)}50%{transform:skewY(5deg) scaleX(0.9)}} @media (prefers-reduced-motion: reduce){.mgg-flag{animation:none}}`}</style>
+      <style>{`.mgg3d .maplibregl-ctrl-bottom-left{bottom:calc(var(--dock) + 92px);left:68px} .mgg3d .maplibregl-ctrl-attrib{font-size:10px;background:rgba(255,255,255,0.7)} .mgg3d .maplibregl-canvas{outline:none} .mgg-flag{animation:mggflag 1.6s ease-in-out infinite} @keyframes mggflag{0%,100%{transform:skewY(-4deg) scaleX(1)}50%{transform:skewY(5deg) scaleX(0.9)}} @media (prefers-reduced-motion: reduce){.mgg-flag{animation:none}}`}</style>
       <div ref={boxRef} style={{ position: "absolute", inset: 0, background: "#cdd6c1" }} />
 
       {overlayHost ? createPortal(controls, overlayHost) : controls}

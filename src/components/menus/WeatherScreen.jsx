@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import WeatherPanel from "../WeatherPanel";
 import { Page, Card } from "./ui";
 
-const LAT = 27.147, LNG = -80.179, Z = 8;
+const LAT = 27.147, LNG = -80.179, Z = 8, RZ = 7;
 const tileXY = (lat, lng, z) => {
   const n = 2 ** z, r = lat * Math.PI / 180;
   return [(lng + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
 };
 
-function RadarLoop() {
+export function RadarLoop() {
   const [frames, setFrames] = useState(null);
   const [i, setI] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -40,6 +40,18 @@ function RadarLoop() {
     <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridTemplateRows: "repeat(3, 1fr)",
       transform: `translate(${(0.5 - offX) * 100}%, ${(0.5 - offY) * 100}%)` }}>{children}</div>
   );
+  // RainViewer serves radar up to zoom 7 only (since 2026; zoom 8 shows "Zoom Level Not Supported"), so each zoom-7
+  // tile is drawn twice as big over the zoom-8 photo grid.
+  const radarGrid = path => {
+    const x0 = Math.floor((cx - 1) / 2), x1 = Math.floor((cx + 1) / 2), y0 = Math.floor((cy - 1) / 2), y1 = Math.floor((cy + 1) / 2);
+    const out = [];
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      out.push(<img key={`r${tx}-${ty}`} src={`https://tilecache.rainviewer.com${path}/512/${RZ}/${tx}/${ty}/2/1_1.png`} alt="" draggable={false}
+        onError={e => { e.currentTarget.style.visibility = "hidden"; }}
+        style={{ position: "absolute", left: `${(tx * 2 - (cx - 1)) / 3 * 100}%`, top: `${(ty * 2 - (cy - 1)) / 3 * 100}%`, width: `${200 / 3}%`, height: `${200 / 3}%`, imageRendering: "auto" }} />);
+    }
+    return <div style={{ position: "absolute", inset: 0, transform: `translate(${(0.5 - offX) * 100}%, ${(0.5 - offY) * 100}%)` }}>{out}</div>;
+  };
   const f = frames?.[i];
   return (
     <Card style={{ padding: 12 }}>
@@ -48,7 +60,7 @@ function RadarLoop() {
         {grid(tiles.map(([x, y]) => cell(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`, `b${x}-${y}`, { filter: "brightness(0.8)" })))}
         {frames?.map((fr, k) => (
           <div key={fr.path} style={{ position: "absolute", inset: 0, opacity: k === i ? 0.8 : 0, transition: "opacity 0.25s" }}>
-            {grid(tiles.map(([x, y]) => cell(`https://tilecache.rainviewer.com${fr.path}/256/${Z}/${x}/${y}/2/1_1.png`, `r${x}-${y}`)))}
+            {radarGrid(fr.path)}
           </div>
         ))}
         <div style={{ position: "absolute", left: "50%", top: "50%", width: 14, height: 14, margin: -7, borderRadius: "50%", background: "#d4af37", border: "2px solid #fff", boxShadow: "0 0 0 4px rgba(212,175,55,0.35)" }} />
