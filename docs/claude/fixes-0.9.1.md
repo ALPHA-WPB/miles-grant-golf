@@ -16,3 +16,16 @@
 
 Ship as 0.9.1 (What's new: "Slope mode no longer gets stuck in View from here. No sounds when the app isn't on
 screen. Background location and the Lock Screen activity stop after 10 minutes without use."). Put live, upload.
+
+## Done (2026-12-20, PR below)
+
+1. Slope mode: taps on the 3D view do nothing while the full-screen slope shows (no measure, no View from here).
+   Turning slope on, or Exit, also closes any open measure or View from here. Checked in the simulator on hole 1:
+   SLOPE, tapped the green several times, still on slope with Exit showing; Exit back to the hole.
+2. Sound: `OpeningSound.setOnScreen` follows scenePhase. Off screen, the fountain pauses, every sound stops,
+   speech (shot voice, tour) stops, and nothing can start; the fountain resumes if the opening screen is still up
+   when the app comes back. Checked with a DEBUG log: opening screen, app to background (fountain 0), back (1).
+   The Lock Screen "Tap before swing" no longer speaks while locked (no sound off screen).
+3. 10 minutes in the background without use or a shot: background GPS stops (the blue indicator goes) and the
+   Live Activity ends; both come back when the app is opened. A shot marked (also from the Lock Screen) restarts
+   the 10 minutes. The Live Activity limit is now 10 minutes (was 15).

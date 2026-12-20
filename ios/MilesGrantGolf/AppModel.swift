@@ -691,9 +691,26 @@ final class AppModel {
     /// and keeps GPS running behind the Lock Screen only for as long as the round lasts.
     func refreshLiveActivity() {
         guard playing, !paused else { return }
+        // 10 minutes in the background without use or a shot (owner, 2026-12-20): GPS stops, so the blue indicator by
+        // the Lock Screen clock goes, and the Lock Screen card ends. Both come back when the app is opened again.
+        if liveActivity.isIdle {
+            liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))   // ends it
+            if !gpsParked {
+                gpsParked = true
+                location.keepRunningInBackground(false)
+                location.stop()
+            }
+            return
+        }
+        if gpsParked {
+            gpsParked = false
+            location.start()
+        }
         location.keepRunningInBackground(true)
         liveActivity.show(liveActivityState, label: RoundActivityAttributes.label(for: roundType))
     }
+    /// Background GPS was stopped after 10 minutes without use (refreshLiveActivity).
+    @ObservationIgnored private var gpsParked = false
 
     // MARK: Idle rounds
 
