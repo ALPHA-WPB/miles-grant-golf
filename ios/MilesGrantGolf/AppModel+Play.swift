@@ -439,7 +439,7 @@ extension AppModel {
 }
 
 enum ClubLog {
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: "clubTracking") }
+    static var enabled: Bool { FeatureFlags.clubSelection && UserDefaults.standard.bool(forKey: "clubTracking") }
     private static let key = "clubLog"
     /// The clubs offered after a shot, in bag order.
     static let picker: [Club] = [.driver, .wood3, .wood5, .hybrid, .iron4, .iron5, .iron6, .iron7, .iron8, .iron9, .pw, .gw, .sw, .lw, .putter]

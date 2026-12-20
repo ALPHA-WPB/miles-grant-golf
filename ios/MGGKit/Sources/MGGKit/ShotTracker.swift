@@ -390,6 +390,38 @@ public struct ShotTracker: Sendable {
         return .added(list.count)
     }
 
+    /// The shot button's second step, "Tap at ball" (owner's bug report 2026-12-19): it always ends the shot in flight,
+    /// however close the ball is and however long it took, so the result is always shown. The ball's spot becomes the
+    /// next shot's start (a new shot). Returns `.added(n)`; shot n-1 is the one just measured.
+    @discardableResult
+    public mutating func feed(atBall time: Date, location: Coordinate) -> Outcome {
+        let h = log.currentHole
+        var list = log.shots(hole: h)
+        let kind: TrackedShot.Kind = isOnGreen(location, hole: h) ? .putt : .full
+        list.append(TrackedShot(hole: h, time: time, location: location, source: .manual, kind: kind,
+                                club: kind == .putt ? .putter : nil))
+        store(list, hole: h)
+        return .added(list.count)
+    }
+
+    /// The shot button's first step, "Tap before swing". At the ball the last "Tap at ball" marked (no swing since),
+    /// it is the same shot, however long the golfer waited (no extra zero-yard shot); elsewhere it works like
+    /// `feed(mark:)`.
+    @discardableResult
+    public mutating func feed(beforeSwing time: Date, location: Coordinate) -> Outcome {
+        let h = log.currentHole
+        var list = log.shots(hole: h)
+        if let last = list.last, last.source == .manual, last.swungAt == nil,
+           Geo.yards(last.location, location) <= rules.markedSpotYards {
+            let i = list.count - 1
+            list[i].location = location
+            list[i].pending = nil
+            store(list, hole: h)
+            return .replaced(i + 1)
+        }
+        return feed(mark: time, location: location)
+    }
+
     /// The golfer moved to another hole: the hole being left is over (its last shot is measured to the pin).
     /// Coming back to a hole opens it again.
     public mutating func holeChanged(to hole: Int) {

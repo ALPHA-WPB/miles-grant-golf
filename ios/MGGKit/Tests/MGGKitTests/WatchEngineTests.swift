@@ -250,7 +250,8 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
         #expect(c.title == "Shot 2, 162 yards")
         #expect(c.club == .iron5)
         #expect(c.spoken.contains("150 to the pin, plays 152"))
-        #expect(c.spoken.hasSuffix("5 iron."))
+        // Club selection is off for now (FeatureFlags): the club is not spoken.
+    #expect(FeatureFlags.clubSelection ? c.spoken.hasSuffix("5 iron.") : (c.spoken.hasSuffix(".") && !c.spoken.contains("iron")))
         let drive = ShotCallout.make(shotNumber: 1, from: h.tee(.mens).coordinate, ball: ball, hole: h, playsLike: nil,
                                      clubs: ClubDistances())
         #expect(drive.title.hasPrefix(h.par >= 4 ? "Drive, " : "Shot 1, "))

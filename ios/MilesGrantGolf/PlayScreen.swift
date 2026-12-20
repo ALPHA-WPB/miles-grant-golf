@@ -216,7 +216,7 @@ struct PlayScreen: View {
         // Club tracking is off by default; ask once, after the tour question has been answered.
         .task {
             let d = UserDefaults.standard
-            guard !d.bool(forKey: "clubAsked") else { return }
+            guard FeatureFlags.clubSelection, !d.bool(forKey: "clubAsked") else { return }
             try? await Task.sleep(for: .seconds(4))
             while Tour.shouldAsk && !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
             if !Task.isCancelled && !d.bool(forKey: "clubAsked") { askClubs = true }

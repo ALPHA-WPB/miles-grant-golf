@@ -67,7 +67,9 @@ struct MeSettingsView: View {
                     }
                 }
                 Section {
-                    Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
+                    if FeatureFlags.clubSelection {   // club picking is off for now (owner, 2026-12-20)
+                        Toggle("Club tracking", isOn: $clubTracking).tint(MG.gold)
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         Toggle("Club suggestions", isOn: $clubSuggestOn).tint(MG.gold)
                             .onChange(of: clubSuggestOn) { _, _ in UserDefaults.standard.set(true, forKey: ClubSuggest.askedKey) }
