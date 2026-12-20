@@ -39,10 +39,6 @@ struct RoundCompleteScreen: View {
                 }
                 Button { Task { await model.finishRound(); onFinished() } } label: { Text("Save & finish round") }
                     .buttonStyle(MGGoldButtonStyle(size: 19))
-                if model.user == nil {
-                    Text("You're playing as a guest, so this round stays on this phone.").font(.system(size: 13))
-                        .foregroundStyle(MG.muted).multilineTextAlignment(.center)
-                }
             }
             .padding(20)
             .frame(maxWidth: 440)
@@ -302,6 +298,12 @@ struct AboutView: View {
 enum WhatsNew {
     struct Note { let version: String; let changes: [String] }
     static let notes: [Note] = [
+        Note(version: "1.0", changes: [
+            "Ready for launch.",
+            "View from here fills the screen: one Close view button, and 5 seconds without a touch goes back to the hole with every icon and distance.",
+            "The opening screen shows the weather: temperature, hours until the next rain and since the last.",
+            "Sign in with Apple, Google or email to play (no guest play).",
+        ]),
         Note(version: "0.9.1", changes: [
             "Distances over 999 yards now shown and spoken in miles (one decimal), on the iPhone, Watch, Live Activity and watch face. Up to 999 it's whole yards.",
             "Slope mode no longer gets stuck in View from here.",
