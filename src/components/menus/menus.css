@@ -121,6 +121,12 @@
 .mm-tabbar { display: flex; align-items: flex-end; flex-shrink: 0; position: relative; z-index: 5; padding: 8px 0 max(4px, calc(env(safe-area-inset-bottom) - 8px));
   background: rgb(9,21,14); border-top: 1px solid rgba(212,175,55,0.25); }
 .play-dock .mm-tabbar { background: rgba(9,21,14,0.96); }
+/* Home-screen app on a tall phone (iPhone X and later, e.g. 13 Pro Max): the page has no safe-area insets
+   (no viewport-fit=cover), so the bar runs into the rounded screen corners and the home indicator.
+   Pull the end tabs ("Scorecard", "Me") in from the curve and lift the labels above the indicator. */
+@media (display-mode: standalone) and (max-aspect-ratio: 1/2) {
+  .mm-tabbar { padding-left: 14px; padding-right: 14px; padding-bottom: 18px; }
+}
 .mm-tab { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; padding: 0;
   color: #c8d8cc; font: 600 13px 'Inter', sans-serif; cursor: pointer; position: relative; -webkit-tap-highlight-color: transparent; }
 .mm-tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
