@@ -173,8 +173,8 @@ struct MoreScreen: View {
                     } else {
                         ForEach(Array(model.holeShots.enumerated()), id: \.offset) { i, s in
                             let toPin = Int(Geo.yards(s.to, model.hole.green).rounded())
-                            (Text("Shot \(i + 1): ").foregroundStyle(MG.mist) + Text("\(s.yards) yds").bold().foregroundStyle(MG.player)
-                             + Text(" · \(toPin) to pin").foregroundStyle(MG.mist))
+                            (Text("Shot \(i + 1): ").foregroundStyle(MG.mist) + Text(Dist.text(s.yards)).bold().foregroundStyle(MG.player)
+                             + Text(" · \(Dist.bareShort(toPin)) to pin").foregroundStyle(MG.mist))
                                 .font(.system(size: 18))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(10)

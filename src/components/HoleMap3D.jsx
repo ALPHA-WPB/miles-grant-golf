@@ -1086,6 +1086,7 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
       const origin = onHole ? g : t;
       const fromYds = Math.round(haversineYards(origin.lat, origin.lng, pt.lat, pt.lng));
       const pinYds = Math.round(haversineYards(pt.lat, pt.lng, hole.green.lat, hole.green.lng));
+      const fmtD = y => (formatShort && y >= 1000 ? formatShort(y) : y);   // 1,000+ yds in miles
       // Wind-adjusted "plays like" for the shot from the pressed point to the pin (same rule as the 2D To Pin box)
       let plays = "";
       const w = windRef.current;
@@ -1093,14 +1094,14 @@ function HoleMap3DView({ course, hole, tee, gps, holeShots, pad, recenterTick, a
         const rel = ((w.dir - bearingOf(pt, hole.green)) + 540) % 360 - 180; // 0 = dead into the wind
         const headMph = Math.cos(rel * Math.PI / 180) * w.speed;
         const v = Math.round(pinYds + pinYds * (headMph >= 0 ? 0.010 : 0.005) * headMph);
-        if (Math.abs(v - pinYds) >= 2) plays = ` <span style="color:#c8d8cc;font-weight:600">· plays <span style="color:#fbbf24">${v}</span></span>`;
+        if (Math.abs(v - pinYds) >= 2) plays = ` <span style="color:#c8d8cc;font-weight:600">· plays <span style="color:#fbbf24">${fmtD(v)}</span></span>`;
       }
       map.getSource("measure").setData({ type: "FeatureCollection", features: [
         { type: "Feature", properties: { dash: false }, geometry: { type: "LineString", coordinates: [[origin.lng, origin.lat], [pt.lng, pt.lat]] } },
         { type: "Feature", properties: { dash: true }, geometry: { type: "LineString", coordinates: [[pt.lng, pt.lat], [hole.green.lng, hole.green.lat]] } },
       ] });
       const dot = el(dotHtml("#fbbf24"));
-      const label = el(`<div style="display:flex;align-items:center;gap:7px;background:rgba(8,26,16,0.92);border:1px solid #fbbf24;color:#f0ead6;font:700 11px Inter,sans-serif;padding:3px 4px 3px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.6)"><span><span style="color:#fbbf24">${fromYds}</span> ${onHole ? "here" : "from tee"} · <span style="color:#4ade80">${pinYds}</span> to pin${plays}</span><button data-view type="button" style="font:800 11px Inter,sans-serif;color:#0b1a10;background:#c9a84c;border:0;border-radius:5px;padding:4px 8px;cursor:pointer">👁 View</button></div>`);
+      const label = el(`<div style="display:flex;align-items:center;gap:7px;background:rgba(8,26,16,0.92);border:1px solid #fbbf24;color:#f0ead6;font:700 11px Inter,sans-serif;padding:3px 4px 3px 7px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.6)"><span><span style="color:#fbbf24">${fmtD(fromYds)}</span> ${onHole ? "here" : "from tee"} · <span style="color:#4ade80">${fmtD(pinYds)}</span> to pin${plays}</span><button data-view type="button" style="font:800 11px Inter,sans-serif;color:#0b1a10;background:#c9a84c;border:0;border-radius:5px;padding:4px 8px;cursor:pointer">👁 View</button></div>`);
       dot.addEventListener("click", e => { e.stopPropagation(); lastMeasure = Date.now(); clearMeasure(); });
       label.addEventListener("click", e => {
         e.stopPropagation();

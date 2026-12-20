@@ -523,9 +523,9 @@ struct PlayScreen: View {
                 }
                 if model.yardsToFront != nil || model.yardsToBack != nil {
                     HStack(spacing: 4) {
-                        Text("F \(model.yardsToFront.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.player)
+                        Text("F \(model.yardsToFront.map { Dist.bareShort($0) } ?? "—")").foregroundStyle(MG.player)
                         Text("·").foregroundStyle(MG.mist.opacity(0.5))
-                        Text("B \(model.yardsToBack.map { $0 < 1760 ? "\($0)" : Dist.text($0) } ?? "—")").foregroundStyle(MG.mist)
+                        Text("B \(model.yardsToBack.map { Dist.bareShort($0) } ?? "—")").foregroundStyle(MG.mist)
                     }
                     .font(.system(size: 14, weight: .bold))
                     .tourTarget("frontback")
@@ -535,7 +535,7 @@ struct PlayScreen: View {
                     Button { showPlaysLike.toggle() } label: {
                         HStack(spacing: 3) {
                             Text("Plays").font(.system(size: 12, weight: .bold))
-                            Text("\(p.yards)").font(.system(size: 18, weight: .heavy, design: .rounded)).fixedSize()
+                            Text(Dist.bareShort(p.yards)).font(.system(size: 18, weight: .heavy, design: .rounded)).fixedSize()
                             Image(systemName: "info.circle").font(.system(size: 10, weight: .bold))
                         }
                         .lineLimit(1).minimumScaleFactor(0.7)
@@ -545,7 +545,7 @@ struct PlayScreen: View {
                     }
                     .tapSound(.click)
                     .popover(isPresented: $showPlaysLike) { PlaysLikeDetail(p: p).presentationCompactAdaptation(.popover) }
-                    .accessibilityLabel("Plays like \(p.yards) yards. Tap for the breakdown")
+                    .accessibilityLabel("Plays like \(Dist.spoken(p.yards)). Tap for the breakdown")
                     .tourTarget("playslike")
                 }
                 // Club suggestion (change list 10), like the Watch: always shown, updates as you walk.

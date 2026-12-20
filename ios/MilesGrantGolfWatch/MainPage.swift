@@ -241,15 +241,15 @@ extension WatchModel {
             items.append(TickerItem(id: "fb", pieces: [
                 .init(text: "Front \(WatchDistance(yards: Double(y.front)).short)", color: WatchTheme.front),
                 .init(text: "Back \(WatchDistance(yards: Double(y.back)).short)", color: WatchTheme.back),
-            ], spoken: "Front \(y.front), back \(y.back)"))
+            ], spoken: "Front \(DistanceText.bare(y.front)), back \(DistanceText.bare(y.back))"))
         }
         if isOnCourse, let pl = playsLike, pl.adjustment != 0 {
             items.append(TickerItem(id: "plays", pieces: [.init(text: "Plays \(WatchDistance(yards: Double(pl.yards)).short)", color: WatchTheme.gold)],
-                                    spoken: "Plays \(pl.yards)"))
+                                    spoken: "Plays \(DistanceText.bare(pl.yards))"))
         }
         if let d = fromLastShot, isOnCourse {
             items.append(TickerItem(id: "from", pieces: [.init(text: "From shot \(WatchDistance(yards: Double(d)).short)")],
-                                    spoken: "\(d) yards from your last shot"))
+                                    spoken: "\(WatchDistance(yards: Double(d)).spoken) from your last shot"))
         }
         return items
     }

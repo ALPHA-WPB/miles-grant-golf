@@ -53,7 +53,7 @@ struct ShotStripView: View {
         var parts = ["Shot \(n)"]
         if shot.kind == .putt { parts.append("putt") }
         parts.append(shot.club.map(\.spokenName) ?? "no club")
-        if let y = shot.yards { parts.append("\(y) yards") }
+        if let y = shot.yards { parts.append(DistanceText.spoken(y)) }
         return parts.joined(separator: ", ")
     }
 }

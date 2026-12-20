@@ -251,6 +251,8 @@ function formatDistance(v) {
 function fmtYds(v) { return formatDistance(v).num; }
 function fmtUnit(v) { return formatDistance(v).unit; }
 function fmtShort(v) { const d = formatDistance(v); return `${d.num} ${d.short}`; }
+// For the voice: "142 yards" or "3.4 miles" (same 1,000-yard switch as the screen)
+function fmtSpoken(v) { const d = formatDistance(v); return `${d.num} ${d.unit}`; }
 
 // Within 30 yards → show feet for putting precision
 function fmtPinNum(v) { return (v != null && v <= 30) ? Math.round(v * 3) : fmtYds(v); }
@@ -402,11 +404,11 @@ function arcLabelIcon(yds) {
 }
 
 function measureIcon(fromYds, pinYds, fromTee) {
-  const from = fromYds != null ? `<span style="color:#fbbf24">${fromYds}</span> ${fromTee ? 'from tee' : 'here'}` : '';
+  const from = fromYds != null ? `<span style="color:#fbbf24">${fmtShort(fromYds)}</span> ${fromTee ? 'from tee' : 'here'}` : '';
   const sep = fromYds != null ? ' · ' : '';
   return L.divIcon({
     className: "",
-    html: `<div style="background:rgba(8,26,16,0.92);border:1px solid #fbbf24;color:#f0ead6;font-size:11px;font-weight:700;padding:3px 7px;border-radius:5px;font-family:Inter,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.6)">${from}${sep}<span style="color:#4ade80">${pinYds}</span> to pin</div>`,
+    html: `<div style="background:rgba(8,26,16,0.92);border:1px solid #fbbf24;color:#f0ead6;font-size:11px;font-weight:700;padding:3px 7px;border-radius:5px;font-family:Inter,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.6)">${from}${sep}<span style="color:#4ade80">${fmtShort(pinYds)}</span> to pin</div>`,
     iconSize: null, iconAnchor: [-10, 28],
   });
 }
@@ -1357,7 +1359,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
                 <p style={{fontSize:26, fontWeight:900, color:"#f0ead6", lineHeight:1.1}}>Hole {selHole.number}</p>
                 <p style={{fontSize:18, color:"#c8d8cc", fontWeight:600}}>Par {selHole.par}</p>
                 {near !== null && pinYds !== null && pinYds <= 1000 &&
-                  <p style={{fontSize:18, color:"#d4af37", fontWeight:800}}>{pinYds} yds to the pin</p>}
+                  <p style={{fontSize:18, color:"#d4af37", fontWeight:800}}>{fmtShort(pinYds)} to the pin</p>}
               </div>
             </div>
             <button className="start-go" onClick={() => begin(sel)}>⛳ Start on Hole {selHole.number}</button>
@@ -1450,7 +1452,7 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
         try { localStorage.setItem(longestKey(), String(yards)); } catch { /* ignore */ }
       }
       const shotNum = holeShots.length + 1;
-      speak(`Shot ${shotNum}, ${yards} yards. You are ${toPin} yards from the pin.`);
+      speak(`Shot ${shotNum}, ${fmtSpoken(yards)}. You are ${fmtSpoken(toPin)} from the pin.`);
     }
     setShotFrom({ lat: gps.lat, lng: gps.lng });
   }
@@ -1935,8 +1937,8 @@ function MainApp({ user, profile, isGuest, onProfileUpdate, onExitGuest, onShowI
                 {holeShots.map((s, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 2px', borderBottom: i < holeShots.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
                     <span style={{ fontSize: 10, color: 'rgba(200,216,204,0.5)', fontWeight: 700 }}>#{i + 1}</span>
-                    <span style={{ fontSize: 15, color: '#4ade80', fontWeight: 800, letterSpacing: '-0.01em' }}>{s.yards}</span>
-                    <span style={{ fontSize: 9, color: 'rgba(200,216,204,0.4)' }}>yds</span>
+                    <span style={{ fontSize: 15, color: '#4ade80', fontWeight: 800, letterSpacing: '-0.01em' }}>{fmtYds(s.yards)}</span>
+                    <span style={{ fontSize: 9, color: 'rgba(200,216,204,0.4)' }}>{formatDistance(s.yards).short}</span>
                   </div>
                 ))}
               </div>

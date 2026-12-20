@@ -47,9 +47,9 @@ struct RoundLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text("\(s.middle)").font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                        Text(RoundLockScreenView.distValue(s.middle)).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
                             .foregroundStyle(gold)
-                        Text("yds").font(.caption).foregroundStyle(.secondary)
+                        Text(RoundLockScreenView.distUnit(s.middle)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -61,12 +61,12 @@ struct RoundLiveActivity: Widget {
                     Text("\(s.hole)").bold()
                 }
             } compactTrailing: {
-                Text("\(s.middle)").bold().monospacedDigit().foregroundStyle(gold)
+                Text(DistanceText.bareShort(s.middle)).bold().monospacedDigit().foregroundStyle(gold)
             } minimal: {
                 if s.lightning {
                     Image(systemName: "bolt.fill").foregroundStyle(warn)
                 } else {
-                    Text("\(s.middle)").font(.caption2.bold()).monospacedDigit().foregroundStyle(gold)
+                    Text(DistanceText.bareShort(s.middle)).font(.caption2.bold()).monospacedDigit().foregroundStyle(gold)
                 }
             }
             .keylineTint(gold)
@@ -144,13 +144,13 @@ struct RoundLockScreenView: View {
                         }
                         if state.shotStarted == true, state.notice == nil || state.lastShot == nil {
                             Text("This shot so far").font(.caption2).foregroundStyle(cream.opacity(0.7))
-                            Text("\(state.shotSoFar ?? 0) yds").font(.headline.monospacedDigit()).foregroundStyle(cream)
+                            Text(DistanceText.text(state.shotSoFar ?? 0)).font(.headline.monospacedDigit()).foregroundStyle(cream)
                         } else if let l = state.lastShot {
                             Text("Last shot").font(.caption2).foregroundStyle(cream.opacity(0.7))
-                            Text("\(l) yds" + (state.lastToPin.map { " · \($0) to pin" } ?? ""))
+                            Text(DistanceText.text(l) + (state.lastToPin.map { " · \(DistanceText.bareShort($0)) to pin" } ?? ""))
                                 .font(.headline.monospacedDigit()).foregroundStyle(cream).lineLimit(1).minimumScaleFactor(0.7)
                         } else {
-                            Text("F \(state.front) · B \(state.back)").font(.caption.monospacedDigit()).foregroundStyle(cream.opacity(0.8))
+                            Text("F \(DistanceText.bareShort(state.front)) · B \(DistanceText.bareShort(state.back))").font(.caption.monospacedDigit()).foregroundStyle(cream.opacity(0.8))
                         }
                     }
                     Spacer(minLength: 4)
@@ -170,9 +170,9 @@ struct RoundLockScreenView: View {
         .padding(.vertical, 12)
     }
 
-    /// Yards under a mile, then miles with one decimal (same rule as the app).
-    static func distValue(_ y: Int) -> String { y < 1760 ? "\(y)" : String(format: "%.1f", Double(y) / 1760) }
-    static func distUnit(_ y: Int) -> String { y < 1760 ? "yds" : "mi" }
+    /// Yards up to 999, then miles with one decimal (same rule as the app).
+    static func distValue(_ y: Int) -> String { DistanceText.parts(y).value }
+    static func distUnit(_ y: Int) -> String { DistanceText.parts(y).short }
 
     /// Apple Watch Smart Stack: a short row of facts, readable at a glance on the wrist.
     private var small: some View {
@@ -184,14 +184,14 @@ struct RoundLockScreenView: View {
                 Text(state.toParText).font(.caption.bold()).monospacedDigit()
             }
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(state.middle)").font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                Text(Self.distValue(state.middle)).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(gold)
-                Text("yds").font(.caption2).foregroundStyle(cream.opacity(0.75))
+                Text(Self.distUnit(state.middle)).font(.caption2).foregroundStyle(cream.opacity(0.75))
             }
             if let mi = state.lightningMiles {
                 Text("Lightning \(mi) mi \(state.lightningDirection ?? "")").font(.caption2.bold()).foregroundStyle(warn)
             } else {
-                Text("F \(state.front) · B \(state.back)").font(.caption2).foregroundStyle(cream.opacity(0.75)).monospacedDigit()
+                Text("F \(DistanceText.bareShort(state.front)) · B \(DistanceText.bareShort(state.back))").font(.caption2).foregroundStyle(cream.opacity(0.75)).monospacedDigit()
             }
         }
         .foregroundStyle(cream)
@@ -200,8 +200,8 @@ struct RoundLockScreenView: View {
     }
 
     private var spoken: String {
-        var parts = ["Hole \(state.hole), par \(state.par)", "\(state.middle) yards to the middle of the green",
-                     "front \(state.front), back \(state.back)"]
+        var parts = ["Hole \(state.hole), par \(state.par)", "\(DistanceText.spoken(state.middle)) to the middle of the green",
+                     "front \(DistanceText.bare(state.front)), back \(DistanceText.bare(state.back))"]
         if state.holesScored > 0 { parts.append("\(state.toParText == "E" ? "even" : state.toParText) through \(state.holesScored)") }
         if let mi = state.lightningMiles { parts.append("Lightning \(mi) miles \(state.lightningDirection ?? ""), take shelter") }
         return parts.joined(separator: ". ")
@@ -212,9 +212,9 @@ struct FrontBackLine: View {
     let state: RoundState
     var body: some View {
         HStack {
-            Label { Text("Front \(state.front)") } icon: { Image(systemName: "arrow.down.to.line") }
+            Label { Text("Front \(DistanceText.bareShort(state.front))") } icon: { Image(systemName: "arrow.down.to.line") }
             Spacer()
-            Label { Text("Back \(state.back)") } icon: { Image(systemName: "arrow.up.to.line") }
+            Label { Text("Back \(DistanceText.bareShort(state.back))") } icon: { Image(systemName: "arrow.up.to.line") }
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(cream.opacity(0.8))

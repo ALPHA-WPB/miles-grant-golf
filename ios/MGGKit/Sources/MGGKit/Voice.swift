@@ -38,8 +38,8 @@ public enum Voice {
         /// "Hole 7: 142 to the middle, 130 to the front, 155 to the back. The pin is 147."
         /// From the tee it adds "From the white tee." so you know it isn't your GPS spot.
         public var spoken: String {
-            if middle >= 1760 {   // a mile or more away: just the distance, in miles
-                return "Hole \(hole): \(String(format: "%.1f", Double(pin ?? middle) / 1760)) miles to the green."
+            if DistanceText.isMiles(middle) {   // 1,000 yards or more away: just the distance, in miles
+                return "Hole \(hole): \(DistanceText.spoken(pin ?? middle)) to the green."
             }
             var s = "Hole \(hole): \(middle) to the middle, \(front) to the front, \(back) to the back."
             if let pin { s += " The pin is \(pin)." }
@@ -49,7 +49,7 @@ public enum Voice {
 
         /// Short version for the Siri card or a Watch screen: "142 · F 130 · B 155".
         public var short: String {
-            if middle >= 1760 { return DistanceText.text(pin ?? middle) }
+            if DistanceText.isMiles(middle) { return DistanceText.text(pin ?? middle) }
             return "\(pin ?? middle) · F \(front) · B \(back)"
         }
     }
@@ -158,13 +158,23 @@ public enum Voice {
     }
 }
 
-/// Distances as people say them (owner, 2026-12-13): yards under a mile, miles (one decimal) from a mile up.
+/// Distances everywhere, on screen and spoken (owner, 2026-12-20): whole yards up to 999, then miles with one
+/// decimal from 1,000 yards on. Same rule as the website and the Watch (`WatchDistance`).
 public enum DistanceText {
+    /// From this many yards on, a distance is given in miles.
+    public static let milesFrom = 1000
+    public static func isMiles(_ yards: Int) -> Bool { yards >= milesFrom }
     /// ("142", "yards", "yds") or ("3.4", "miles", "mi").
     public static func parts(_ yards: Int) -> (value: String, unit: String, short: String) {
-        if yards < 1760 { return ("\(yards)", "yards", "yds") }
+        if yards < milesFrom { return ("\(yards)", "yards", "yds") }
         return (String(format: "%.1f", Double(yards) / 1760), "miles", "mi")
     }
     /// "142 yds" or "3.4 mi".
     public static func text(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.short)" }
+    /// For the voice: "142 yards" or "3.4 miles".
+    public static func spoken(_ yards: Int) -> String { let p = parts(yards); return "\(p.value) \(p.unit)" }
+    /// Where yards go without a unit ("142 to the pin"): "142", or "3.4 miles" from 1,000 yards on.
+    public static func bare(_ yards: Int) -> String { isMiles(yards) ? spoken(yards) : "\(yards)" }
+    /// On screen where yards go without a unit: "142", or "3.4 mi".
+    public static func bareShort(_ yards: Int) -> String { isMiles(yards) ? text(yards) : "\(yards)" }
 }

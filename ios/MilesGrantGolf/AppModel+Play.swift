@@ -114,9 +114,8 @@ extension AppModel {
             }
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             shotNotice = ("✓ Shot \(list.count): \(Dist.text(yards)) · \(Dist.text(toPin ?? 0)) to pin", .now)
-            func said(_ y: Int) -> String { y < 1760 ? "\(y) yards" : String(format: "%.1f miles", Double(y) / 1760) }
             let next = clubSuggestion(at: here)
-            speak("Shot \(list.count), \(said(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(said(toPin ?? 0)) from the pin."
+            speak("Shot \(list.count), \(Dist.spoken(yards))." + (callout.map { " \($0)" } ?? "") + " You are \(Dist.spoken(toPin ?? 0)) from the pin."
                   + (next.map { " Suggested club: \($0.spokenName)." } ?? ""))
         } else {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()

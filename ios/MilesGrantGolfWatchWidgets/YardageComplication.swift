@@ -57,9 +57,9 @@ struct YardageComplicationView: View {
     @ViewBuilder private func yardage(_ s: ComplicationSnapshot) -> some View {
         switch family {
         case .accessoryInline:
-            Text("H\(s.hole) · \(s.middle) yds")
+            Text("H\(s.hole) · \(DistanceText.text(s.middle))")
         case .accessoryCorner:
-            Text("\(s.middle)").font(.title3.bold()).monospacedDigit()
+            Text(DistanceText.bareShort(s.middle)).font(.title3.bold()).monospacedDigit()
                 .widgetLabel { Text("Hole \(s.hole)") }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
@@ -67,8 +67,8 @@ struct YardageComplicationView: View {
                     Image(systemName: "flag.fill").foregroundStyle(gold)
                     Text("Hole \(s.hole) · Par \(s.par)").font(.headline)
                 }
-                Text("\(s.middle) yds").font(.title2.bold()).monospacedDigit().widgetAccentable()
-                Text("F \(s.front) · B \(s.back)\(s.live ? "" : " · from tee")")
+                Text(DistanceText.text(s.middle)).font(.title2.bold()).monospacedDigit().widgetAccentable()
+                Text("F \(DistanceText.bareShort(s.front)) · B \(DistanceText.bareShort(s.back))\(s.live ? "" : " · from tee")")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,7 +77,7 @@ struct YardageComplicationView: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: -2) {
                     Text("H\(s.hole)").font(.system(size: 11, weight: .semibold))
-                    Text("\(s.middle)").font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text(DistanceText.bareShort(s.middle)).font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
                         .minimumScaleFactor(0.6).widgetAccentable()
                 }
             }
@@ -107,7 +107,7 @@ struct YardageComplicationView: View {
 
     private var spoken: String {
         guard let s = entry.snapshot else { return "MG GOLF" }
-        return "Hole \(s.hole), \(s.middle) yards to the green"
+        return "Hole \(s.hole), \(DistanceText.spoken(s.middle)) to the green"
     }
 }
 
