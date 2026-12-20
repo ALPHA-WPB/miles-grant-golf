@@ -1,6 +1,6 @@
 import Foundation
 
-// Display rules for the Watch that are worth testing: distance units, the scrolling ticker, the 8-second return to
+// Display rules for the Watch that are worth testing: distance units, the scrolling ticker, the 6-second return to
 // the main screen, the score summary, and the sun-readability (contrast) of the colours over the grass background.
 
 // MARK: Distances
@@ -112,11 +112,11 @@ public struct TickerMotion: Equatable, Sendable {
 
 // MARK: Auto-return
 
-/// Any page or card other than the main screen goes back to the main screen after 8 seconds with no touch (a tap,
+/// Any page or card other than the main screen goes back to the main screen after 6 seconds with no touch (a tap,
 /// swipe or Crown turn restarts the count). The permission explainers are exempt, and the green view isn't a page
 /// (it's the main screen while the golfer is on the green).
 public struct AutoReturn: Equatable, Sendable {
-    public static let seconds = 8.0
+    public static let seconds = 6.0   // owner, 2026-12-20 (was 8)
     public private(set) var lastTouch: Date
 
     public init(now: Date) { lastTouch = now }

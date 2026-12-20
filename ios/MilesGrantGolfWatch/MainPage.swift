@@ -33,8 +33,18 @@ struct PlayScreen: View {
     var body: some View {
         VStack(spacing: 5) {
             HStack(alignment: .center, spacing: 5) {
-                PinDistance()
-                    .frame(maxWidth: .infinity)
+                // Tap the distance to open the map, full screen (owner, 2026-12-20).
+                Button {
+                    model.page = .map
+                    model.touch()
+                } label: {
+                    PinDistance()
+                        .frame(maxWidth: .infinity, minHeight: WatchTheme.minTap)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .accessibilityHint("Opens the map")
                 BallHereButton()
                     .frame(maxWidth: .infinity)
             }
@@ -126,18 +136,19 @@ struct BallHereButton: View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         Button { Task { await model.ballHereTapped() } } label: {
             TimelineView(.periodic(from: .now, by: 0.6)) { t in
-                // Every 0.6 s the ball flashes gold (before the swing) or blue (at the ball); the words stay put.
+                // Every 0.6 s the ball flashes gold, before the swing and at the ball (owner, 2026-12-20: no blue);
+                // the words stay put.
                 let flash = !reduceMotion && Int(t.date.timeIntervalSinceReferenceDate / 0.6) % 2 == 1
                 ZStack {
                     if flash {
-                        shape.fill(atBall ? WatchTheme.front : WatchTheme.gold)
+                        shape.fill(WatchTheme.gold)
                     } else {
                         shape.fill(Color.white)
                         GolfBallDimples().clipShape(shape)
                     }
                     Text(atBall ? "TAP AT\nBALL" : "TAP\nBEFORE\nSWING")
                         .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(Color(red: 0.04, green: 0.20, blue: 0.08))
+                        .foregroundStyle(Color(red: 0.03, green: 0.16, blue: 0.06))   // 7.5:1 on gold, 15.8:1 on white
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                         .minimumScaleFactor(0.5)

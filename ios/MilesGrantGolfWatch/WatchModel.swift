@@ -62,11 +62,11 @@ final class WatchModel {
     var mapStyle: WatchMapStyle = .drawing
     /// The vertical page on screen. Any page but the main one goes back to it after 8 s with no touch (A9).
     var page: WatchPage = .main { didSet { if page != oldValue { touch() } } }
-    /// Last tap, swipe or Crown turn anywhere (for the 8-second return to the main screen).
+    /// Last tap, swipe or Crown turn anywhere (for the 6-second return to the main screen).
     var autoReturn = AutoReturn(now: .now)
     /// The end-of-hole card's numbers as shown (saved as they are if the card times out).
     var cardDraft: CardDraft?
-    /// The plain-words screen before one of Apple's permission prompts (A12). Exempt from the 8-second return.
+    /// The plain-words screen before one of Apple's permission prompts (A12). Exempt from the 6-second return.
     var permissionScreen: WatchPermission?
     var permissionPlan: PermissionPlan?
     var permissionDone: CheckedContinuation<Void, Never>?
