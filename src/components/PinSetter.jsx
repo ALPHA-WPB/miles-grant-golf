@@ -106,7 +106,7 @@ export default function PinSetter({ hole, onSaved, onClose }) {
             <p style={{ fontSize: 13, color: "#c8d8cc", minHeight: 36 }}>
               {gpsError ? <span style={{ color: "#fca5a5" }}>{gpsError}</span>
                 : avg ? <>GPS fixes: {samples.length} · accuracy about ±{Math.round(avg.acc * 1.094)} yds
-                    {far != null && far > 60 && <><br /><span style={{ color: "#fca5a5" }}>You're {Math.round(far)} yds from hole {hole.number}'s green. Wrong hole?</span></>}</>
+                    {far != null && far > 60 && <><br /><span style={{ color: "#fca5a5" }}>You're {far >= 1000 ? `${(far / 1760).toFixed(1)} mi` : `${Math.round(far)} yds`} from hole {hole.number}'s green. Wrong hole?</span></>}</>
                 : "Waiting for GPS…"}
             </p>
             <div style={{ display: "flex", gap: 8, marginTop: 6 }}>

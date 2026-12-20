@@ -323,20 +323,20 @@ public struct ShotCallout: Equatable, Sendable {
     /// "Drive, 247 yards" / "Shot 2, 162 yards".
     public var title: String {
         let what = isDrive ? "Drive" : "Shot \(shotNumber)"
-        return shotYards.map { "\(what), \($0) yards" } ?? what
+        return shotYards.map { "\(what), \(DistanceText.spoken($0))" } ?? what
     }
 
     /// Short on-screen title: "Drive 247" / "Shot 2 · 162".
     public var shortTitle: String {
         let what = isDrive ? "Drive" : "Shot \(shotNumber)"
-        return shotYards.map { isDrive ? "\(what) \($0)" : "\(what) · \($0)" } ?? what
+        return shotYards.map { isDrive ? "\(what) \(DistanceText.bareShort($0))" : "\(what) · \(DistanceText.bareShort($0))" } ?? what
     }
 
     /// The whole thing, spoken.
     public var spoken: String {
-        var s = "\(title). \(toPin) to the pin"
-        if playsLike != toPin { s += ", plays \(playsLike)" }
-        s += ". Front \(front), back \(back)."
+        var s = "\(title). \(DistanceText.bare(toPin)) to the pin"
+        if playsLike != toPin { s += ", plays \(DistanceText.bare(playsLike))" }
+        s += ". Front \(DistanceText.bare(front)), back \(DistanceText.bare(back))."
         if FeatureFlags.clubSelection, let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
         return s
     }

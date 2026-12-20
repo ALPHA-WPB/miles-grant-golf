@@ -169,7 +169,7 @@ struct SimplePlayScreen: View {
             guard let here = model.gps, let yards = model.yardsToPin, yards > 5 else { continue }
             if let s = still, Geo.yards(s.spot, here) < 4 {
                 if Date().timeIntervalSince(s.since) >= 8, lastSpoken.map({ Geo.yards($0, here) >= 15 }) ?? true {
-                    model.speak("\(yards) yards to the pin.")
+                    model.speak("\(Dist.spoken(yards)) to the pin.")
                     lastSpoken = here
                 }
             } else {

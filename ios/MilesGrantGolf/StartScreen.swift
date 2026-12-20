@@ -26,7 +26,7 @@ struct StartScreen: View {
                             Text("Hole \(hole.number)").font(.system(size: 28, weight: .black)).foregroundStyle(MG.cream)
                             Text("Par \(hole.par) · \(hole.tee(model.tee).yards) yds").font(.system(size: 18, weight: .semibold)).foregroundStyle(MG.mist)
                             if near.best != nil, let y = pinYards, y <= 1000 {
-                                Text("\(y) yds to the pin").font(.system(size: 18, weight: .heavy)).foregroundStyle(MG.gold)
+                                Text("\(Dist.text(y)) to the pin").font(.system(size: 18, weight: .heavy)).foregroundStyle(MG.gold)
                             }
                         }
                         Spacer(minLength: 0)

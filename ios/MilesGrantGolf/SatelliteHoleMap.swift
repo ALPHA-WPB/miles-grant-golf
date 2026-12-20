@@ -186,7 +186,7 @@ struct SatelliteHoleMap: UIViewRepresentable {
                 let l = MKPolyline(coordinates: [s.from.cl, s.to.cl], count: 2)
                 l.title = "shot"
                 map.addOverlay(l)
-                let a = MKPointAnnotation(); a.coordinate = Self.mid(s.from, s.to); a.title = "\(s.yards)"; a.subtitle = "shot"
+                let a = MKPointAnnotation(); a.coordinate = Self.mid(s.from, s.to); a.title = DistanceText.bareShort(s.yards); a.subtitle = "shot"
                 map.addAnnotation(a)
             }
             if let from = p.shotFrom, let me = p.me {
@@ -211,7 +211,7 @@ struct SatelliteHoleMap: UIViewRepresentable {
                 map.addOverlays([a, b])
                 let mark = MKPointAnnotation()
                 mark.coordinate = r
-                mark.title = "\(Int(Geo.yards(start, pt).rounded())) · \(Int(Geo.yards(pt, hole.green).rounded())) to pin"
+                mark.title = "\(DistanceText.bareShort(Int(Geo.yards(start, pt).rounded()))) · \(DistanceText.bareShort(Int(Geo.yards(pt, hole.green).rounded()))) to pin"
                 mark.subtitle = "range"
                 map.addAnnotation(mark)
             }

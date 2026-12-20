@@ -41,7 +41,7 @@ struct MapPage: View {
                         .glassCapsule()
                         .padding(.top, 2)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(d.toTarget.map { "\($0) yards to target, " } ?? "")\(d.toPin) from target to pin")
+                        .accessibilityLabel("\(d.toTarget.map { "\(WatchDistance(yards: Double($0)).spoken) to target, " } ?? "")\(DistanceText.bare(d.toPin)) from target to pin")
                         Spacer()
                     }
                     .scenePadding(.horizontal)
