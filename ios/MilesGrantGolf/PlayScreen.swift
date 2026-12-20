@@ -216,7 +216,7 @@ struct PlayScreen: View {
         // Club tracking is off by default; ask once, after the tour question has been answered.
         .task {
             let d = UserDefaults.standard
-            guard !d.bool(forKey: "clubAsked") else { return }
+            guard FeatureFlags.clubSelection, !d.bool(forKey: "clubAsked") else { return }
             try? await Task.sleep(for: .seconds(4))
             while Tour.shouldAsk && !Task.isCancelled { try? await Task.sleep(for: .seconds(2)) }
             if !Task.isCancelled && !d.bool(forKey: "clubAsked") { askClubs = true }
@@ -922,7 +922,7 @@ struct TempButton: View {
     }
 }
 
-/// Distances: yards up to 0.999 mile, then miles with one decimal ("1.4 mi").
+/// Distances: whole yards up to 999, then miles with one decimal ("1.4 mi").
 typealias Dist = DistanceText
 
 /// Compass heading for the wind arrow (true north when available).
@@ -1151,8 +1151,8 @@ struct PlaysLikeDetail: View {
     let p: PlaysLike
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Plays like \(p.yards)").font(.headline).foregroundStyle(MG.gold)
-            Text("\(p.actualYards) yds actual").font(.subheadline).foregroundStyle(.secondary)
+            Text("Plays like \(Dist.bareShort(p.yards))").font(.headline).foregroundStyle(MG.gold)
+            Text("\(Dist.text(p.actualYards)) actual").font(.subheadline).foregroundStyle(.secondary)
             ForEach(p.breakdown + (p.aimHint.map { [$0] } ?? []), id: \.self) { Text($0).font(.body) }
             Text("Counts slope, wind and temperature.").font(.caption).foregroundStyle(.secondary)
         }

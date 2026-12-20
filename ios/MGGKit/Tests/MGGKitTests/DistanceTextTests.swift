@@ -29,3 +29,14 @@ import Testing
                            front: 128, back: 152, club: nil)
     #expect(near.spoken.hasPrefix("Shot 2, 162 yards. 140 to the pin, plays 146. Front 128, back 152."))
 }
+
+@Test func voiceNeverSaysFourDigitYards() {
+    // Middle under 1,000 but the back over it: each number follows the rule on its own.
+    let y = Voice.Yardage(hole: 5, front: 980, middle: 995, back: 1010)
+    #expect(y.spoken.hasPrefix("Hole 5: 995 to the middle, 980 to the front, 0.6 miles to the back."))
+    #expect(y.short == "995 · F 980 · B 0.6 mi")
+    for yards in [1000, 1759, 1760, 36_731] {
+        #expect(!DistanceText.spoken(yards).contains("yard"))
+        #expect(DistanceText.text(yards).hasSuffix(" mi"))
+    }
+}

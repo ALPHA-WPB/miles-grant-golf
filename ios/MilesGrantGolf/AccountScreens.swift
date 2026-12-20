@@ -273,7 +273,7 @@ struct RoundDetailView: View {
                 let putts = round.holes.compactMap(\.putts)
                 if !putts.isEmpty { LabeledContent("Putts", value: "\(putts.reduce(0, +))") }
                 let shots = round.holes.flatMap { $0.shots ?? [] }
-                if let long = shots.map(\.yards).max(), long > 0 { LabeledContent("Longest measured shot", value: "\(long) yds") }
+                if let long = shots.map(\.yards).max(), long > 0 { LabeledContent("Longest measured shot", value: DistanceText.text(long)) }
             }
             .listRowBackground(MG.panel)
             Section("Hole by hole") {

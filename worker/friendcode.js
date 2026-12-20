@@ -74,7 +74,8 @@ h1{color:#efd099;font-size:30px}a.b{display:block;max-width:360px;margin:14px au
 p{font-size:18px;line-height:1.5}</style></head><body>
 <h1>MG GOLF</h1><p>${id ? `${name} invited you to be golf friends.` : "This invite link isn't valid."}</p>
 ${id ? `<a class="b" href="mggolf://friend/${safe}">Open in the MG GOLF app</a>
-<p>Don't have the app yet? Ask ${name} for the TestFlight invite, then open this link again.</p>` : ''}
+<a class="b" style="background:transparent;color:#efd099;border:2px solid #efd099" href="${SITE}/?friend=${safe}">Add on the website</a>
+<p>Don't have the app yet? Use the website button above, or ask ${name} for the TestFlight invite.</p>` : ''}
 <p style="font-size:13px;color:#7a9e84">Unofficial app. Not affiliated with Miles Grant Country Club.</p></body></html>`;
   return new Response(body, { status: id ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }

@@ -231,6 +231,11 @@ public struct PlayStateMachine: Sendable {
         if case .atBall = screen { screen = .moving }
     }
 
+    /// The full-screen shot result's Done: back to the main screen (the spot stays the next shot's start).
+    public mutating func dismissAtBall() {
+        if case .atBall = screen { screen = .moving }
+    }
+
     /// At ball tapped: show the result. The spot becomes the next shot's start.
     public mutating func atBall(_ callout: ShotCallout, at c: Coordinate, now: Date) {
         screen = .atBall(callout)
@@ -332,7 +337,7 @@ public struct ShotCallout: Equatable, Sendable {
         var s = "\(title). \(DistanceText.bare(toPin)) to the pin"
         if playsLike != toPin { s += ", plays \(DistanceText.bare(playsLike))" }
         s += ". Front \(DistanceText.bare(front)), back \(DistanceText.bare(back))."
-        if let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
+        if FeatureFlags.clubSelection, let club { s += " \(club.spokenName.prefix(1).uppercased() + club.spokenName.dropFirst())." }
         return s
     }
 }

@@ -29,12 +29,19 @@ final class AppModel {
 
     var course = Course.bundled()
     var user: User?
-    var currentHole = 1 {
+    var currentHole = AppModel.debugStartHole {
         didSet {
             watch.phoneHole(currentHole); pushToWatch(); refreshLiveActivity()
             if currentHole != oldValue { usageHoleChanged(); diagnostics.holeChanged(from: oldValue) }
         }
     }
+    /// Simulator checks only: `-MGGHole 18` opens Play on that hole, so the unattended graphics loop can take
+    /// screenshots of any hole with simctl (it cannot tap). Always hole 1 in a release build.
+    #if DEBUG
+    static var debugStartHole: Int { max(1, min(18, UserDefaults.standard.integer(forKey: "MGGHole"))) }
+    #else
+    static let debugStartHole = 1
+    #endif
     var tee: TeeKind = TeeKind(rawValue: UserDefaults.standard.string(forKey: "tee") ?? "") ?? .mens {
         didSet { UserDefaults.standard.set(tee.rawValue, forKey: "tee"); pushToWatch() }
     }

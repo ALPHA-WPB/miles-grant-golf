@@ -41,8 +41,9 @@ public enum Voice {
             if DistanceText.isMiles(middle) {   // 1,000 yards or more away: just the distance, in miles
                 return "Hole \(hole): \(DistanceText.spoken(pin ?? middle)) to the green."
             }
-            var s = "Hole \(hole): \(middle) to the middle, \(front) to the front, \(back) to the back."
-            if let pin { s += " The pin is \(pin)." }
+            let b = DistanceText.bare
+            var s = "Hole \(hole): \(b(middle)) to the middle, \(b(front)) to the front, \(b(back)) to the back."
+            if let pin { s += " The pin is \(b(pin))." }
             if let fromTee { s += " From the \(fromTee.label.lowercased()) tee." }
             return s
         }
@@ -50,7 +51,8 @@ public enum Voice {
         /// Short version for the Siri card or a Watch screen: "142 · F 130 · B 155".
         public var short: String {
             if DistanceText.isMiles(middle) { return DistanceText.text(pin ?? middle) }
-            return "\(pin ?? middle) · F \(front) · B \(back)"
+            let b = DistanceText.bareShort
+            return "\(b(pin ?? middle)) · F \(b(front)) · B \(b(back))"
         }
     }
 
