@@ -2,7 +2,7 @@ import SwiftUI
 import MGGKit
 
 /// End-of-hole card: "5 on Hole 7?" with − / + and Save. Says what was counted ("3 shots + 2 putts"). Left alone
-/// for 8 seconds it saves what it shows and the main screen says "Hole 7: 5 saved" (A9).
+/// for 6 seconds it saves what it shows and the main screen says "Hole 7: 5 saved" (A9).
 struct HoleCardView: View {
     @Environment(WatchModel.self) private var model
     @Environment(\.dismiss) private var dismiss

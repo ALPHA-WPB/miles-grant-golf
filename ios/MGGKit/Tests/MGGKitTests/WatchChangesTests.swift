@@ -79,15 +79,16 @@ private func toward(_ c: Coordinate, _ to: Coordinate, _ yards: Double) -> Coord
 }
 
 @Suite struct AutoReturnTests {
-    @Test func backToMainAfterEightQuietSeconds() {
+    @Test func backToMainAfterSixQuietSeconds() {
         var a = AutoReturn(now: t0)
-        #expect(!a.isDue(at: t0 + 7.9, onMain: false))
-        #expect(a.isDue(at: t0 + 8, onMain: false))
+        #expect(AutoReturn.seconds == 6)
+        #expect(!a.isDue(at: t0 + 5.9, onMain: false))
+        #expect(a.isDue(at: t0 + 6, onMain: false))
         #expect(!a.isDue(at: t0 + 30, onMain: true))               // already there
         #expect(!a.isDue(at: t0 + 30, onMain: false, exempt: true)) // permission explainers
         a.touch(at: t0 + 6)                                         // a tap, swipe or Crown turn restarts it
-        #expect(!a.isDue(at: t0 + 13, onMain: false))
-        #expect(a.isDue(at: t0 + 14, onMain: false))
+        #expect(!a.isDue(at: t0 + 11.9, onMain: false))
+        #expect(a.isDue(at: t0 + 12, onMain: false))
         a.touch(at: t0 + 1)                                         // an older touch never moves it back
         #expect(a.lastTouch == t0 + 6)
     }

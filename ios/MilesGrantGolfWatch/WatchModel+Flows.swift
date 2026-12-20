@@ -6,10 +6,10 @@ import AVFoundation
 import UserNotifications
 import MGGKit
 
-// MARK: 8-second return to the main screen (A9)
+// MARK: 6-second return to the main screen (A9)
 
 extension WatchModel {
-    /// A tap, swipe or Crown turn somewhere: the 8 seconds start over.
+    /// A tap, swipe or Crown turn somewhere: the 6 seconds start over.
     func touch() { autoReturn.touch(at: .now) }
 
     /// A row in the hole picker: go to that hole (tells the iPhone, like the Round page's arrows) and close the list.

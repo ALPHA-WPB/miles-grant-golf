@@ -3,7 +3,7 @@ import MGGKit
 
 /// Four pages: Main, Scorecard, Map, Round. Every page is reached by tapping a labeled button (the Digital Crown and
 /// vertical swipes still work, as shortcuts only), and every page opened from a button has a big Back button. Any page
-/// but the main one returns to it after 8 seconds with no touch. Lightning shows over every page; the scoring card comes
+/// but the main one returns to it after 6 seconds with no touch. Lightning shows over every page; the scoring card comes
 /// up over everything when a hole is finished; the permission explainers come up before Apple's prompts.
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
@@ -39,7 +39,7 @@ struct WatchRootView: View {
             PermissionExplainer(permission: p).background { GrassBackground() }.interactiveDismissDisabled()
         }
         .background { GrassBackground() }
-        // Any tap or swipe restarts the 8-second return (the Crown is counted where it's used).
+        // Any tap or swipe restarts the 6-second return (the Crown is counted where it's used).
         .simultaneousGesture(TapGesture().onEnded { model.touch(); model.voice.noteInteraction() })
         .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in model.touch() })
     }
@@ -104,7 +104,7 @@ private func label(_ text: String) -> some View {
 
 /// All 18 holes, opened by tapping "Hole N · Par N" on the main screen: big rows ("Hole 7 · Par 4 · 385 yd" from the
 /// golfer's tee), the current hole highlighted and scrolled into view. Scroll with a finger or the Digital Crown; a
-/// tap jumps to that hole (and tells the iPhone) and closes. Back closes without changing; so does the 8-second return.
+/// tap jumps to that hole (and tells the iPhone) and closes. Back closes without changing; so does the 6-second return.
 struct HolePicker: View {
     @Environment(WatchModel.self) private var model
 
@@ -122,7 +122,7 @@ struct HolePicker: View {
                 .scenePadding(.horizontal)
             }
             .onAppear { proxy.scrollTo(current, anchor: .center) }
-            // Scrolling (finger or Crown) counts as a touch for the 8-second return.
+            // Scrolling (finger or Crown) counts as a touch for the 6-second return.
             .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, _ in model.touch() }
         }
         .containerBackground(for: .navigation) { GrassBackground() }
@@ -309,7 +309,7 @@ struct ToastBanner: View {
 
 /// Before each of Apple's permission prompts, the first time a round starts (A12): large plain words and one button,
 /// "Continue", that always goes straight on to Apple's prompt. No way to skip it; the golfer answers in Apple's
-/// prompt. Exempt from the 8-second return.
+/// prompt. Exempt from the 6-second return.
 struct PermissionExplainer: View {
     @Environment(WatchModel.self) private var model
     let permission: WatchPermission

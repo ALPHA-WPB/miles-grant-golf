@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T02:40:00Z",
+  "updated": "2026-12-20T17:20:00Z",
   "branch": "main",
   "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
   "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
@@ -119,9 +119,9 @@
     }
   },
   "tests": {
-    "passed": 232,
+    "passed": 235,
     "failed": 0,
-    "at": "2026-12-20T02:10:00Z"
+    "at": "2026-12-20T17:00:00Z"
   },
   "xcode": "26.6",
   "minimumOS": {
@@ -131,6 +131,10 @@
   "testflight": "Build 202612141736 (0.6) uploaded 2026-12-14, VALID and in beta testing (internal group): iPhone 0.6 + Watch hole picker and British voice",
   "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
   "log": [
+    {
+      "at": "2026-12-20T17:20:00Z",
+      "text": "Watch final pre-launch: tap pin distance opens the map, 6-second return, gold Tap at ball flash."
+    },
     {
       "at": "2026-12-20T02:40:00Z",
       "text": "TestFlight 202612200202 VALID and in internal testing: Watch list 4 (full-screen maps, instant Tap before swing, weak-GPS warning) + Tap at ball full-screen result + club selection off."
@@ -353,7 +357,8 @@
     "Tap before swing under trees or right after opening the app: the button flips at once; the shot distance should still be right (it improves over the next few seconds).",
     "Weak-GPS: under heavy trees the small icon in the distance box turns amber with one wrist tap and 'Weak GPS, wait a moment', once, and goes grey again in the open.",
     "Maps: 2D, Satellite and 3D fill the whole screen; Back and the style button float at the bottom.",
-    "Tap before swing, hit a short shot, Tap at ball: the whole screen shows the shot's yards (and says it); Done goes back."
+    "Tap before swing, hit a short shot, Tap at ball: the whole screen shows the shot's yards (and says it); Done goes back.",
+    "Tap the big pin distance: the map opens full screen; leave it alone and it returns after 6 s."
   ],
   "watch3DMemory": {
     "device": "Apple Watch SE 3 (40mm) simulator, watchOS 27.2",
@@ -560,5 +565,14 @@
       "Club selection off for now, behind one switch: MGGKit FeatureFlags.clubSelection = false. Watch: no 'Next: club' pill and no club in the voice. iPhone: no club picker after a shot (even if Club tracking was on), no 'Track your clubs?' question, Club tracking switch hidden on Me. Shots save with no club. The iPhone's read-only club suggestion is unchanged. Set the flag to true to bring it all back."
     ],
     "testflight": "202612200202 (VALID, in internal testing)"
+  },
+  "watchFixes2026-12-20": {
+    "from": "Owner's final pre-launch recode 2026-12-20 16:39 UTC",
+    "done": [
+      "Tapping the pin-distance box on the main screen opens the Map page, full screen (whole box is the target, at least 44 pt).",
+      "Every page and card goes back to the main screen after 6 s with no touch (was 8 s). Same exceptions: the main screen itself (including the green view), permission explainers; the score card still saves when it times out.",
+      "The Tap at ball button now flashes gold like Tap before swing (no blue); its text is darker green, 7.5:1 on gold and 15.8:1 on white."
+    ],
+    "testflight": "Not uploaded from this branch: the iPhone thread makes the one final archive from main."
   }
 }
