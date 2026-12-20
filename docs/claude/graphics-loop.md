@@ -64,7 +64,7 @@ the whole-green orbit, reverse back to the tee, Stop button, flag/pin outline, s
       collar, tee box), crisp edges between surfaces, cart paths.
 - [~] 3. (Already the 1 m LiDAR grid at 1-1.3 m mesh near the hole; 0.76 m would barely show.) Terrain: full 0.76 m LiDAR near the current hole, level of detail further out. True scale.
 - [~] 4. (Rake lines and a shaded lip in the ground picture.) Bunkers: proper lips, sand texture, rake lines.
-- [~] 5. (Rounder 80-face leaf masses, lighter, about 40% more leaf cards on near trees.) Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
+- [~] 5. (Rounder 80-face leaf masses, lighter, about 40% more leaf cards on near trees. 2026-12-20: bark normal maps on palm and broadleaf trunks, 64x512 and 64x256, about 0.2 MB.) Trees: more species, detailed palm fronds and leaflets, bark, normal maps, varied sizes from course.json.
 - [~] 6. (Done: real sun from the time of day, cloud sky dome that turns with the camera. Ambient occlusion tried 2026-12-13 and dropped: strong settings speckle the house roofs at this scene depth, clean settings show no visible change.) Lighting and sky: sun from the real time of day at the course, soft shadows, ambient occlusion, sky dome
       with clouds, light distance haze.
 - [~] 7. (Cup at true size with a white liner, mowing passes on the greens, rippling flag.) Greens: fringe, a real cup, the flag's shadow, subtle sheen.
