@@ -23,6 +23,8 @@ struct PlayScreen: View {
     @State private var focusTask: Task<Void, Never>?
     @State private var showPicker = false
     @State private var showForecast = false
+    /// The wind button opens a compass overlay (owner, change list 12), not the forecast.
+    @State private var showWindCompass = false
     /// Where the tour's demo tap landed on the 3D hole (screen points), for the pulsing tap ring.
     @State private var tourTap: CGPoint?
     /// The tour's pin step shows the "Pin moved?" button even off the green, so it can point at it.
@@ -190,9 +192,15 @@ struct PlayScreen: View {
                     .transition(.opacity)
                     .zIndex(9)
             }
+            if showWindCompass, let w = model.weather {
+                WindCompassOverlay(weather: w, heading: compass.heading) { showWindCompass = false }
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    .zIndex(9)
+            }
         }
         .animation(.snappy, value: model.holePrompt)
         .animation(.snappy, value: showPicker)
+        .animation(.easeInOut(duration: 0.25), value: showWindCompass)
         .animation(.snappy, value: model.shotFlash)
         .sheet(isPresented: $showPinSetter) { PinSetterView() }
         .sheet(isPresented: $showRadar) { RadarSheet() }
@@ -678,8 +686,9 @@ struct PlayScreen: View {
                     Image(systemName: "location.north.fill").font(.system(size: 13))
                         .rotationEffect(.degrees(wind.arrowDegrees(heading: heading)))
                         .animation(.easeOut(duration: 0.25), value: heading)
-                        .foregroundStyle(MG.blue))) { showForecast = true }
+                        .foregroundStyle(MG.blue))) { if model.weather != nil { showWindCompass = true } else { showForecast = true } }
                     .accessibilityLabel("Wind \(Int(wind.mph.rounded())) miles per hour")
+                    .accessibilityHint("Shows the wind compass")
                     .tourTarget("wind")
             }
             if let w = model.weather {
@@ -1343,5 +1352,37 @@ struct FlyStopButton: View {
         .tapSound(.click)
         .accessibilityLabel("Stop the flyby")
         .accessibilityHint("Goes to the whole hole")
+    }
+}
+
+/// The wind compass over the hole (owner, change list 12): the Weather tab's dial that turns with the phone, big in the
+/// middle of the screen. Tap anywhere to close; it closes by itself after 5 seconds.
+struct WindCompassOverlay: View {
+    let weather: CourseWeather
+    let heading: Double?
+    var onClose: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45).ignoresSafeArea()
+            VStack(spacing: 12) {
+                WindDial(mph: weather.windMph, gust: weather.gustMph, from: weather.windFrom, heading: heading)
+                    .frame(width: 150, height: 150)   // the dial is drawn for 150 pt
+                    .scaleEffect(260 / 150)
+                    .frame(width: 260, height: 260)
+                Text("Wind from the \(LightningRule.cardinal(weather.windFrom))").font(.system(size: 17, weight: .heavy)).foregroundStyle(MG.cream)
+                Text("Tap to close").font(.system(size: 13, weight: .semibold)).foregroundStyle(MG.mist)
+            }
+            .padding(24)
+            .mgPanel(radius: 28, border: MG.gold)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { onClose() }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: "Close") { onClose() }
+        .task {
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { onClose() }
+        }
     }
 }

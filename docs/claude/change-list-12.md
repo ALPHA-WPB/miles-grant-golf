@@ -13,3 +13,10 @@ TestFlight builds are fine (standing rule). Do **not** submit 1.1 to App Review 
    VoiceOver label unchanged.
 
 Held, not in this list: new app icon, Watch weather map.
+
+## Added 2026-12-22 11:34 PM ET (same 1.1 batch)
+
+4. **Wind button on Play (top right) opens a wind compass overlay**, not the 6-hour forecast and not the Weather tab:
+   the Weather tab's dial that turns with the phone, big in the middle. Tap anywhere to close; closes by itself after
+   5 s. (`WindCompassOverlay` in PlayScreen.swift.) Temperature and Rain buttons still open the forecast.
+5. **Weather tab: last rain / last 24 h / last 7 days moved up** from the bottom to right under the temperature + compass card.
