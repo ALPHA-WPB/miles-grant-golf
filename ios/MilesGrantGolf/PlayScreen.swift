@@ -51,9 +51,9 @@ struct PlayScreen: View {
         if slopeOn3D { return slopeOn || (slopeAuto && onGreen) }
         return slopeOn || (slopeAuto && (model.yardsToPin ?? 999) <= 40)
     }
-    /// Hole 1 trial (owner's P8): in the 3D view the slope is painted on the green itself, and comes on by itself
-    /// once you're standing on the green. Holes 2-18 keep the card until the trial is approved.
-    private var slopeOn3D: Bool { is3D && model.currentHole == 1 }
+    /// In the 3D view the slope is painted on the green itself, and comes on by itself once you're standing on the
+    /// green. Hole 1 trial (owner's P8), on all 18 holes from change list 12 (owner, 2026-12-22).
+    private var slopeOn3D: Bool { is3D }
     /// Slope painted on the 3D green: the full-screen view.
     private var slopeFullScreen: Bool { slopeOn3D && slopeShown && slopeReady }
     /// The fly-through plays on a clean screen: every panel and the tab bar go away, with only the stop button

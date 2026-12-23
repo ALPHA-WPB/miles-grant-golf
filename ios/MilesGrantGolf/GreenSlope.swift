@@ -111,7 +111,7 @@ struct SlopeMap: Sendable {
     }
 }
 
-/// The colour key for the slope painted on the 3D green (hole 1 trial): the same fixed bands as the card.
+/// The colour key for the slope painted on the 3D green (all 18 holes): the same fixed bands as the card.
 struct SlopeLegend: View {
     var onClose: () -> Void
     var body: some View {

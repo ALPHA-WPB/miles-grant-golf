@@ -794,7 +794,7 @@ final class Hole3DController {
         scene?.rootNode.childNode(withName: "measure", recursively: false)?.removeFromParentNode()
     }
 
-    // MARK: Green slope on the 3D green (hole 1 trial, owner's P8)
+    // MARK: Green slope on the 3D green (owner's P8; all 18 holes from change list 12)
 
     /// The green that has its slope painted on right now (nil: none).
     private(set) var slopeCenter: Coordinate?
