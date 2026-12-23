@@ -513,6 +513,8 @@ final class AppModel {
         holeComplete = false
         shotFrom = nil
         unsyncedHoles = []
+        // A finished Back 9 round no longer limits the hole arrows to 10-18 (owner, 2026-12-23).
+        roundType = .all18
         saveRound()
         pushToWatch()
     }
