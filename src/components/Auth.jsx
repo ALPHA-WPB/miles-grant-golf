@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import './openingScene.js';
 import { ICONS, WORDS } from './WeatherPanel';
 import { pageActive, onPageHidden } from '../lib/sounds';
+import { APP_STORE_URL, offerApp, chooseWebsite } from '../lib/getApp';
 
 // MG GOLF opening screen (same design as the iPhone app): course photo with the pond, fountain, ripples,
 // birds and drifting clouds; cup sound on open, driver sound on sign-in; Sound on/off pill.
@@ -35,6 +36,10 @@ const css = `
   .mg-google { background: #fff; color: #242424; }
   .mg-apple { background: #171a16; color: #fff; border-color: #ffffff69 !important; }
   .mg-second { background: #1d251ac9; color: #fcf8ef; border-color: #eae2cc66 !important; }
+  .mg-store { display: grid; place-content: center; min-height: 3.5rem; border-radius: .55rem; background: #efd099; color: #1a1f14;
+    font-size: 1.05rem; font-weight: 800; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .mg-store:focus-visible { outline: 2px solid #efd099; outline-offset: 3px; }
+  .mg-actions > .mg-link { font-size: .9rem; }
   .mg-gold { background: #efd099; color: #1a1f14; }
   .mg-link { background: none; border: none; color: #ede6d5; font-size: .8rem; text-decoration: underline; text-underline-offset: .17em; padding: .35rem; }
   .mg-provider { position: absolute; width: 1.14rem; height: 1.14rem; left: .9rem; top: 50%; transform: translateY(-50%); }
@@ -231,6 +236,7 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState(false);
   const [contact, setContact] = useState(false);
+  const [getApp, setGetApp] = useState(() => !revisit && offerApp());   // iPhone: the App Store app first
   const [sound, setSound] = useState(soundPref);
   const [blocked, setBlocked] = useState(false);
   const canvasRef = useRef(null);
@@ -306,6 +312,12 @@ export default function Auth({ onGuest, onShowInstructions, revisit, signedInAs,
             <button className="mg-second" type="button" onClick={() => signedInAs ? authService.signOut() : onGuestSignIn()}>
               {signedInAs ? 'Sign out' : 'Sign in'}
             </button>
+          </div>
+        ) : getApp ? (
+          <div className="mg-actions">
+            <p className="mg-status">Free for iPhone and Apple Watch</p>
+            <a className="mg-store" href={APP_STORE_URL}>Get MG GOLF on the App Store</a>
+            <button className="mg-link" type="button" onClick={() => { chooseWebsite(); setGetApp(false); }}>Continue on the website</button>
           </div>
         ) : email ? (
           <EmailSignIn onBack={() => setEmail(false)} playDriver={playDriver} onDone={() => window.location.replace('/')} />
