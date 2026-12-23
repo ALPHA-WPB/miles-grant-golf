@@ -193,6 +193,10 @@ export async function sendPlain(env, devices, { title, body, collapseId }) {
           ...(collapseId ? { 'apns-collapse-id': collapseId } : {}), 'content-type': 'application/json' },
         body: JSON.stringify({ aps: { alert: { title, body }, sound: 'default' } }),
       });
+      let reason = '';
+      if (res.status !== 200) { try { reason = (await res.json()).reason || ''; } catch { /* no body */ } }
+      // Apple's answer, so a test push can be checked in the logs (never the device token).
+      console.log('push: plain', d.env, res.status, reason, 'apns-id', res.headers.get('apns-id') || '-');
       if (res.status === 200) sent++;
       else if (res.status === 410) await env.DB.prepare(`DELETE FROM push_devices WHERE token = ?`).bind(d.token).run();
     } catch (e) { console.warn('push: plain send failed', e.message); }
