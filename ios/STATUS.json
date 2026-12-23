@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-20T17:20:00Z",
+  "updated": "2026-12-23T02:28:00Z",
   "branch": "main",
-  "phase": "Change lists 4 and 5 are in TestFlight (build 202612132352); back to the graphics loop",
-  "summary": "All of change list 4 (13 items) and change list 5 are in TestFlight build 202612132352 (VALID, in internal testing), with the motion purpose string restored and every Play strip button (including Simple and Slope) visible on small and large iPhones. The graphics loop has started again.",
+  "phase": "MG GOLF 1.0 is live on the App Store (US and Canada)",
+  "summary": "Version 1.0 (build 202612201707, iPhone + Apple Watch) was approved and is live on the App Store in the United States and Canada. The listing, screenshots, club brochure and flyer are done. The server for lightning push alerts is on and Apple accepts its messages; a test on a real iPhone is still being confirmed.",
   "milestones": [
     {
       "title": "Original iPhone + Watch app (Nov 30 to Dec 10 plan)",
@@ -71,31 +71,50 @@
     },
     {
       "title": "Lightning push alerts when the app is closed",
-      "state": "blocked",
-      "note": "server code is live; needs an APNs key (docs/apns.md)"
+      "state": "doing",
+      "note": "push key and server secrets set Dec 22; Apple accepted a test push; waiting to see it arrive on an iPhone. No app update needed"
     },
     {
       "title": "App Store listing and public privacy page",
-      "state": "todo"
+      "state": "done",
+      "note": "listing, screenshots and privacy page are live with 1.0"
     },
     {
       "title": "iPhone recode 2 (Dec 13 list, parts A to E)",
       "state": "done",
-      "note": "merged (PRs 21, 22); all MGGKit tests pass; build 202612130254 exported, upload waits for approval"
+      "note": "merged (PRs 21, 22)"
     },
     {
       "title": "Watch changes A1-A12 (Dec 13 test feedback)",
       "state": "done",
       "note": "pin distance, Ball here, ticker, grass + glass, big labeled buttons and Back, simple scorecard, 8 s auto-return, map markers, NAIP aerial photos, permission explainers, swing-only microphone; MGGKit 197 tests"
-    }
-  ],
-  "blockers": [
+    },
     {
-      "title": "APNs key for push lightning alerts (docs/apns.md)",
-      "needs": "Richard",
-      "since": "2026-12-01T12:00:00Z"
+      "title": "iPhone change lists 3 to 10 (versions up to 0.9.1)",
+      "state": "done",
+      "note": "fly-throughs, green slope, friends by code, tee boxes, cart bridge, club suggestions, miles past 999 yards"
+    },
+    {
+      "title": "Website Play screen, menus and buttons match the iPhone app",
+      "state": "done",
+      "note": "PRs 116 to 118, 127"
+    },
+    {
+      "title": "Final pre-launch build: version 1.0",
+      "state": "done",
+      "note": "clean View from here, opening-screen weather, accounts only, Watch map tap and 6-second return; build 202612201707"
+    },
+    {
+      "title": "App Store approval and release",
+      "state": "done",
+      "note": "1.0 is live in the United States and Canada"
+    },
+    {
+      "title": "Club brochure and flyer",
+      "state": "done"
     }
   ],
+  "blockers": [],
   "build": {
     "ios": {
       "result": "pass",
@@ -114,8 +133,8 @@
     },
     "archive": {
       "result": "pass",
-      "at": "2026-12-14T17:46:00Z",
-      "detail": "Release archive 202612141736 (0.6, iPhone + Watch) from main ae90d32; App Store Connect state VALID, IN_BETA_TESTING"
+      "at": "2026-12-20T17:07:00Z",
+      "detail": "Release archive 202612201707 (1.0, iPhone + Watch); live on the App Store"
     }
   },
   "tests": {
@@ -128,9 +147,28 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "Build 202612141736 (0.6) uploaded 2026-12-14, VALID and in beta testing (internal group): iPhone 0.6 + Watch hole picker and British voice",
-  "next": "Nonstop iPhone 3D graphics loop: see docs/claude/graphics-loop.md",
+  "testflight": "1.0 (build 202612201707), the same build that is live on the App Store",
+  "next": [
+    "Confirm a lightning push arrives on a real iPhone",
+    "iPhone 3D graphics loop: docs/claude/graphics-loop.md"
+  ],
   "log": [
+    {
+      "at": "2026-12-23T02:28:00Z",
+      "text": "Lightning push: key and server secrets set, Apple accepted a test push (PR 132 logs its answer)."
+    },
+    {
+      "at": "2026-12-22T23:58:00Z",
+      "text": "App Store listing text and screenshots saved to the repo as live (PR 131). Club brochure and flyer made."
+    },
+    {
+      "at": "2026-12-22T19:58:00Z",
+      "text": "MG GOLF 1.0 is live on the App Store in the United States and Canada."
+    },
+    {
+      "at": "2026-12-20T17:08:00Z",
+      "text": "Final 1.0 build 202612201707 archived with the last iPhone and Watch changes (PRs 129, 130)."
+    },
     {
       "at": "2026-12-20T17:20:00Z",
       "text": "Watch final pre-launch: tap pin distance opens the map, 6-second return, gold Tap at ball flash."
@@ -427,9 +465,21 @@
   },
   "changeLists": [
     {
+      "list": 11,
+      "version": "1.0",
+      "state": "live on the App Store",
+      "items": [
+        "View from here: clean screen with one Close view button",
+        "Weather on the opening screen",
+        "Guest login removed",
+        "Version 1.0"
+      ],
+      "build": "202612201707"
+    },
+    {
       "list": 7,
       "version": "0.6",
-      "state": "coded, building",
+      "state": "done",
       "items": [
         "Green slope fills the screen: panels, buttons and tab bar hidden",
         "One big Exit green slope button",
@@ -484,6 +534,18 @@
     }
   ],
   "testflightBuilds": [
+    {
+      "build": "202612201707",
+      "version": "1.0",
+      "state": "live on the App Store",
+      "notes": "Final pre-launch list (iPhone and Watch)"
+    },
+    {
+      "build": "202612200619",
+      "version": "0.9.1",
+      "state": "in testing",
+      "notes": "Miles past 999 yards on screen and in the voice"
+    },
     {
       "build": "202612141651",
       "version": "0.5",
