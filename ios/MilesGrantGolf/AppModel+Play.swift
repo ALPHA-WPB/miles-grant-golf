@@ -223,6 +223,9 @@ extension AppModel {
                 if nearestTeeYards(h, from: here) <= 45 { dismissedTees.insert(h.number) }
             }
         }
+        // Picking a hole outside a front/back nine turns the round into an open one, so every hole is reachable;
+        // the finished round is still classified from the holes actually played.
+        if !roundHoles.contains(number) { roundType = .open }
         moveTo(number)
     }
 
