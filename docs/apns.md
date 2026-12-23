@@ -5,6 +5,9 @@ iPhone when the state changes: lightning within 20 miles, closer (under 10 mi, t
 after 30 minutes with no strike that close. Same rule as the app (`ios/MGGKit/Sources/MGGKit/Lightning.swift`).
 Code: `worker/push.js`. Tables: `migrations/0003_push_devices.sql`.
 
+**Status 2026-12-22:** all five setup steps below are done. Apple answered 200 to a push from the Worker, so a Worker
+`fetch()` does reach APNs. Arrival on a real iPhone is still to be confirmed.
+
 ## What Richard needs to do (once)
 
 1. **Create an APNs key** in the Apple Developer portal: Certificates, Identifiers & Profiles > Keys > "+".
@@ -55,9 +58,7 @@ Until the secrets exist the cron still tracks lightning but logs "APNs secrets n
 - Simulator: `xcrun simctl push <device> golf.milesgrant.app ios/tools/lightning-push.apns`.
 - After deploy: Workers dashboard > the Worker > Logs, filter "push:".
 
-## Known risk
+## HTTP/2
 
-APNs only speaks HTTP/2, and it is not confirmed that a Worker's `fetch()` reaches Apple over HTTP/2; this has
-not been tested from this Worker yet. If the first send fails with a protocol error in the logs, the
-fallback is a tiny relay (for example a second Worker using a TCP socket, or a hosted push service) and the
-rest of this code stays the same.
+APNs only speaks HTTP/2. This was an open risk; on 2026-12-22 a push sent from the Worker got a 200 and an apns-id from Apple.
+Plain pushes log Apple's answer (`push: plain <env> <status> <reason>`).
