@@ -63,7 +63,8 @@ struct HolePickerSheet: View {
         MGSheet(onDismiss: close) {
             Text("Which hole are you on?").font(MG.title(26)).foregroundStyle(MG.cream)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                ForEach(Array(model.roundHoles), id: \.self) { n in
+                // Always all 18 holes (owner, 2026-12-23: a Back 9 round showed only 10-18).
+                ForEach(1...18, id: \.self) { n in
                     Button { model.pickHole(n); onClose() } label: {
                         Text("\(n)").font(.system(size: 22, weight: .heavy))
                             .foregroundStyle(n == model.currentHole ? .black : MG.cream)

@@ -19,7 +19,9 @@ extension AppModel {
         }
         w.onRoundStarted = { [weak self] hole in
             guard let self, !self.playing else { return }
-            Task { await self.startRound(type: hole >= 10 ? .back9 : .all18, startingHole: hole) }
+            // Open round, same as a round started on the phone: a Watch start on hole 10+ used to make a Back 9
+            // round that hid holes 1-9 (owner, 2026-12-23).
+            Task { await self.startRound(type: .open, startingHole: hole) }
         }
         w.onRoundEnded = { [weak self] in
             guard let self, self.playing else { return }
