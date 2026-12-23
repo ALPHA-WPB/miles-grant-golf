@@ -17,14 +17,16 @@ struct WeatherScreen: View {
                 Text("Weather at the course").font(MG.title(26)).foregroundStyle(MG.cream).padding(.top, 8)
                 if let w = model.weather {
                     nowCard(w)
+                    // Last rain and rain totals right under the temperature and compass (owner, change list 12).
+                    historyCard
                     rainCard(w)
                     RadarPanel(height: 360)
                     hourly(w)
                 } else {
                     ProgressView("Getting the weather…").tint(MG.gold).foregroundStyle(MG.mist).padding(40)
+                    historyCard
                     RadarPanel(height: 360)
                 }
-                historyCard
                 Text("Forecast: Open-Meteo. Radar: RainViewer. Lightning: Blitzortung community network.")
                     .font(.system(size: 11)).foregroundStyle(MG.muted).multilineTextAlignment(.center)
             }

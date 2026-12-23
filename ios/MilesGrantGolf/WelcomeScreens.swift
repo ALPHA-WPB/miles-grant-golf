@@ -24,19 +24,16 @@ struct AuthScreen: View {
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 14) {
+                // Weather: one thin line across the whole top (owner, change list 12).
+                OpeningWeather()
                 HStack(alignment: .top) {
                     // Top left: the QR code (owner, 2026-12-14). Signed out it explains that the code comes with an account.
                     GolfCodeButton { askSignIn = true }
                     Spacer(minLength: 8)
-                    OpeningWeather()
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 8) {
                         pill("Help", icon: "questionmark.circle.fill", action: onHelp)
-                        pill(soundOn ? "Sound on" : "Sound off", icon: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill") {
-                            soundOn.toggle()
-                            if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
-                        }
-                        .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+                        // Just a small speaker that toggles sound (owner, change list 12).
+                        SoundToggle(soundOn: $soundOn)
                     }
                 }
                 VStack(spacing: -8) {
@@ -213,24 +210,13 @@ struct DailyOpeningScreen: View {
                                    .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.7), location: 1)],
                            startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 14) {
+                // Weather: one thin line across the whole top (owner, change list 12).
+                OpeningWeather()
                 HStack(alignment: .top) {
                     // Top left: the QR code (owner, 2026-12-14). It opens the big golf code with Scan a friend's code.
                     GolfCodeButton { showCode = true }
                     Spacer(minLength: 8)
-                    OpeningWeather()
-                    Spacer(minLength: 8)
-                    Button {
-                        soundOn.toggle()
-                        if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
-                    } label: {
-                        Label(soundOn ? "Sound on" : "Sound off", systemImage: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).frame(height: 36)
-                            .background(.black.opacity(0.35), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
+                    SoundToggle(soundOn: $soundOn)
                 }
                 VStack(spacing: -8) {
                     Text("MG").font(.system(size: 84, weight: .black, design: .serif)).foregroundStyle(.white)
@@ -317,7 +303,8 @@ struct GolfCodeButton: View {
     }
 }
 
-/// Weather at the top of the opening screens, between the QR code and Help (owner, change list 11; the website's
+/// Weather at the top of the opening screens, one thin line across the whole top (owner, change list 12; was a box between
+/// the QR code and Help in change list 11; the website's
 /// opening screen shows the same): temperature and conditions, hours until the next rain and since the last.
 /// Open-Meteo (free, no key, the Weather tab's source): the last 7 days and the next 3, hour by hour. Rain = 0.01 in
 /// or more in an hour; rain is "expected" in an hour with that much forecast or a 50%+ chance.
@@ -363,32 +350,50 @@ struct OpeningWeather: View {
     var body: some View {
         Group {
             if let n = now {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     Image(systemName: CourseWeather.icon(code: n.code, day: n.isDay)).symbolRenderingMode(.multicolor)
-                        .font(.system(size: 20))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(n.tempF)° \(CourseWeather.words(code: n.code))").font(.system(size: 13, weight: .heavy))
-                        Text(Self.nextText(n)).font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.cream)
-                        if let l = Self.lastText(n) {
-                            Text(l).font(.system(size: 11, weight: .semibold)).foregroundStyle(MG.cream)
-                        }
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                        .font(.system(size: 15))
+                    (Text("\(n.tempF)° \(CourseWeather.words(code: n.code))").font(.system(size: 13, weight: .heavy))
+                     + Text("  ·  \(Self.nextText(n))" + (Self.lastText(n).map { "  ·  \($0)" } ?? ""))
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(MG.cream))
+                        .lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .foregroundStyle(.white)
-                .padding(.leading, 9).padding(.trailing, 12).padding(.vertical, 5)
-                .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.white.opacity(0.3), lineWidth: 0.5))
+                .frame(maxWidth: .infinity).frame(height: 28)
+                .padding(.horizontal, 10)
+                .background(.black.opacity(0.35), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.3), lineWidth: 0.5))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(n.tempF) degrees, \(CourseWeather.words(code: n.code)). \(Self.nextText(n)). \(Self.lastText(n) ?? "")")
                 .transition(.opacity)
             } else {
-                Color.clear.frame(width: 1, height: 1)
+                // Same height while loading, so the buttons below don't jump.
+                Color.clear.frame(height: 28)
             }
         }
         .task {
             guard now == nil, let (data, _) = try? await URLSession.shared.data(from: Self.url) else { return }
             withAnimation(.easeOut(duration: 0.4)) { now = Self.decode(data) }
         }
+    }
+}
+
+/// The opening screens' sound switch: just a small speaker icon that toggles sound on and off (owner, change list 12).
+struct SoundToggle: View {
+    @Binding var soundOn: Bool
+    var body: some View {
+        Button {
+            soundOn.toggle()
+            if soundOn { OpeningSound.play("ping"); OpeningSound.ambience(true) } else { OpeningSound.ambience(false) }
+        } label: {
+            Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(.black.opacity(0.35), in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.5))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(soundOn ? "Sound on. Tap to turn off" : "Sound off. Tap to turn on")
     }
 }
