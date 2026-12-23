@@ -661,6 +661,9 @@ final class AppModel {
         putts = s.putts ?? [:]
         roundType = s.roundType ?? s.round.flatMap { RoundType(rawValue: $0.round.round_type) } ?? .all18
         playing = s.playing ?? (s.round != nil || !s.scores.isEmpty)
+        // A round that already ended keeps no type: a Back 9 round finished on an older build (saved as back9)
+        // would otherwise still hold the hole arrows to 10-18 after updating (owner, 2026-12-23).
+        if !playing { roundType = .all18 }
         shots = s.shots ?? [:]
         phoneShots = s.phoneShots ?? [:]
         skipped = Set(s.skipped ?? [])
