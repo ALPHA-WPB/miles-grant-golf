@@ -24,6 +24,24 @@ BUILD_NUMBER="${MGG_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
 ARCHIVE="$BUILD_DIR/MilesGrantGolf-$BUILD_NUMBER.xcarchive"
 mkdir -p "$BUILD_DIR"
 
+# Logo guard (owner, 2026-12-24): the app must use the MG GOLF "ball on the grass" logo, never the plain white
+# golf ball that shipped in 1.0 (nobody approved it). Stop before archiving if the iPhone or Watch app icon, or the
+# launch-screen logo, is still one of the white-ball files, or if an app icon is not a 1024x1024 opaque PNG.
+WHITE_BALL=(ee08317c49de9656162af80258dad4e552cb8e84170a83da10e6d8af04a943af
+            4d5762499b0721ea4270d651d65e4cbf020dd201bf1c8a5478fc812e3190647d
+            6bea305059a55b0a0c7a89aa522751e4bc8fd55ce94df77301aedbf428e065cb)
+for f in MilesGrantGolf/Assets.xcassets/AppIcon.appiconset/*.png MilesGrantGolfWatch/Assets.xcassets/AppIcon.appiconset/*.png \
+         MilesGrantGolf/Assets.xcassets/LaunchLogo.imageset/*.png; do
+  h=$(shasum -a 256 "$f" | cut -d' ' -f1)
+  if (( ${WHITE_BALL[(Ie)$h]} )); then echo "ERROR: $f is the old plain white golf ball. Use the MG GOLF logo." >&2; exit 1; fi
+done
+for f in MilesGrantGolf/Assets.xcassets/AppIcon.appiconset/icon-1024.png MilesGrantGolfWatch/Assets.xcassets/AppIcon.appiconset/icon-1024.png; do
+  info=$(sips -g pixelWidth -g pixelHeight -g hasAlpha "$f")
+  [[ "$info" == *"pixelWidth: 1024"* && "$info" == *"pixelHeight: 1024"* && "$info" == *"hasAlpha: no"* ]] \
+    || { echo "ERROR: $f must be 1024x1024 with no transparency." >&2; exit 1; }
+done
+echo "Logo check OK"
+
 signing=(CODE_SIGNING_ALLOWED=NO)
 [[ "${MGG_SIGNED_ARCHIVE:-0}" == 1 ]] && signing=()
 

@@ -12,6 +12,9 @@ Read this first in any session, on any computer. The owner's standing rules are 
   phone memory rules) before touching the 3D code.
 
 ## Owner's standing rules
+- **Logo (owner, 2026-12-24):** the only valid logo is the MG GOLF "ball on the grass" logo made the week of 2026-12-21
+  (`public/get/icon.jpg`). Anything older (the plain white golf ball, the green-and-gold MGG badge) is NOT valid. App icons
+  and the launch screen must use it; `ios/tools/testflight.sh` blocks a build that still has the white ball.
 - **Signature holes (owner, 2026-12-14):** holes 1 and 18 are the signature holes; iPhone 3D work starts on them first.
 - **Never stop and wait (owner, 2026-12-13):** keep working nonstop. When a task list is finished, go straight on to the
   next improvement (the iPhone 3D graphics loop in `docs/claude/graphics-loop.md`) instead of waiting for new instructions.
