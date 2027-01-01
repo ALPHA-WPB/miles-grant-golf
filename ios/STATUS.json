@@ -1,8 +1,8 @@
 {
-  "updated": "2026-12-23T02:28:00Z",
+  "updated": "2027-01-01T03:00:00Z",
   "branch": "main",
   "phase": "MG GOLF 1.0 is live on the App Store (US and Canada)",
-  "summary": "Version 1.0 (build 202612201707, iPhone + Apple Watch) was approved and is live on the App Store in the United States and Canada. The listing, screenshots, club brochure and flyer are done. The server for lightning push alerts is on and Apple accepts its messages; a test on a real iPhone is still being confirmed.",
+  "summary": "Version 1.1.1 (build 202701010237, iPhone + Apple Watch, new MG GOLF icon) was submitted to App Review on 2027-01-01 and is waiting for review; it releases automatically once approved. Version 1.0 (build 202612201707) is live on the App Store in the United States and Canada.",
   "milestones": [
     {
       "title": "Original iPhone + Watch app (Nov 30 to Dec 10 plan)",
@@ -147,12 +147,16 @@
     "iOS": "18.0",
     "watchOS": "11.0"
   },
-  "testflight": "1.0 (build 202612201707), the same build that is live on the App Store",
+  "testflight": "1.1.1 (build 202701010237), the build submitted to the App Store",
   "next": [
     "Confirm a lightning push arrives on a real iPhone",
     "iPhone 3D graphics loop: docs/claude/graphics-loop.md"
   ],
   "log": [
+    {
+      "at": "2027-01-01T02:57:00Z",
+      "text": "1.1.1 build 202701010237 (MG GOLF ball-on-grass icon, change list 12, hole picker fixes) VALID and submitted to App Review with automatic release."
+    },
     {
       "at": "2026-12-23T02:28:00Z",
       "text": "Lightning push: key and server secrets set, Apple accepted a test push (PR 132 logs its answer)."
